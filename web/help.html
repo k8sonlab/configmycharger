@@ -3,26 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Help - Junsi iCharger Backup Editor</title>
+<title>Help - %SITE%</title>
 <meta name="description" content="How to use the Junsi iCharger Backup Editor: backup files, USB, safety and problems.">
 <meta name="referrer" content="no-referrer">
 <link rel="icon" href="./icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="./style.css">
 </head>
 <body>
-<header class="top">
-  <div class="brand"><strong>Junsi iCharger Backup Editor</strong> <span>Help</span></div>
-  <div class="actions">
-    <a class="button" href="./">Open the editor</a>
-    <select id="theme" aria-label="Light or dark mode">
-      <option value="auto">Theme: Auto</option>
-      <option value="light">Theme: Light</option>
-      <option value="dark">Theme: Dark</option>
-    </select>
-  </div>
-</header>
+%HEADER%
 <main class="help">
-  <h1>How to use the editor</h1>
+  <h1>Help</h1>
+  <p>New here? The <a href="./guide.html">step-by-step guide</a> shows a first edit with pictures.</p>
   <p class="care">This is an unofficial tool in beta. Keep your original backup, and check battery type, cells, voltages and currents on the charger&rsquo;s screen before you connect a battery. Wrong values can cause a fire.</p>
   <nav aria-label="On this page">
     <ul>
@@ -135,13 +126,10 @@
   <section id="privacy">
     <h2>Your data</h2>
     <p>Files are read and changed in your browser and are never uploaded. When you open a backup file that holds the charger&rsquo;s serial number, it is shown at the top of the page, so cover it in a screenshot you share. The serial number is not kept when you use USB.</p>
-    <p>Visits to the published page are counted with <a href="https://www.goatcounter.com/help/privacy" target="_blank" rel="noreferrer">GoatCounter</a>, without cookies. It is told which view you opened (start, memories, charger setup, live or help) with the charger model it shows, the charger model when you open a backup or connect a charger, and the address of the site you came from. It is told nothing else about your file or charger: no memories, settings, file names or serial number. Like any web server it also sees your IP address and browser name. The page runs no script of theirs, and its security policy lets it contact only that counting address besides its own site. If your browser blocks the counter, the editor works the same.</p>
+    <p>Visits to the published page are counted with <a href="https://www.goatcounter.com/help/privacy" target="_blank" rel="noreferrer">GoatCounter</a>, without cookies. It is told which view you opened (home, guide, manual, icharger2mqtt, downloads, help, or the editor&rsquo;s start, memories, charger setup or live view) with the charger model it shows, the charger model when you open a backup or connect a charger, and the address of the site you came from. It is told nothing else about your file or charger: no memories, settings, file names or serial number. Like any web server it also sees your IP address and browser name. The page runs no script of theirs, and its security policy lets it contact only that counting address besides its own site. If your browser blocks the counter, the editor works the same.</p>
   </section>
 </main>
-<footer>
-  <p><strong>K8sOnLab</strong> &copy; 2026 &middot; Unofficial tool, not affiliated with Junsi. Use at your own risk.</p>
-  <p><a href="https://github.com/k8sonlab/icharger-dx-editor" rel="noreferrer">Source code</a> &middot; AGPL-3.0</p>
-</footer>
+%FOOTER%
 <script type="module" src="./help.ts"></script>
 </body>
 </html>

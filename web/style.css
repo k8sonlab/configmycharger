@@ -268,3 +268,34 @@ a.button { text-decoration: none; }
 .pick-list { list-style: none; margin: 0; padding: 0; }
 .pick-list li { padding: .25rem 0; }
 .pick-list .hint { margin: .1rem 0 0 1.6rem; }
+
+/* The plain pages: home, guide, ESP32 bridge and downloads. */
+a.home { color: inherit; text-decoration: none; }
+nav.site { display: flex; flex-wrap: wrap; gap: .2rem; margin-right: auto; }
+nav.site a { padding: .35rem .7rem; border-radius: 6px; color: var(--soft); text-decoration: none; font-weight: 600; }
+nav.site a:hover { background: var(--pick); }
+nav.site a[aria-current] { color: var(--ink); background: var(--pick); }
+.page { width: 100%; max-width: 62rem; margin: 0 auto; padding: 2.5rem 1.25rem 3.5rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2.5rem; }
+.page section { display: grid; grid-template-columns: minmax(0, 1fr); gap: .8rem; }
+.page a:not(.button) { color: var(--accent); }
+.page h1 { font-size: 2.1rem; }
+.page h2 { font-size: 1.3rem; }
+.page h3 { margin: 0; font-size: 1.05rem; }
+.page ul, .page ol { display: grid; gap: .4rem; padding-left: 1.3rem; }
+.page pre { margin: 0; padding: .7rem .9rem; overflow-x: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+.page code { overflow-wrap: anywhere; }
+.page figure { margin: 0; display: grid; gap: .4rem; }
+.page img { display: block; max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: 10px; }
+.page figcaption { color: var(--soft); font-size: .85rem; }
+.lead { font-size: 1.15rem; color: var(--soft); max-width: 44rem; }
+.page .hero { justify-items: center; text-align: center; }
+.go { display: flex; flex-wrap: wrap; gap: .6rem; justify-content: center; margin-top: .4rem; }
+.page a.button.primary { color: var(--on-accent); }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(17rem, 100%), 1fr)); gap: 1rem; }
+.card { display: grid; align-content: start; gap: .5rem; padding: 1.2rem; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+.page .care { padding: .7rem .9rem; border-radius: 6px; background: var(--changed-bg); color: var(--changed); font-weight: 600; }
+.page td:last-child { font-weight: 400; }
+.page dt { font-weight: 600; }
+.page dd { margin: 0 0 .5rem; }
+.page .wide { overflow-x: auto; }
+.page .wide :is(th, td) { overflow-wrap: normal; }
