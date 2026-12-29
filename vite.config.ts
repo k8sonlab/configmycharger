@@ -26,7 +26,7 @@ const COUNTER = 'https://k8sonlab.goatcounter.com/count';
 /** The name of the site, a placeholder until a domain is chosen. Pages write it as %SITE%. */
 const SITE = 'Config My Charger';
 
-const PAGES = [['./', 'Home'], ['./editor.html', 'Editor'], ['./guide.html', 'Guide'], ['./manual.html', 'Manual'], ['./icharger2mqtt.html', 'icharger2mqtt'], ['./downloads.html', 'Downloads'], ['./help.html', 'Help']] as const;
+const PAGES = [['./', 'Home'], ['./editor.html', 'Editor'], ['./help.html', 'Guide'], ['./manual.html', 'Manual'], ['./icharger2mqtt.html', 'icharger2mqtt'], ['./downloads.html', 'Downloads']] as const;
 
 const reference = settingsReference();
 
@@ -69,6 +69,6 @@ export default defineConfig({
   define: { __APP_VERSION__: JSON.stringify(appVersion()) },
   build: {
     outDir: '../dist', emptyOutDir: true, target: 'es2022', modulePreload: { polyfill: false },
-    rolldownOptions: { input: ['index', 'editor', 'guide', 'manual', 'icharger2mqtt', 'downloads', 'help', 'capture'].map((page) => fileURLToPath(new URL(`./web/${page}.html`, import.meta.url))) },
+    rolldownOptions: { input: ['index', 'editor', 'manual', 'icharger2mqtt', 'downloads', 'help', 'capture'].map((page) => fileURLToPath(new URL(`./web/${page}.html`, import.meta.url))) },
   },
 });

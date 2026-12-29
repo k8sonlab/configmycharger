@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Help - %SITE%</title>
+<title>Guide - %SITE%</title>
 <meta name="description" content="How to use the Junsi iCharger Backup Editor: backup files, USB, safety and problems.">
 <meta name="referrer" content="no-referrer">
 <link rel="icon" href="./icon.svg" type="image/svg+xml">
@@ -12,13 +12,13 @@
 <body>
 %HEADER%
 <main class="help">
-  <h1>Help</h1>
-  <p>New here? The <a href="./guide.html">step-by-step guide</a> shows a first edit with pictures.</p>
+  <h1>Guide</h1>
+  <p>A first edit step by step, then help with everything else.</p>
   <p class="care">This is an unofficial tool in beta. Keep your original backup, and check battery type, cells, voltages and currents on the charger&rsquo;s screen before you connect a battery. Wrong values can cause a fire.</p>
   <nav aria-label="On this page">
     <ul>
+      <li><a href="#file">Your first edit, step by step</a></li>
       <li><a href="#chargers">Which chargers and browsers work</a></li>
-      <li><a href="#file">Edit a backup file</a></li>
       <li><a href="#convert">Move memories to another charger</a></li>
       <li><a href="#usb">Connect over USB</a></li>
       <li><a href="#live">Live values, Start and Stop</a></li>
@@ -26,6 +26,26 @@
       <li><a href="#privacy">Your data</a></li>
     </ul>
   </nav>
+
+  <section id="file">
+    <h2>Your first edit, step by step</h2>
+    <p>Menu names on the charger are from the DX8 manual.</p>
+    <h3>1. Back up the charger</h3>
+    <p>Open <strong>System Menu &rarr; Save &amp; Load Config &rarr; Save Configuration to SD card</strong>. Copy the <code>.bak</code> file to your computer (on a DX8 it is in <code>Junsi\DX8\System</code> on the card) and keep a second copy somewhere safe.</p>
+    <h3>2. Open it in the editor</h3>
+    <p>Press <strong>Choose a .bak file</strong>, or drop the file on the page. To look around without one, press <strong>Try it with DX8 defaults</strong>. It cannot be saved as a <code>.bak</code>.</p>
+    <img src="./img/editor-start.png" width="1280" height="800" alt="The start view of the editor with buttons to choose a file or connect over USB">
+    <h3>3. Change a memory</h3>
+    <p>Pick a memory and change it. <strong>New memory</strong> copies a built-in one or one of yours. Drag memories to change their order.</p>
+    <img src="./img/editor-memory.png" width="1280" height="800" alt="The list of memories and the settings of one of them">
+    <h3>4. Review and save</h3>
+    <p>Press <strong>Review and save</strong>, check every change in the list, and download the new file. Your original is not changed.</p>
+    <h3>5. Restore and check</h3>
+    <p>Copy the new file to the SD card, then choose <strong>Load Configuration from SD card</strong> on the charger. Check the changed memories on the charger before you connect a battery.</p>
+    <p>Everything else, such as export, import, converting, closing the file (or disconnecting over USB), this help page and the light or dark theme, is under <strong>Menu</strong> at the top right.</p>
+    <p>Loading a file replaces all of the charger&rsquo;s memories and settings, except its calibration. Make a fresh backup before you edit, so that you do not lose changes made on the charger since the last one.</p>
+    <p>On a DX8, DX12 or DX6 file, the <strong>Charger setup</strong> tab changes temperature, fans, power limits, sounds, screen and other settings. <strong>Export JSON</strong> saves your settings in a readable file, and <strong>Import JSON</strong> applies such a file to an open backup.</p>
+  </section>
 
   <section id="chargers">
     <h2>Which chargers and browsers work</h2>
@@ -40,24 +60,6 @@
     <p>Experimental means that no edited file has been restored on that charger yet. No DX6 backup has been seen at all. A file from a charger or firmware the editor does not know opens view only.</p>
     <p>Backup files work in any current browser. USB needs Chrome or Edge on a computer. It has not been tried on a phone, and it does not work on an iPhone.</p>
     <p>The <strong>Beta</strong> button in the editor lists what has been tried on a real charger.</p>
-  </section>
-
-  <section id="file">
-    <h2>Edit a backup file</h2>
-    <p>No backup at hand? <strong>Try it with DX8 defaults</strong> lets you look around. It cannot be saved as a <code>.bak</code>.</p>
-    <ol>
-      <li>On the charger, open <strong>System Menu &rarr; Save &amp; Load Config &rarr; Save Configuration to SD card</strong>. These menu names are from the DX8 manual.</li>
-      <li>Copy the <code>.bak</code> file to your computer. On a DX8 the configuration files are in <code>Junsi\DX8\System</code> on the card.</li>
-      <li>Keep a copy of this original somewhere safe.</li>
-      <li>In the editor, press <strong>Choose a .bak file</strong>, or drop the file on the page.</li>
-      <li>Pick a memory and change it. <strong>New memory</strong> copies a built-in one or one of yours. Drag memories to change their order.</li>
-      <li>Press <strong>Review and save</strong>, check every change in the list, and download the new file.</li>
-      <li>Copy the new file to the SD card, then choose <strong>Load Configuration from SD card</strong> on the charger.</li>
-      <li>Check the changed memories on the charger before you connect a battery.</li>
-    </ol>
-    <p>Everything else, such as export, import, converting, closing the file (or disconnecting over USB), this help page and the light or dark theme, is under <strong>Menu</strong> at the top right.</p>
-    <p>Loading a file replaces all of the charger&rsquo;s memories and settings, except its calibration. Make a fresh backup before you edit, so that you do not lose changes made on the charger since the last one.</p>
-    <p>On a DX8, DX12 or DX6 file, the <strong>Charger setup</strong> tab changes temperature, fans, power limits, sounds, screen and other settings. <strong>Export JSON</strong> saves your settings in a readable file, and <strong>Import JSON</strong> applies such a file to an open backup.</p>
   </section>
 
   <section id="convert">
@@ -126,7 +128,7 @@
   <section id="privacy">
     <h2>Your data</h2>
     <p>Files are read and changed in your browser and are never uploaded. When you open a backup file that holds the charger&rsquo;s serial number, it is shown at the top of the page, so cover it in a screenshot you share. The serial number is not kept when you use USB.</p>
-    <p>Visits to the published page are counted with <a href="https://www.goatcounter.com/help/privacy" target="_blank" rel="noreferrer">GoatCounter</a>, without cookies. It is told which view you opened (home, guide, manual, icharger2mqtt, downloads, help, or the editor&rsquo;s start, memories, charger setup or live view) with the charger model it shows, the charger model when you open a backup or connect a charger, and the address of the site you came from. It is told nothing else about your file or charger: no memories, settings, file names or serial number. Like any web server it also sees your IP address and browser name. The page runs no script of theirs, and its security policy lets it contact only that counting address besides its own site. If your browser blocks the counter, the editor works the same.</p>
+    <p>Visits to the published page are counted with <a href="https://www.goatcounter.com/help/privacy" target="_blank" rel="noreferrer">GoatCounter</a>, without cookies. It is told which view you opened (home, guide, manual, icharger2mqtt, downloads, or the editor&rsquo;s start, memories, charger setup or live view) with the charger model it shows, the charger model when you open a backup or connect a charger, and the address of the site you came from. It is told nothing else about your file or charger: no memories, settings, file names or serial number. Like any web server it also sees your IP address and browser name. The page runs no script of theirs, and its security policy lets it contact only that counting address besides its own site. If your browser blocks the counter, the editor works the same.</p>
   </section>
 </main>
 %FOOTER%

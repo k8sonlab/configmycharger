@@ -20,7 +20,7 @@ interface were reverse-engineered, so treat this as beta software.
 screen before connecting a battery.** Only part of a DX8 file made by this tool has been checked this way, and no file on any other charger.
 
 ## Web editor
-Online at <https://icharger-editor.k8sonlab.eu>. The **Help** link on the page explains how to make and restore a
+Online at <https://icharger-editor.k8sonlab.eu>. The **Guide** link on the page explains how to make and restore a
 backup, how to use USB, and what to do when something fails (`web/help.html`).
 
 No backup at hand? "Try it with DX8 defaults" opens a blank DX8 (the built-in memories and default settings) to look
