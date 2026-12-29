@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { createServer, type AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -55,9 +55,12 @@ test('icharger2mqtt publishes what it reads, reads memories on request and says 
   t.after(() => usb.close());
 
   const port = await freePort();
-  writeFileSync(join(dir, 'mosquitto.conf'), `listener ${port} 127.0.0.1\nallow_anonymous true\n`);
   const env = { PATH: path };
-  const broker = spawn('mosquitto', ['-c', join(dir, 'mosquitto.conf')], { env, stdio: 'ignore' });
+  // No configuration file: the server then listens on localhost only, and Ubuntu's AppArmor profile would not let it
+  // read one from a temporary folder.
+  const broker = spawn('mosquitto', ['-p', String(port)], { env, stdio: ['ignore', 'ignore', 'pipe'] });
+  let brokerLog = '';
+  broker.stderr.on('data', (data: Buffer) => { brokerLog += data.toString(); });
   t.after(() => broker.kill());
 
   // Started before the server may be listening, so it has to keep trying.
@@ -84,7 +87,7 @@ test('icharger2mqtt publishes what it reads, reads memories on request and says 
   });
   const until = async (what: () => boolean) => {
     for (const end = Date.now() + 15_000; !what(); await new Promise((r) => setTimeout(r, 50))) {
-      assert.ok(Date.now() < end, `not seen in time: ${[...last].join(' | ').slice(0, 600)}`);
+      assert.ok(Date.now() < end, `not seen in time: ${[...last].join(' | ').slice(0, 600)}\nserver: ${brokerLog.slice(-600)}`);
     }
   };
 
