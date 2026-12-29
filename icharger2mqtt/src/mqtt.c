@@ -24,11 +24,24 @@ static int waiting_count;
 
 static void full_topic(char *out, size_t size, const char *topic) { snprintf(out, size, "%s/%s", prefix, topic); }
 
-static void send_now(const char *topic, const char *payload, int qos, bool retain) {
+/** False when the library did not take the message. */
+static bool send_now(const char *topic, const char *payload, int qos, bool retain) {
   char full[256];
   full_topic(full, sizeof full, topic);
   int err = mosquitto_publish(client, NULL, full, (int)strlen(payload), payload, qos, retain);
-  if (err != MOSQ_ERR_SUCCESS) fprintf(stderr, "Could not send %s: %s\n", full, mosquitto_strerror(err));
+  // Above QoS 0, libmosquitto 2.0 keeps the message and sends it later even when it reports a lost connection, so
+  // sending it again would double it.
+  if (err == MOSQ_ERR_SUCCESS || (qos > 0 && (err == MOSQ_ERR_NO_CONN || err == MOSQ_ERR_CONN_LOST))) return true;
+  fprintf(stderr, "Could not send %s: %s\n", full, mosquitto_strerror(err));
+  return false;
+}
+
+/** Sends the events in their order. What cannot be sent stays for later. */
+static void send_events(void) {
+  int sent = 0;
+  while (sent < waiting_count && send_now("events", waiting[sent], 1, false)) free(waiting[sent++]);
+  waiting_count -= sent;
+  memmove(waiting, waiting + sent, waiting_count * sizeof *waiting);
 }
 
 static void on_connect(struct mosquitto *m, void *unused, int result) {
@@ -137,21 +150,17 @@ void mqtt_send(void *unused, const char *topic, const char *payload, bool retain
       free(retained[i].payload);
       retained[i].payload = strdup(payload);
     }
-    if (connected) send_now(topic, payload, 1, true);
+    if (connected && !send_now(topic, payload, 1, true)) stale = true;
   } else if (!strcmp(topic, "events")) {
     char *event = stamped(payload);
     if (!event) return;
-    if (connected) {
-      send_now(topic, event, 1, false);
-      free(event);
-      return;
-    }
     if (waiting_count == EVENTS) { // the oldest one goes
       free(waiting[0]);
       memmove(waiting, waiting + 1, (EVENTS - 1) * sizeof *waiting);
       waiting_count--;
     }
     waiting[waiting_count++] = event;
+    if (connected) send_events();
   } else if (connected) { // live values
     char *live = stamped(payload);
     if (live) send_now(topic, live, 0, false);
@@ -161,16 +170,15 @@ void mqtt_send(void *unused, const char *topic, const char *payload, bool retain
 
 void mqtt_catch_up(void) {
   if (!looping) first_connect();
-  if (!connected || !atomic_exchange(&stale, false)) return;
-  send_now("status", "online", 1, true);
-  for (int i = 0; i < RETAINED && retained[i].topic[0]; i++) {
-    if (retained[i].payload) send_now(retained[i].topic, retained[i].payload, 1, true);
+  if (!connected) return;
+  if (atomic_exchange(&stale, false)) {
+    bool all = send_now("status", "online", 1, true);
+    for (int i = 0; i < RETAINED && retained[i].topic[0]; i++) {
+      if (retained[i].payload && !send_now(retained[i].topic, retained[i].payload, 1, true)) all = false;
+    }
+    if (!all) stale = true; // again at the next call
   }
-  for (int i = 0; i < waiting_count; i++) {
-    send_now("events", waiting[i], 1, false);
-    free(waiting[i]);
-  }
-  waiting_count = 0;
+  send_events();
 }
 
 void mqtt_stop(void) {

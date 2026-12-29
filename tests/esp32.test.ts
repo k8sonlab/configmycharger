@@ -208,3 +208,41 @@ test('an error code is told with the message of the manual, where it has one', {
     assert.equal(json(messages, 'ch/1/alert').text, text, String(code));
   }
 }));
+
+test('a channel that starts during the memory read gets no further selection', { skip }, () => withBridge(async (charger, run) => {
+  await run('attach');
+  charger.onSelect = () => { charger.input.set(0x200 + 55, 7); charger.input.set(0x200 + 4, 100); };
+  const { ok, messages } = await run('memories');
+  assert.equal(ok, false);
+  assert.equal(json(messages, 'events').type, 'memories_failed');
+  assert.equal(charger.writes.length, 1, 'the selection is not put back while a channel runs');
+}));
+
+test('the bridge selects nothing when the selected memory is not a memory', { skip }, () => withBridge(async (charger, run) => {
+  await run('attach');
+  charger.selected = 0x8000;
+  const { ok, messages } = await run('memories');
+  assert.equal(ok, false);
+  assert.equal(json(messages, 'events').type, 'memories_failed');
+  assert.equal(charger.writes.length, 0);
+}));
+
+test('the bridge clears the alerts an earlier run left on the server', { skip }, () => withBridge(async (_charger, run) => {
+  const { messages } = await run('announce');
+  assert.deepEqual(json(messages, 'ch/1/alert'), { active: false });
+  assert.deepEqual(json(messages, 'ch/2/alert'), { active: false });
+}));
+
+test('a channel that can no longer be read goes offline, also when the other one answers', { skip }, () => withBridge(async (charger, run) => {
+  await run('attach');
+  charger.input.set(0x200 + 55, 7);
+  charger.input.set(0x200 + 4, 100);
+  await run('poll');
+  charger.muted = 2;
+  const seen: Message[] = [];
+  for (let i = 0; i < 6; i++) seen.push(...(await run('poll')).messages);
+  assert.equal(last(seen, 'ch/1/state'), 'offline');
+  assert.equal(last(seen, 'ch/2/state'), 'offline');
+  assert.equal(json(seen, 'ch/2/alert').type, 'connection_lost');
+  assert.equal(seen.filter((m) => m.topic === 'ch/1/state').length, 1, 'no flapping');
+}));

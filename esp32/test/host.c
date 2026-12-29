@@ -51,6 +51,7 @@ int main(void) {
     printf("?\n");
     if (!next_line()) return 0;
     if (!strcmp(line, "attach")) chg_bridge_attach(&bridge, link, 3000);
+    else if (!strcmp(line, "announce")) chg_bridge_announce(&bridge);
     else if (!strcmp(line, "detach")) chg_bridge_detach(&bridge);
     else if (!strcmp(line, "poll")) printf("B %d\n", chg_bridge_poll(&bridge));
     else if (!strcmp(line, "memories")) printf("B %d\n", chg_bridge_read_memories(&bridge));
