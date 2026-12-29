@@ -465,6 +465,10 @@ static const char *read_all(chg_bridge_t *b) {
   const char *problem = NULL;
   for (int position = 0; position < count && !problem; position++) {
     int slot = order[2 + position];
+    if (b->stopping && b->stopping()) {
+      problem = "Stopped before all memories were read";
+      break;
+    }
     if ((problem = not_ready(b))) break;
     if (!AGAIN(chg_select_memory(&b->charger, slot)) || !AGAIN(chg_read_bytes(&b->charger, IC_MEMORY_ADDRESS, IC_MEMORY_BYTES, memory))) problem = b->charger.error;
     else {

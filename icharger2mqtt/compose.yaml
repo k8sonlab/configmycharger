@@ -5,6 +5,9 @@ services:
       dockerfile: icharger2mqtt/Dockerfile
     image: icharger2mqtt
     restart: unless-stopped
+    # A stop during a read of the memories first selects the memory that was selected before. With a charger that
+    # answers badly that takes longer than Docker's usual 10 seconds.
+    stop_grace_period: 40s
     environment:
       MQTT_URL: ${MQTT_URL:?set MQTT_URL, for example mqtt://192.168.1.10}
       MQTT_USER: ${MQTT_USER:-}
@@ -12,6 +15,8 @@ services:
       MQTT_PREFIX: ${MQTT_PREFIX:-icharger}
       POLL_SECONDS: ${POLL_SECONDS:-2}
       AUTO_READ: ${AUTO_READ:-0}
+      ICHARGER_DEVICE: ${ICHARGER_DEVICE:-}
+      MQTT_CA: ${MQTT_CA:-}
     # The charger may be plugged in later and then gets a new node in /dev, so all of /dev is shared and
     # the rule allows the hidraw devices. Their number differs between computers: grep hidraw /proc/devices
     volumes:

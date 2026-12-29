@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
-import { createServer, type AddressInfo } from 'node:net';
+import { createConnection, createServer, type AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -38,6 +38,7 @@ test('icharger2mqtt publishes what it reads, reads memories on request and says 
     '-c', 'icharger2mqtt/src/hidraw.c', '-o', join(dir, 'hidraw.o')], { cwd: root });
 
   const charger = new FakeCharger();
+  let stopAtSelect = false;
   const usb = createServer((socket) => {
     let pending = Buffer.alloc(0);
     socket.on('data', async (data) => {
@@ -45,6 +46,12 @@ test('icharger2mqtt publishes what it reads, reads memories on request and says 
       while (pending.length >= 64) {
         const report = Uint8Array.from(pending.subarray(0, 64));
         pending = pending.subarray(64);
+        // As `docker stop` while the memories are read: at the first selection of one.
+        if (stopAtSelect && report[2] === 0x10 && report[3] === 0x80 && report[4] === 0x01) {
+          stopAtSelect = false;
+          service.kill('SIGTERM');
+          await new Promise((r) => setTimeout(r, 100));
+        }
         await charger.send(report);
         for (let reply; (reply = await charger.receive());) socket.write(reply);
       }
@@ -69,6 +76,14 @@ test('icharger2mqtt publishes what it reads, reads memories on request and says 
     stdio: 'ignore',
   });
   t.after(() => service.kill('SIGKILL'));
+
+  // mosquitto_sub gives up when it is refused, so wait until the server takes connections.
+  for (let up = false, end = Date.now() + 15_000; !up; await new Promise((r) => setTimeout(r, 50))) {
+    assert.ok(Date.now() < end, `the server did not come up: ${brokerLog.slice(-600)}`);
+    const probe = createConnection(port, '127.0.0.1');
+    up = await once(probe, 'connect').then(() => true, () => false);
+    probe.destroy();
+  }
 
   const last = new Map<string, string>();
   const seen: string[] = [];
@@ -103,8 +118,13 @@ test('icharger2mqtt publishes what it reads, reads memories on request and says 
   await until(() => last.has('memories'));
   assert.ok(JSON.parse(last.get('memories')!).length > 0);
 
-  service.kill('SIGTERM');
+  const selected = charger.selected;
+  seen.length = 0;
+  stopAtSelect = true;
+  service.kill('SIGUSR1');
   const [code] = await once(service, 'exit');
   assert.equal(code, 0);
   await until(() => last.get('status') === 'offline' && last.get('ch/1/state') === 'offline');
+  assert.equal(charger.selected, selected, 'the memory that was selected is selected again');
+  assert.ok(!seen.includes('memories'), 'the read ended early');
 });

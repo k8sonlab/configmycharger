@@ -33,7 +33,7 @@ From this folder:
 | `MQTT_URL` | none, needed | `mqtt://host:1883`, or `mqtts://host:8883` for TLS |
 | `MQTT_USER`, `MQTT_PASSWORD` | none | |
 | `MQTT_PREFIX` | `icharger` | first part of every topic; give each charger its own |
-| `MQTT_CA` | the public ones | path in the container of a private certificate authority (PEM; mount it) |
+| `MQTT_CA` | the public ones | path in the container of a private certificate authority (PEM; add it under `volumes` in `compose.yaml`) |
 | `POLL_SECONDS` | `2` | how often the channels are read |
 | `AUTO_READ` | `0` | `1` reads the memories when a charger is plugged in and idle |
 | `ICHARGER_DEVICE` | the first charger | a certain device, such as `/dev/hidraw2` |
@@ -46,7 +46,8 @@ happens only when you ask:
 
     docker compose kill -s USR1
 
-Both channels must be ready, and reading stops when one is started. The result is on the `events` topic.
+Both channels must be ready, and reading stops when one is started, or when the container is stopped. The result is on
+the `events` topic.
 
 ## Differences from the ESP32 bridge
 - `bridge` has only `version` and `uptime_s`.

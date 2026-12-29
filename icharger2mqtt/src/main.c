@@ -27,6 +27,13 @@ static time_t uptime(void) {
   return t.tv_sec;
 }
 
+/** SIGTERM and SIGINT are blocked, so one that arrived during a long read is waiting. */
+static bool stopping(void) {
+  sigset_t pending;
+  sigpending(&pending);
+  return sigismember(&pending, SIGTERM) || sigismember(&pending, SIGINT);
+}
+
 int main(void) {
   setvbuf(stderr, NULL, _IOLBF, 0);
   const mqtt_config_t mqtt = {
@@ -59,6 +66,7 @@ int main(void) {
 
   static chg_bridge_t bridge;
   chg_bridge_init(&bridge, mqtt_send, NULL);
+  bridge.stopping = stopping;
   chg_bridge_announce(&bridge);
   bool open = false, auto_pending = false, read_wanted = false;
   time_t started = uptime(), told = 0;

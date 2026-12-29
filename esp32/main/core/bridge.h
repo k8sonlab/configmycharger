@@ -17,6 +17,7 @@ typedef struct {
   chg_charger_t charger;
   chg_publish_t publish;
   void *publish_ctx;
+  bool (*stopping)(void); // NULL, or true once the program wants to end: a read of the memories then ends early
   const chg_model_t *model; // NULL for a charger that was not read before
   chg_info_t info;
   bool attached, identified, responding;
