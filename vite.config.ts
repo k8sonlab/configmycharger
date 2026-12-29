@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
+import { settingsReference } from './scripts/reference.ts';
 
 const { version } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string };
 
@@ -22,8 +23,40 @@ function appVersion(): string {
 const csp = (images: string) => `default-src 'none'; script-src 'self'; style-src 'self'; img-src ${images}; connect-src 'none'; form-action 'none'; base-uri 'none'`;
 const COUNTER = 'https://k8sonlab.goatcounter.com/count';
 
+/** The name of the site, a placeholder until a domain is chosen. Pages write it as %SITE%. */
+const SITE = 'Config My Charger';
+
+const PAGES = [['./', 'Home'], ['./editor.html', 'Editor'], ['./help.html', 'Guide'], ['./manual.html', 'Manual'], ['./icharger2mqtt.html', 'icharger2mqtt'], ['./downloads.html', 'Downloads']] as const;
+
+const reference = settingsReference();
+
+/** The header and footer that the plain pages share. They write them as %HEADER% and %FOOTER%. */
+function shared(html: string, path: string): string {
+  const here = path.endsWith('/index.html') ? './' : `./${path.split('/').pop()}`;
+  const links = PAGES.map(([href, name]) => `<a href="${href}"${href === here ? ' aria-current="page"' : ''}>${name}</a>`).join('\n    ');
+  const header = `<header class="top">
+  <a class="brand home" href="./"><strong>%SITE%</strong></a>
+  <nav class="site" aria-label="Site">
+    ${links}
+  </nav>
+  <select id="theme" aria-label="Light or dark mode">
+    <option value="auto">Theme: Auto</option>
+    <option value="light">Theme: Light</option>
+    <option value="dark">Theme: Dark</option>
+  </select>
+</header>`;
+  const footer = `<footer>
+  <p><strong>%SITE%</strong> by K8sOnLab &copy; 2026 &middot; Independent, free and open-source project. <strong>Not affiliated with or endorsed by Junsi or iCharger.</strong> Use at your own risk.</p>
+  <p><a href="https://github.com/k8sonlab/icharger-dx-editor" rel="noreferrer">Source code</a> &middot; AGPL-3.0</p>
+</footer>`;
+  return html.replace('%REFERENCE%', reference).replace('%HEADER%', header).replace('%FOOTER%', footer).replaceAll('%SITE%', SITE);
+}
+
 export default defineConfig({
   plugins: [{
+    name: 'shared',
+    transformIndexHtml: { order: 'pre', handler: (html, { path }) => shared(html, path) },
+  }, {
     name: 'csp',
     apply: 'build',
     transformIndexHtml: (_html, { path }) => {
@@ -36,6 +69,6 @@ export default defineConfig({
   define: { __APP_VERSION__: JSON.stringify(appVersion()) },
   build: {
     outDir: '../dist', emptyOutDir: true, target: 'es2022', modulePreload: { polyfill: false },
-    rolldownOptions: { input: ['index', 'help', 'capture'].map((page) => fileURLToPath(new URL(`./web/${page}.html`, import.meta.url))) },
+    rolldownOptions: { input: ['index', 'editor', 'manual', 'icharger2mqtt', 'downloads', 'help', 'capture'].map((page) => fileURLToPath(new URL(`./web/${page}.html`, import.meta.url))) },
   },
 });

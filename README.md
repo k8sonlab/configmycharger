@@ -20,7 +20,7 @@ interface were reverse-engineered, so treat this as beta software.
 screen before connecting a battery.** Only part of a DX8 file made by this tool has been checked this way, and no file on any other charger.
 
 ## Web editor
-Online at <https://icharger-editor.k8sonlab.eu>. The **Help** link on the page explains how to make and restore a
+Online at <https://icharger-editor.k8sonlab.eu>. The **Guide** link on the page explains how to make and restore a
 backup, how to use USB, and what to do when something fails (`web/help.html`).
 
 No backup at hand? "Try it with DX8 defaults" opens a blank DX8 (the built-in memories and default settings) to look
@@ -129,7 +129,7 @@ Tests use synthetic data. To also run the real-file round trip, put a backup at 
 ```
 src/core/   parser, field and charger tables, JSON, CSV, review checks, USB protocol (no Node APIs)
 src/cli.ts  command line
-web/        web editor and help page (plain TypeScript, built with Vite)
+web/        web site: editor, guide, manual and other pages (plain TypeScript, built with Vite)
 docs/       file format notes, USB protocol, field map and open questions
 ```
 

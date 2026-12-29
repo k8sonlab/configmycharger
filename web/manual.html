@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manual - %SITE%</title>
+<meta name="description" content="Battery types, programs and settings of Junsi iCharger memories, in our own words.">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+%HEADER%
+<main class="page">
+  <section>
+    <h1>Manual</h1>
+    <p class="lead">How memories work and what each setting is, as far as this project knows. It is not the maker&rsquo;s manual: for wiring, safety and the charger&rsquo;s own screens, read the manual that came with your charger.</p>
+    <p class="care">A wrong battery type, cell count, voltage or current can cause a fire. Check them on the charger before you connect a battery, and never leave a charge unattended.</p>
+    <ul>
+      <li><a href="#memories">Memories</a></li>
+      <li><a href="#types">Battery types</a></li>
+      <li><a href="#programs">Programs</a></li>
+      <li><a href="#voltages">Voltages per cell</a></li>
+      <li><a href="#memory">Memory settings</a></li>
+      <li><a href="#setup">Charger setup</a></li>
+    </ul>
+  </section>
+
+  <section id="memories">
+    <h2>Memories</h2>
+    <p>A memory is a saved set of settings for one battery or pack: its type, number of cells, capacity, currents and voltages. The charger has built-in memories, one for each type, and you make your own from them. Name one after the pack it is for, and pick it on the charger before you start.</p>
+  </section>
+
+  <section id="types">
+    <h2>Battery types</h2>
+    <dl>
+      <dt>LiPo, LiIo, LiFe, LiHV, LTO</dt><dd>Lithium packs. They differ in their full, storage and empty voltages, so the type must match the pack. Use the balance lead.</dd>
+      <dt>NiZn</dt><dd>Charged to a voltage like lithium, with balancing, but has no storage program.</dd>
+      <dt>NiMH, NiCd</dt><dd>Nickel packs, charged by current until the charger sees the pack is full. The discharge voltage is for the whole pack.</dd>
+      <dt>Pb</dt><dd>Lead-acid batteries.</dd>
+      <dt>Power</dt><dd>Not a battery: the charger works as an adjustable power supply.</dd>
+    </dl>
+  </section>
+
+  <section id="programs">
+    <h2>Programs</h2>
+    <dl>
+      <dt>Charge</dt><dd>Fills the pack with the charge current, then, for types charged to a voltage, holds that voltage until the current has fallen.</dd>
+      <dt>Storage</dt><dd>Charges or discharges a lithium pack to the voltage at which it keeps best when unused.</dd>
+      <dt>Discharge</dt><dd>Drains the pack down to the discharge voltage.</dd>
+      <dt>Cycle</dt><dd>Charges and discharges in turn, to measure a pack.</dd>
+      <dt>Balance only</dt><dd>Evens out the cells without charging.</dd>
+    </dl>
+  </section>
+
+  %REFERENCE%
+</main>
+%FOOTER%
+<script type="module" src="./site.ts"></script>
+</body>
+</html>

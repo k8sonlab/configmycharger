@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>icharger2mqtt - %SITE%</title>
+<meta name="description" content="Get your iCharger into MQTT: an ESP32 bridge today, a Docker container in progress, control planned.">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+%HEADER%
+<main class="page">
+  <section>
+    <h1>icharger2mqtt</h1>
+    <p class="lead">Get what your charger is doing into your own MQTT server, for dashboards, alerts and home automation.</p>
+  </section>
+
+  <div class="cards">
+    <div class="card"><h3><a href="#esp32">ESP32 bridge</a></h3><p>A small board on the charger&rsquo;s USB port.</p><p><span class="state trial">Experimental</span></p></div>
+    <div class="card"><h3>Docker container</h3><p>The same, on a Linux computer or server with the charger on its USB port.</p><p><span class="state trial">In progress</span></p></div>
+    <div class="card"><h3>Control</h3><p>Commands over MQTT, such as stopping a channel. Today the bridge only reports.</p><p><span class="state none">Planned</span></p></div>
+    <div class="card"><h3>App</h3><p>Follow your charger from a phone.</p><p><span class="state none">Planned</span></p></div>
+    <div class="card"><h3>Printed case</h3><p>STL files for the ESP32 board, on <a href="./downloads.html">Downloads</a>.</p><p><span class="state none">Coming soon</span></p></div>
+  </div>
+
+  <section id="esp32">
+    <h2>ESP32 bridge</h2>
+    <p>An ESP32-S3 reads the charger over USB and publishes live values, states, alerts, the charger setup and the memories.</p>
+    <p class="care">Experimental, and not released yet. It builds and passes tests against a simulated charger, but has not been tried on a board or a charger.</p>
+  </section>
+
+  <section>
+    <h2>What you need</h2>
+    <ul>
+      <li>An ESP32-S3 board such as the S3 Super Mini with 4 MB flash. The C3 has no USB host.</li>
+      <li>The charger&rsquo;s USB cable, with a USB-C OTG adapter if it ends in USB-A.</li>
+      <li>A 5 V supply of 500 mA or more.</li>
+      <li>A DX8 or DX12. Another model only gives live values.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Wiring</h2>
+    <p>The board&rsquo;s USB-C port goes to the charger. Power the board through its <strong>5V</strong> and <strong>GND</strong> pins. On the usual Super Mini this also gives the charger its 5 V; boards differ, so measure it if the charger does not show up.</p>
+    <p class="care">Never connect the 5 V supply and a computer at the same time. They would feed each other.</p>
+  </section>
+
+  <section>
+    <h2>Flash it</h2>
+    <ol>
+      <li>Take 5 V off the pins. Hold <strong>BOOT</strong>, plug the board into the computer, then let go.</li>
+      <li>In Chrome or Edge, open <a href="https://espressif.github.io/esptool-js/" rel="noreferrer">esptool-js</a> and connect.</li>
+      <li>Write <code>icharger-bridge-s3.bin</code> at address <code>0x0</code>.</li>
+    </ol>
+    <p>The firmware file is not published yet.</p>
+  </section>
+
+  <section>
+    <h2>Set it up</h2>
+    <ol>
+      <li>Join the Wi-Fi network <code>icharger-bridge-xxxx</code> (password <code>icharger-setup</code>).</li>
+      <li>Open <code>http://192.168.4.1</code>.</li>
+      <li>Enter your 2.4 GHz Wi-Fi, MQTT server, topic prefix and a password for the page, and save.</li>
+    </ol>
+    <p class="hint">The setup page is plain HTTP and the settings, passwords included, are stored unencrypted on the board.</p>
+  </section>
+
+  <section>
+    <h2>What it publishes</h2>
+    <table>
+      <thead><tr><th scope="col">Topic</th><th scope="col">Content</th></tr></thead>
+      <tbody>
+        <tr><th scope="row"><code>status</code></th><td>Online or offline</td></tr>
+        <tr><th scope="row"><code>ch/N/state</code></th><td>Ready, charging, finished, error and so on</td></tr>
+        <tr><th scope="row"><code>ch/N/alert</code></th><td>Errors, questions, finished runs and a lost connection</td></tr>
+        <tr><th scope="row"><code>ch/N/live</code></th><td>Current, voltages, power, capacity, temperatures and cells, every 2 s</td></tr>
+        <tr><th scope="row"><code>memories</code>, <code>setup</code></th><td>Your memories and charger settings</td></tr>
+      </tbody>
+    </table>
+    <p>It takes no commands: it cannot start or stop a charge.</p>
+  </section>
+</main>
+%FOOTER%
+<script type="module" src="./site.ts"></script>
+</body>
+</html>
