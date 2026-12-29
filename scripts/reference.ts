@@ -32,8 +32,20 @@ function memorySettings(): string {
     const rows = FIELDS.flatMap((f) => {
       const types = BATTERY_TYPES.filter((t) => appliesTo(f, t) && fieldFor(f, t).tab === tab);
       if (!types.length) return [];
-      const def = fieldFor(f, types[0]!);
-      return [[def.section ? `${def.section}: ${def.label}` : def.label, values(def), types.length >= BATTERY_TYPES.length - 1 ? 'All' : types.join(', ')]];
+      const groups = new Map<string, { label: string; value: string; types: string[] }>();
+      for (const type of types) {
+        const def = fieldFor(f, type);
+        const label = def.section ? `${def.section}: ${def.label}` : def.label;
+        const value = values(def);
+        const key = JSON.stringify([label, value]);
+        let group = groups.get(key);
+        if (!group) {
+          group = { label, value, types: [] };
+          groups.set(key, group);
+        }
+        group.types.push(type);
+      }
+      return [...groups.values()].map((g) => [g.label, g.value, g.types.length === BATTERY_TYPES.length ? 'All' : g.types.join(', ')]);
     });
     return rows.length ? `<h3>${tab}</h3>\n${table(['Setting', 'Values', 'Battery types'], rows)}` : '';
   }).join('\n');
