@@ -1,0 +1,23 @@
+services:
+  icharger2mqtt:
+    build:
+      context: ..
+      dockerfile: icharger2mqtt/Dockerfile
+    image: icharger2mqtt
+    restart: unless-stopped
+    environment:
+      MQTT_URL: ${MQTT_URL:?set MQTT_URL, for example mqtt://192.168.1.10}
+      MQTT_USER: ${MQTT_USER:-}
+      MQTT_PASSWORD: ${MQTT_PASSWORD:-}
+      MQTT_PREFIX: ${MQTT_PREFIX:-icharger}
+      POLL_SECONDS: ${POLL_SECONDS:-2}
+      AUTO_READ: ${AUTO_READ:-0}
+    # The charger may be plugged in later and then gets a new node in /dev, so all of /dev is shared and
+    # the rule allows the hidraw devices. Their number differs between computers: grep hidraw /proc/devices
+    volumes:
+      - /dev:/dev
+    device_cgroup_rules:
+      - "c ${HIDRAW_MAJOR:?set HIDRAW_MAJOR, see grep hidraw /proc/devices}:* rw"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]

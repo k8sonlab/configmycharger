@@ -70,6 +70,10 @@ and starting and stopping with 1S LiPos on both. Not tried: moving memories on a
 with a balance lead, other lithium types, and reading memories during a charge on a DX12. How it works:
 `docs/usb.md`.
 
+## MQTT
+To follow a charger from home automation or monitoring, an [ESP32-S3 board](esp32/README.md) or a
+[Docker container on Linux](icharger2mqtt/README.md) reads it over USB and publishes to your MQTT server.
+
 ## Releases
 Merging a pull request into `main` releases according to its title:
 

@@ -1,0 +1,4 @@
+# Only the sources of icharger2mqtt go to Docker: never backups or private files.
+*
+!esp32/main/core
+!icharger2mqtt/src

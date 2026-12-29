@@ -1,0 +1,63 @@
+# icharger2mqtt
+
+Reads an iCharger over USB and publishes what it reads to your MQTT server, from a Docker container on a Linux computer
+such as a Raspberry Pi. It is the [ESP32 bridge](../esp32/README.md) without the board: the same code reads the
+charger, so the [topics and messages](../esp32/README.md#topics) are the same and either one can take the other's place.
+
+It does not change anything on the charger and takes no MQTT commands yet. The only thing it writes is which memory is
+selected, which is needed to read one.
+
+**Not tried on a charger yet.** DX8 and DX12 are read in full; another model only gives its live values.
+
+## What you need
+- Linux with Docker. Docker on macOS or Windows cannot pass the charger's USB into a container.
+- The charger on the computer's USB port, and an MQTT server.
+- Not the web editor or another program talking to the charger over USB at the same time.
+
+## Start
+From this folder:
+
+    grep hidraw /proc/devices     # note the number
+    cp .env.example .env          # set MQTT_URL and HIDRAW_MAJOR in it
+    docker compose up -d --build
+    docker compose logs -f
+
+`docker compose logs` should show `Connected to the MQTT server` and, with the charger plugged in,
+`Charger opened at /dev/hidrawN`. To watch what arrives:
+
+    mosquitto_sub -h 192.168.1.10 -t 'icharger/#' -v
+
+## Settings
+| Variable | Default | |
+|---|---|---|
+| `MQTT_URL` | none, needed | `mqtt://host:1883`, or `mqtts://host:8883` for TLS |
+| `MQTT_USER`, `MQTT_PASSWORD` | none | |
+| `MQTT_PREFIX` | `icharger` | first part of every topic; give each charger its own |
+| `MQTT_CA` | the public ones | path in the container of a private certificate authority (PEM; mount it) |
+| `POLL_SECONDS` | `2` | how often the channels are read |
+| `AUTO_READ` | `0` | `1` reads the memories when a charger is plugged in and idle |
+| `ICHARGER_DEVICE` | the first charger | a certain device, such as `/dev/hidraw2` |
+
+One container reads one charger. For a second one, run another with its own `ICHARGER_DEVICE` and `MQTT_PREFIX`.
+
+## Reading the memories
+Reading selects each memory on the charger in turn. That most likely froze one DX8 whose screen was in use, so it
+happens only when you ask:
+
+    docker compose kill -s USR1
+
+Both channels must be ready, and reading stops when one is started. The result is on the `events` topic.
+
+## Differences from the ESP32 bridge
+- `bridge` has only `version` and `uptime_s`.
+- Stopping the container marks the channels `offline` and `status` `offline`.
+- There is no setup page: everything is set with the variables above.
+
+## Without Docker
+With `gcc` and the libmosquitto headers (Debian and Raspberry Pi OS: `libmosquitto-dev`), from the top of the repository:
+
+    gcc -std=gnu11 -O2 -I esp32/main/core -I icharger2mqtt/src esp32/main/core/charger.c esp32/main/core/bridge.c \
+      icharger2mqtt/src/main.c icharger2mqtt/src/mqtt.c icharger2mqtt/src/hidraw.c -lmosquitto -lm -o icharger2mqtt-bin
+    sudo MQTT_URL=mqtt://192.168.1.10 ./icharger2mqtt-bin
+
+`sudo` is needed to open the charger, unless a udev rule gives your user access.
