@@ -5,16 +5,18 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/time.h>
+#include <time.h>
 #include <mosquitto.h>
 #include "mqtt.h"
 
-// All but the two callbacks runs in the main thread, so the lists below need no lock.
+// All but the three callbacks runs in the main thread, so the lists below need no lock.
 #define RETAINED 96 // the memories of a full charger and the rest
 #define EVENTS 32   // kept while there is no connection
 
 static struct mosquitto *client;
 static const char *prefix;
 static atomic_bool connected, stale;
+static atomic_int published; // the number of the last message the server has taken
 static char address[256];
 static int port;
 static bool looping; // libmosquitto's thread runs, and connects again by itself from then on
@@ -59,6 +61,11 @@ static void on_disconnect(struct mosquitto *m, void *unused, int result) {
   (void)m; (void)unused;
   if (connected && result) fprintf(stderr, "The MQTT connection was lost\n");
   connected = false;
+}
+
+static void on_publish(struct mosquitto *m, void *unused, int number) {
+  (void)m; (void)unused;
+  published = number;
 }
 
 /**
@@ -123,6 +130,7 @@ bool mqtt_start(const mqtt_config_t *config) {
   }
   mosquitto_connect_callback_set(client, on_connect);
   mosquitto_disconnect_callback_set(client, on_disconnect);
+  mosquitto_publish_callback_set(client, on_publish);
   mosquitto_reconnect_delay_set(client, 1, 30, true);
   first_connect();
   return true;
@@ -183,8 +191,16 @@ void mqtt_catch_up(void) {
 
 void mqtt_stop(void) {
   // The server only sends the will for a connection that breaks, so a clean stop says it itself.
-  if (connected) send_now("status", "offline", 1, true);
-  mosquitto_disconnect(client); // after what is queued
+  char status[256];
+  full_topic(status, sizeof status, "status");
+  int last = 0;
+  if (connected && !mosquitto_publish(client, &last, status, 7, "offline", 1, true)) {
+    // mosquitto_disconnect can close the connection with messages still unsent, so wait up to 2 s until the server
+    // has taken this one. It takes them in order, so the ones before it have arrived then too.
+    const struct timespec tick = { 0, 10 * 1000 * 1000 };
+    for (int i = 0; i < 200 && connected && published != last; i++) nanosleep(&tick, NULL);
+  }
+  mosquitto_disconnect(client);
   if (looping) mosquitto_loop_stop(client, !connected); // without a server there is nothing to wait for
   mosquitto_destroy(client);
   mosquitto_lib_cleanup();
