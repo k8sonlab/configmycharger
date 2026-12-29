@@ -2,7 +2,7 @@
 
 Unofficial, reverse-engineered tool for Junsi iCharger backup files (`.bak`; DX8 and DX12, experimental DX6, 406 Duo and 4010 Duo):
 inspect, export battery memories to JSON or CSV, edit, convert between chargers, re-import into a NEW `.bak`, and diff two backups.
-A browser editor in `web/` uses the same core and also talks to a DX8 or DX12 over USB (WebHID). It is published to GitHub Pages; CI and release workflows are included. No container or Helm chart (removed on purpose).
+A browser editor in `web/` uses the same core and also talks to a DX8 or DX12 over USB (WebHID). It is published to GitHub Pages; CI and release workflows are included. The web editor has no container or Helm chart (removed on purpose).
 
 ## Ground rules
 - `src/core/` must stay free of Node-only APIs (no `fs`, no `process`) so the GUI can reuse it unchanged. File access belongs in `src/cli.ts`.
@@ -19,6 +19,7 @@ A browser editor in `web/` uses the same core and also talks to a DX8 or DX12 ov
 - Zero runtime dependencies. Requires Node >= 22.18 (runs `.ts` directly via type stripping). Tests use `node:test`.
 
 - `esp32/` is ESP32-S3 firmware that publishes what it reads over USB to MQTT. Its setting tables are generated from `src/core` (`npm run esp32:fields`); it writes only the memory selection.
+- `icharger2mqtt/` is the same bridge as a Linux program in Docker (the owner asked for it): it compiles `esp32/main/core` unchanged, so topics and messages stay the same for both. `tests/icharger2mqtt.test.ts` needs gcc, libmosquitto-dev and mosquitto, and is skipped without them.
 
 ## Commands
 - `npm test` — run tests
