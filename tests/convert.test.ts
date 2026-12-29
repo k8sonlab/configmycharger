@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FIELD_BY_KEY } from '../src/core/fields.ts';
-import { RECORDS_OFFSET, RECORD_SIZE, batteryType, getDisplayName, getField, parseBak } from '../src/core/bak.ts';
+import { RECORDS_OFFSET, RECORD_SIZE, MAX_MEMORIES, batteryType, getDisplayName, getField, parseBak } from '../src/core/bak.ts';
 import { convert, planConversion } from '../src/core/convert.ts';
 import { unexpectedChanges } from '../src/core/review.ts';
 import { syntheticBak, syntheticDuoBak } from './helpers.ts';
@@ -97,4 +97,12 @@ test('the type byte is the target charger\'s own where the numbers differ', () =
     assert.equal(batteryType(out, target.recordCount), 'NiMH');
     assert.equal(out.bytes[RECORDS_OFFSET + target.recordCount * RECORD_SIZE + 0x3d], 3);
   }
+});
+
+test('convert: nothing chosen, or more than the charger holds, is refused', () => {
+  const source = parseBak(syntheticBak());
+  const target = parseBak(syntheticDuoBak());
+  assert.throws(() => convert(source, target, []), /No memories were chosen/);
+  assert.throws(() => convert(source, target, new Array<number>(MAX_MEMORIES).fill(1)), /at most/);
+  assert.deepEqual(target.bytes, syntheticDuoBak());
 });
