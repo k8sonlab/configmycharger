@@ -125,7 +125,7 @@ Tests use synthetic data. To also run the real-file round trip, put a backup at 
 ```
 src/core/   parser, field and charger tables, JSON, CSV, review checks, USB protocol (no Node APIs)
 src/cli.ts  command line
-web/        web editor and help page (plain TypeScript, built with Vite)
+web/        web site: editor, guide, manual and other pages (plain TypeScript, built with Vite)
 docs/       file format notes, USB protocol, field map and open questions
 ```
 
