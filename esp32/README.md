@@ -45,7 +45,10 @@ The page is plain HTTP, and the settings, passwords included, are stored unencry
 ## Reading the memories
 Reading selects each memory on the charger in turn. That most likely froze one DX8 whose screen was in use, so it happens
 only when you ask: a short press of **BOOT**, or the button on the page. Both channels must be ready, and reading stops
-when one is started. "Also read the memories when a charger is plugged in" on the page makes it automatic.
+when one is started. The memory that was selected is then not selected again, so check which one the charger shows.
+"Also read the memories when a charger is plugged in" on the page makes it automatic.
+
+When a channel cannot be read five times in a row, both are told as `offline`.
 
 ## Topics
 All under your prefix (default `icharger`). Channels are `ch/1` and `ch/2`.

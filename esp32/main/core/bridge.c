@@ -254,7 +254,7 @@ static void lose_channels(chg_bridge_t *b) {
   for (int n = 0; n < 2; n++) {
     chg_channel_track_t *t = &b->channel[n];
     if (t->busy) set_alert(b, n, ALERT_LOST, 0, NULL);
-    else if (t->alert > NO_ALERT && t->alert != ALERT_LOST) set_alert(b, n, NO_ALERT, 0, NULL);
+    else if (t->alert != NO_ALERT && t->alert != ALERT_LOST) set_alert(b, n, NO_ALERT, 0, NULL);
     if (t->state != OFFLINE) {
       t->state = OFFLINE;
       state_topic(b, n, OFFLINE);
@@ -305,34 +305,35 @@ static bool identify(chg_bridge_t *b) {
   return true;
 }
 
-/** After a request that failed. False when the connection should be reopened. */
+/** After a look that did not read both channels. False when the connection should be reopened. */
 static bool trouble(chg_bridge_t *b) {
-  if (!b->charger.failed) return true; // it answers, only not as expected
-  if (b->responding) {
+  bool failed = b->charger.failed; // else it answers, only not as expected
+  if (failed && b->responding) {
     b->responding = false;
     event(b, "no_answer", b->charger.error);
     charger_topic(b);
   }
-  if (chg_recover(&b->charger)) return true;
+  bool recovered = failed && chg_recover(&b->charger);
+  // Counted also when the connection recovers: a channel that is never read must not keep its old state and alert.
   if (++b->missed < GIVE_UP_AFTER) return true;
   lose_channels(b);
-  return false;
+  return !failed || recovered;
 }
 
 bool chg_bridge_poll(chg_bridge_t *b) {
   if (!b->attached) return true;
   if (b->charger.failed || !identify(b)) return trouble(b);
+  chg_status_t s[2];
   for (int n = 0; n < 2; n++) {
-    chg_status_t s;
-    if (!chg_channel(&b->charger, n + 1, &s)) return trouble(b);
-    b->missed = 0;
-    if (!b->responding) {
-      b->responding = true;
-      event(b, "answering_again", NULL);
-      charger_topic(b);
-    }
-    show_channel(b, n, &s);
+    if (!chg_channel(&b->charger, n + 1, &s[n])) return trouble(b);
   }
+  b->missed = 0;
+  if (!b->responding) {
+    b->responding = true;
+    event(b, "answering_again", NULL);
+    charger_topic(b);
+  }
+  for (int n = 0; n < 2; n++) show_channel(b, n, &s[n]);
   return true;
 }
 
@@ -453,6 +454,8 @@ static const char *read_all(chg_bridge_t *b) {
   }
   uint16_t selected;
   if (!AGAIN(chg_read(&b->charger, IC_FN_HOLDING, IC_SELECT_MEMORY_ADDRESS, 1, &selected))) return b->charger.error;
+  // It is selected again at the end, so a number that cannot be selected means nothing is.
+  if (selected >= IC_MAX_MEMORIES) return "The selected memory reads as a number that does not exist";
 
   // The index is built as the memories come, in its own buffer: b->json is used for the other messages.
   static char index[8192];
@@ -471,9 +474,11 @@ static const char *read_all(chg_bridge_t *b) {
       json_close(&list, '}');
     }
   }
-  // Back to the memory that was selected, also after a problem.
+  // Back to the memory that was selected, also after a problem, but only while both channels still read as ready.
   if (b->charger.failed) chg_recover(&b->charger);
-  if (!b->charger.failed && !AGAIN(chg_select_memory(&b->charger, selected)) && !problem) problem = b->charger.error;
+  const char *left = b->charger.failed ? b->charger.error : not_ready(b);
+  if (!left && !AGAIN(chg_select_memory(&b->charger, selected))) left = b->charger.error;
+  if (!problem) problem = left;
   if (problem) return problem;
 
   for (int slot = 0; slot < IC_MAX_MEMORIES; slot++) {

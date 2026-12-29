@@ -15,6 +15,8 @@ export class FakeCharger implements HidLink {
   replies: Uint8Array[] = [];
   silent = false;
   ignoreSelect = false;
+  onSelect: () => void = () => {};
+  muted = 0; // the channel whose live values get no answer
   chatter = false; // log reports between the answers
   copy = new Uint8Array(MEMORY_BYTES);
   listCopy = new Uint8Array(66);
@@ -93,6 +95,7 @@ export class FakeCharger implements HidLink {
       const value = values[0]!;
       this.writes.push([address, value]);
       if (address === 0x8001 && !this.ignoreSelect) this.selected = value;
+      if (address === 0x8001) this.onSelect();
       if (address === 0x8000) this.program = value;
       if (address === 0x8002) this.channel = value;
       if (address === 0x8005) this.limits = values;
@@ -155,6 +158,7 @@ export class FakeCharger implements HidLink {
     }
     assert.equal(q[0], 7);
     assert.ok(count <= 30, 'more registers than fit in a report');
+    if (fn === 4 && this.muted && address >> 8 === this.muted) return;
     const regs = Array.from({ length: count }, (_, i) => (fn === 4 ? this.input.get(address + i) ?? 0 : this.holding(address + i)));
     if (regs.includes(null)) answer(fn | 0x80, 2);
     else answer(fn, count * 2, ...regs.flatMap((v) => [v! >> 8, v! & 0xff]));
