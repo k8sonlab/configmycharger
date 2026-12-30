@@ -111,7 +111,13 @@ static esp_err_t page(httpd_req_t *req) {
   chunk(req, "> Take commands from MQTT (stop and clear a channel, read memories, restart). Anyone who can publish to "
     "your server can then send them</label>");
   input(req, "Password for this page (user: admin, 8 characters or more)", "admin", "password", "", config.admin_password[0] ? "unchanged" : "required");
-  chunk(req, "<button>Save and restart</button></form>");
+  chunk(req, "<button>Save and restart</button></form>"
+    "<h2>Backup</h2><p><a href=/backup>Download the settings</a>. The file holds your Wi-Fi, MQTT and page passwords "
+    "in readable form, so keep it private. This page is plain HTTP, so use it on a network you trust.</p>"
+    "<p><label>Restore from a backup file <input type=file id=file></label><button onclick=restore()>Restore and restart</button></p>"
+    // The file is what the settings form sends, so it goes to the same place and is checked the same way.
+    "<script>async function restore(){const f=document.getElementById('file').files[0];if(!f)return alert('Choose the file first');"
+    "const r=await fetch('/save',{method:'POST',body:await f.text()});alert(await r.text())}</script>");
   return httpd_resp_sendstr_chunk(req, NULL);
 }
 
@@ -211,6 +217,42 @@ static esp_err_t save(httpd_req_t *req) {
   return ESP_OK;
 }
 
+/** `name=value` as a form sends it. */
+static void pair(httpd_req_t *req, const char *name, const char *value) {
+  chunk(req, name);
+  chunk(req, "=");
+  for (const unsigned char *s = (const unsigned char *)value; *s; s++) {
+    char code[4];
+    if (isalnum(*s) || strchr("-._", *s)) snprintf(code, sizeof code, "%c", *s);
+    else snprintf(code, sizeof code, "%%%02X", *s);
+    chunk(req, code);
+  }
+  chunk(req, "&");
+}
+
+/** All settings, passwords included, in a file that the restore button sends back to /save. */
+static esp_err_t backup(httpd_req_t *req) {
+  if (!allowed(req)) return ESP_OK;
+  httpd_resp_set_type(req, "text/plain; charset=utf-8");
+  httpd_resp_set_hdr(req, "Content-Disposition", "attachment; filename=icharger-bridge-backup.txt");
+  httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+  pair(req, "ssid", config.wifi_ssid);
+  pair(req, "wpass", config.wifi_password);
+  pair(req, "uri", config.mqtt_uri);
+  pair(req, "muser", config.mqtt_user);
+  pair(req, "mpass", config.mqtt_password);
+  pair(req, "prefix", config.mqtt_prefix);
+  pair(req, "ntp", config.ntp_server);
+  pair(req, "ca", config.mqtt_ca);
+  pair(req, "admin", config.admin_password);
+  if (config.auto_read) pair(req, "auto", "1");
+  if (config.commands) pair(req, "cmds", "1");
+  char seconds[8];
+  snprintf(seconds, sizeof seconds, "%d", config.poll_seconds);
+  pair(req, "poll", seconds);
+  return httpd_resp_sendstr_chunk(req, NULL);
+}
+
 static esp_err_t read_memories(httpd_req_t *req) {
   if (!allowed(req) || !same_site(req)) return ESP_OK;
   app_read_memories();
@@ -229,6 +271,7 @@ void web_start(void) {
     { .uri = "/", .method = HTTP_GET, .handler = page },
     { .uri = "/save", .method = HTTP_POST, .handler = save },
     { .uri = "/read", .method = HTTP_POST, .handler = read_memories },
+    { .uri = "/backup", .method = HTTP_GET, .handler = backup },
   };
-  for (int i = 0; i < 3; i++) ESP_ERROR_CHECK(httpd_register_uri_handler(server, &routes[i]));
+  for (size_t i = 0; i < sizeof routes / sizeof *routes; i++) ESP_ERROR_CHECK(httpd_register_uri_handler(server, &routes[i]));
 }

@@ -46,6 +46,16 @@ cannot be joined for a minute, the setup network opens again. Holding **BOOT** f
 
 The page is plain HTTP, and the settings, passwords included, are stored unencrypted on the board.
 
+## Updating and backup
+A full image at `0x0` also overwrites the settings. To update a board that already runs the bridge and keep them, write
+only the program, at `0x10000`, without erasing the flash. After a build it is `build/icharger_bridge.bin`:
+
+    python -m esptool --chip esp32s3 write_flash 0x10000 build/icharger_bridge.bin
+
+The setup page can also save the settings to a file and restore them, also on a board that was just flashed: join its
+setup network and use **Restore** at the bottom of the page. The file holds the Wi-Fi, MQTT and page passwords in readable
+form.
+
 ## Reading the memories
 Reading selects each memory on the charger in turn. That most likely froze one DX8 whose screen was in use, so it happens
 only when you ask: a short press of **BOOT**, or the button on the page. Both channels must be ready, and reading stops
@@ -160,7 +170,7 @@ A change to `error` also has `error` (the code) and `text`; a change to `questio
 ### `bridge` and `charger`
 
 ```json
-{"version":"0.2.0","ip":"192.168.1.50","rssi":-58,"uptime_s":3600,"free_heap":180000,"restart_reason":1}
+{"version":"0.3.0","ip":"192.168.1.50","rssi":-58,"uptime_s":3600,"free_heap":180000,"restart_reason":1}
 {"connected":true,"responding":true,"model":"DX8","id":166,"firmware":"1.19","memoriesSupported":true}
 ```
 
