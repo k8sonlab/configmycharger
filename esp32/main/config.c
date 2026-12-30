@@ -14,6 +14,7 @@ void config_load(void) {
   strcpy(config.mqtt_prefix, "icharger");
   strcpy(config.ntp_server, "pool.ntp.org");
   config.poll_seconds = 2;
+  config.mqtt = true; // also for settings stored before there was a switch
   nvs_handle_t nvs;
   if (nvs_open(NAMESPACE, NVS_READONLY, &nvs) != ESP_OK) return;
 #define LOAD(field, key) { size_t size = sizeof config.field; nvs_get_str(nvs, key, config.field, &size); }
@@ -22,6 +23,7 @@ void config_load(void) {
   if (nvs_get_u8(nvs, "poll", &n) == ESP_OK && n >= 1) config.poll_seconds = n;
   if (nvs_get_u8(nvs, "auto", &n) == ESP_OK) config.auto_read = n;
   if (nvs_get_u8(nvs, "cmds", &n) == ESP_OK) config.commands = n;
+  if (nvs_get_u8(nvs, "mqtt", &n) == ESP_OK) config.mqtt = n;
   nvs_close(nvs);
 }
 
@@ -34,6 +36,7 @@ bool config_save(void) {
   ok &= nvs_set_u8(nvs, "poll", (uint8_t)config.poll_seconds) == ESP_OK;
   ok &= nvs_set_u8(nvs, "auto", config.auto_read) == ESP_OK;
   ok &= nvs_set_u8(nvs, "cmds", config.commands) == ESP_OK;
+  ok &= nvs_set_u8(nvs, "mqtt", config.mqtt) == ESP_OK;
   ok &= nvs_commit(nvs) == ESP_OK;
   nvs_close(nvs);
   return ok;

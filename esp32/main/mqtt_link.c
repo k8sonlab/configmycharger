@@ -71,7 +71,7 @@ static void on_event(void *unused, esp_event_base_t base, int32_t id, void *data
 
 void mqtt_start(void (*on_command)(const mqtt_command_t *)) {
   command = on_command;
-  if (!config.mqtt_uri[0]) return;
+  if (!config.mqtt || !config.mqtt_uri[0]) return;
   static char will[96];
   full_topic(will, sizeof will, "status");
   esp_mqtt_client_config_t c = {

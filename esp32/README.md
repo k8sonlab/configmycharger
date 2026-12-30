@@ -52,6 +52,9 @@ To build it yourself, with [ESP-IDF](https://docs.espressif.com/projects/esp-idf
 3. Enter your Wi-Fi (2.4 GHz), the MQTT server, the topic prefix and a password for this page. Save. The time server is
    `pool.ntp.org` unless you give your own.
 
+**Send to MQTT** on the page is on. Switched off, the bridge needs no server: it joins the Wi-Fi, reads the charger and
+serves its page, and publishes nothing. Commands then do not work either.
+
 The page is then at the address your router gives the bridge (also in the `bridge` topic), user `admin`. When the Wi-Fi
 cannot be joined for a minute, the setup network opens again. Holding **BOOT** for five seconds erases all settings.
 

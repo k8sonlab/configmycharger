@@ -83,7 +83,7 @@ static esp_err_t page(httpd_req_t *req) {
     "<h1>iCharger bridge</h1><p>Wi-Fi: ");
   chunk(req, wifi_connected() ? "connected" : "not connected");
   chunk(req, "<br>MQTT: ");
-  chunk(req, mqtt_connected() ? "connected" : "not connected");
+  chunk(req, !config.mqtt ? "off" : mqtt_connected() ? "connected" : "not connected");
   chunk(req, "<br>Charger: ");
   escaped(req, app_charger_text());
   chunk(req, "<br>Version: ");
@@ -93,6 +93,9 @@ static esp_err_t page(httpd_req_t *req) {
     "<h2>Settings</h2><form method=post action=/save>");
   input(req, "Wi-Fi name (2.4 GHz)", "ssid", "text", config.wifi_ssid, "");
   input(req, "Wi-Fi password", "wpass", "password", "", config.wifi_password[0] ? "unchanged" : "");
+  chunk(req, "<label>Send to MQTT <select name=mqtt><option value=on>On</option><option value=off");
+  if (!config.mqtt) chunk(req, " selected");
+  chunk(req, ">Off</option></select></label>");
   input(req, "MQTT server", "uri", "text", config.mqtt_uri, "mqtt://192.168.1.10:1883 or mqtts://host:8883");
   input(req, "MQTT user", "muser", "text", config.mqtt_user, "");
   input(req, "MQTT password", "mpass", "password", "", config.mqtt_password[0] ? "unchanged" : "");
@@ -208,10 +211,12 @@ static esp_err_t save(httpd_req_t *req) {
   next->poll_seconds = form_value(body, "poll", number, sizeof number) ? atoi(number) : 0;
   next->auto_read = form_value(body, "auto", number, sizeof number);
   next->commands = form_value(body, "cmds", number, sizeof number);
+  // Without the field, as in a backup from before the switch, it stays on.
+  next->mqtt = !form_value(body, "mqtt", number, sizeof number) || strcmp(number, "off");
   size_t prefix = strlen(next->mqtt_prefix);
   if (!next->ntp_server[0]) strcpy(next->ntp_server, "pool.ntp.org");
   if (!problem && !next->wifi_ssid[0]) problem = "Give the Wi-Fi name";
-  if (!problem && strncmp(next->mqtt_uri, "mqtt://", 7) && strncmp(next->mqtt_uri, "mqtts://", 8)) problem = "The server starts with mqtt:// or mqtts://";
+  if (!problem && next->mqtt && strncmp(next->mqtt_uri, "mqtt://", 7) && strncmp(next->mqtt_uri, "mqtts://", 8)) problem = "The server starts with mqtt:// or mqtts://";
   if (!problem && (!prefix || next->mqtt_prefix[prefix - 1] == '/' || strpbrk(next->mqtt_prefix, "+#"))) problem = "The prefix may not be empty, end in / or hold + or #";
   if (!problem && (next->poll_seconds < 1 || next->poll_seconds > 60)) problem = "Seconds: 1 to 60";
   if (!problem && strlen(next->admin_password) < 8) problem = "The page password needs 8 characters or more";
@@ -249,6 +254,7 @@ static esp_err_t backup(httpd_req_t *req) {
   httpd_resp_set_hdr(req, "Cache-Control", "no-store");
   pair(req, "ssid", config.wifi_ssid);
   pair(req, "wpass", config.wifi_password);
+  pair(req, "mqtt", config.mqtt ? "on" : "off");
   pair(req, "uri", config.mqtt_uri);
   pair(req, "muser", config.mqtt_user);
   pair(req, "mpass", config.mqtt_password);
