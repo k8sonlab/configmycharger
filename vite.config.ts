@@ -30,6 +30,9 @@ const PAGES = [['./', 'Home'], ['./editor.html', 'Editor'], ['./help.html', 'Gui
 
 const reference = settingsReference();
 
+/** The Node-RED function, shown on the icharger2mqtt page and offered as a file from web/public. */
+const telegram = readFileSync(new URL('./web/public/telegram-function.js', import.meta.url), 'utf8').replace(/&/g, '&amp;').replace(/</g, '&lt;');
+
 /** The header and footer that the plain pages share. They write them as %HEADER% and %FOOTER%. */
 function shared(html: string, path: string): string {
   const here = path.endsWith('/index.html') ? './' : `./${path.split('/').pop()}`;
@@ -49,7 +52,7 @@ function shared(html: string, path: string): string {
   <p><strong>%SITE%</strong> by K8sOnLab &copy; 2026 &middot; Independent, free and open-source project. <strong>Not affiliated with or endorsed by Junsi or iCharger.</strong> Use at your own risk.</p>
   <p><a href="https://github.com/k8sonlab/icharger-dx-editor" rel="noreferrer">Source code</a> &middot; AGPL-3.0</p>
 </footer>`;
-  return html.replace('%REFERENCE%', reference).replace('%HEADER%', header).replace('%FOOTER%', footer).replaceAll('%SITE%', SITE);
+  return html.replace('%TELEGRAM%', () => telegram).replace('%REFERENCE%', reference).replace('%HEADER%', header).replace('%FOOTER%', footer).replaceAll('%SITE%', SITE);
 }
 
 export default defineConfig({

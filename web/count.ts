@@ -4,7 +4,7 @@
 
 import type { Charger } from '../src/core/chargers.ts';
 
-const HOST = 'icharger-editor.k8sonlab.eu'; // only the published page counts, not test servers or copies
+const HOST = 'configmycharger.app'; // only the published page counts, not test servers or copies
 const COUNT = 'https://k8sonlab.goatcounter.com/count'; // vite.config.ts lets images load from here
 
 export type View = 'memories' | 'setup' | 'live';

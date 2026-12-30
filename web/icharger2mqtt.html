@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>icharger2mqtt - %SITE%</title>
-<meta name="description" content="Get your iCharger into MQTT: an ESP32 bridge or a Docker container, both experimental. Control is planned.">
+<meta name="description" content="Get your iCharger into MQTT with an ESP32 bridge or a Docker container, and get Telegram messages from it.">
 <meta name="referrer" content="no-referrer">
 <link rel="icon" href="./icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="./style.css">
@@ -21,6 +21,7 @@
     <div class="card"><h3><a href="#esp32">ESP32 bridge</a></h3><p>A small board on the charger&rsquo;s USB port.</p><p><span class="state trial">Experimental</span></p></div>
     <div class="card"><h3><a href="#docker">Docker container</a></h3><p>The same, on a Linux computer or server with the charger on its USB port.</p><p><span class="state trial">Experimental</span></p></div>
     <div class="card"><h3>Control</h3><p>Commands over MQTT, such as stopping a channel. Today the bridge and the container only report.</p><p><span class="state none">Planned</span></p></div>
+    <div class="card"><h3><a href="#telegram">Telegram messages</a></h3><p>Be told when a run starts, stops or finishes, through Node-RED.</p></div>
     <div class="card"><h3>App</h3><p>Follow your charger from a phone.</p><p><span class="state none">Planned</span></p></div>
     <div class="card"><h3>Printed case</h3><p>STL files for the ESP32 board, on <a href="./downloads.html">Downloads</a>.</p><p><span class="state none">Coming soon</span></p></div>
   </div>
@@ -35,7 +36,12 @@
   <section id="esp32">
     <h2>ESP32 bridge</h2>
     <p>An ESP32-S3 reads the charger over USB and publishes live values, states, alerts, the charger setup and the memories.</p>
-    <p class="care">Experimental. It builds and passes tests against a simulated charger, but has not been tried on a board or with a real charger.</p>
+    <p class="care">Experimental. Stay at the charger: do not rely on messages to keep a charge safe.</p>
+    <figure>
+      <img src="./img/esp32-bridge.jpg" width="1200" height="993" alt="An open white printed case holding a blue voltage converter on the left and an ESP32-S3 Super Mini board on the right, joined by two white wires">
+      <figcaption>A built bridge: the supply comes in on the red and black wires, a small converter turns it into 5 V for the board.</figcaption>
+    </figure>
+    <p>Tried on a real board with a DX12 (firmware 1.19): Wi-Fi, MQTT, live values, reading the memories, a discharge starting, stopping and finishing, and unplugging the charger. Not tried: a charge, a balance lead, a DX8, MQTT commands and updating from the setup page.</p>
   </section>
 
   <section>
@@ -43,7 +49,7 @@
     <ul>
       <li>An ESP32-S3 board such as the S3 Super Mini with 4 MB flash. The C3 has no USB host.</li>
       <li>The charger&rsquo;s USB cable, with a USB-C OTG adapter if it ends in USB-A.</li>
-      <li>A 5 V supply of 500 mA or more.</li>
+      <li>A 5 V supply of 500 mA or more. The bridge above uses a small step-down (buck) converter fed from a higher voltage.</li>
       <li>A DX8 or DX12. Another model only gives live values.</li>
     </ul>
   </section>
@@ -52,6 +58,7 @@
     <h2>Wiring</h2>
     <p>The board&rsquo;s USB-C port goes to the charger. Power the board through its <strong>5V</strong> and <strong>GND</strong> pins. On the usual Super Mini this also gives the charger its 5 V; boards differ, so measure it if the charger does not show up.</p>
     <p class="care">Never connect the 5 V supply and a computer at the same time. They would feed each other.</p>
+    <p class="care">With a converter, set and measure its output at 5 V before the board is connected. In the photo both wires to the board are white, so check which is + and which is &minus; before you power up.</p>
   </section>
 
   <section>
@@ -86,7 +93,48 @@
         <tr><th scope="row"><code>memories</code>, <code>setup</code></th><td>Your memories and charger settings</td></tr>
       </tbody>
     </table>
-    <p>It takes no commands: it cannot start or stop a charge.</p>
+    <p>Nothing can start a charge or change a setting over MQTT.</p>
+  </section>
+
+  <section id="data">
+    <h2>What arrives on your server</h2>
+    <figure>
+      <img src="./img/mqtt-topics.png" width="1400" height="482" alt="A tree of MQTT topics under icharger: live, alert and state for both channels, then status, charger, bridge and events">
+      <figcaption>The topics after the charger was unplugged. The network address is covered.</figcaption>
+    </figure>
+    <p>Messages from a bridge on an idle DX12, shortened:</p>
+    <div class="wide"><pre>icharger/charger  {"connected":true,"responding":true,"model":"DX12","firmware":"1.19","memoriesSupported":true}
+
+icharger/ch/1/state  ready
+
+icharger/ch/1/live  {"state":"ready","current_A":0.00,"output_V":0.000,"input_V":29.782,"power_W":0.00,
+                     "capacity_mAh":0,"time_s":0,"internal_C":28.0,"cells":0,"time":1798661737514, ...}
+
+icharger/memory/0   {"slot":0,"name":"LiPo","type":"LiPo","builtIn":true,
+                     "settings":{"cells":"Auto","charge_current_A":2.00,"full_charge_mV":4200, ...}}
+
+icharger/events     {"type":"memories_read","time":1798661746101}</pre></div>
+  </section>
+
+  <section id="telegram">
+    <h2>Telegram messages with Node-RED</h2>
+    <p>You need a running <a href="https://nodered.org/" rel="noreferrer">Node-RED</a> that reaches the same MQTT server.</p>
+    <figure>
+      <img src="./img/telegram-messages.png" width="900" height="796" alt="Telegram messages saying that channel 1 started discharging, was stopped and finished, and that the charger was disconnected">
+      <figcaption>Messages from a real run. The wording of stopped runs has since gained &ldquo;discharge&rdquo; or &ldquo;charge&rdquo; and a minus sign.</figcaption>
+    </figure>
+    <ol>
+      <li>In Telegram, talk to <strong>@BotFather</strong>, send <code>/newbot</code> and follow it. Keep the token it gives you private.</li>
+      <li>Press <strong>Start</strong> in a chat with your new bot, or add the bot to a group.</li>
+      <li>Find the chat&rsquo;s ID. For yourself, <strong>@userinfobot</strong> answers with it (a third-party bot, which sees your public profile). For a group, open it on <code>web.telegram.org</code>: the ID is the number after <code>#</code> in the address, with its minus sign.</li>
+      <li>In Node-RED, under <strong>Manage palette</strong>, install <code>node-red-contrib-telegrambot</code>.</li>
+      <li>Add an <strong>mqtt in</strong> node: your server, topic <code>icharger/events</code>, output <strong>a parsed JSON object</strong>.</li>
+      <li>Add a <strong>function</strong> node, paste the code below into it, and put your ID and time zone at the top.</li>
+      <li>Add a <strong>telegram sender</strong> node, give it a bot with your token, wire the three together and press <strong>Deploy</strong>.</li>
+    </ol>
+    <p><a class="button" href="./telegram-function.js" download>Download the function</a></p>
+    <div class="wide"><pre><code>%TELEGRAM%</code></pre></div>
+    <p>If the bridge itself loses power or Wi-Fi it can send no event. The MQTT server then sets <code>icharger/status</code> to <code>offline</code>, which you can watch with a second <strong>mqtt in</strong> node.</p>
   </section>
 </main>
 %FOOTER%
