@@ -129,7 +129,7 @@ once the clock is set.
 | `control_status`, `control` | what limits the channel: number and name |
 | `current_A` | negative while discharging |
 | `output_V`, `input_V`, `power_W` | power is negative while discharging |
-| `capacity_mAh`, `time_s`, `cycles` | of the run; they stay after it until the next one |
+| `capacity_mAh`, `time_s`, `cycles` | of the run; they stay after it until the next one. The capacity can be negative |
 | `internal_C`, `external_C` | temperatures of the charger and of the probe |
 | `balancing` | true when any cell is balancing |
 | `pack_mOhm`, `line_mOhm`, `cells_mOhm` | internal resistance; 0 where not measured |

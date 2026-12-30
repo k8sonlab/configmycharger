@@ -56,7 +56,7 @@ typedef struct {
   uint16_t error;
   uint16_t control; // what limits the channel now, as on the charger's screen; 0x8000 for none
   double input_v, output_v, current_a; // the current is negative while discharging
-  uint32_t capacity_mah;
+  int32_t capacity_mah; // signed: small negative numbers have been seen
   double internal_c, external_c;
   int cell_count;
   uint16_t cells_mv[IC_MAX_CELLS]; // only the cells that are connected
