@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>icharger2mqtt - %SITE%</title>
-<meta name="description" content="Get your iCharger into MQTT: an ESP32 bridge today, a Docker container in progress, control planned.">
+<meta name="description" content="Get your iCharger into MQTT: an ESP32 bridge or a Docker container, both experimental. Control is planned.">
 <meta name="referrer" content="no-referrer">
 <link rel="icon" href="./icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="./style.css">
@@ -19,16 +19,23 @@
 
   <div class="cards">
     <div class="card"><h3><a href="#esp32">ESP32 bridge</a></h3><p>A small board on the charger&rsquo;s USB port.</p><p><span class="state trial">Experimental</span></p></div>
-    <div class="card"><h3>Docker container</h3><p>The same, on a Linux computer or server with the charger on its USB port.</p><p><span class="state trial">In progress</span></p></div>
-    <div class="card"><h3>Control</h3><p>Commands over MQTT, such as stopping a channel. Today the bridge only reports.</p><p><span class="state none">Planned</span></p></div>
+    <div class="card"><h3><a href="#docker">Docker container</a></h3><p>The same, on a Linux computer or server with the charger on its USB port.</p><p><span class="state trial">Experimental</span></p></div>
+    <div class="card"><h3>Control</h3><p>Commands over MQTT, such as stopping a channel. Today the bridge and the container only report.</p><p><span class="state none">Planned</span></p></div>
     <div class="card"><h3>App</h3><p>Follow your charger from a phone.</p><p><span class="state none">Planned</span></p></div>
     <div class="card"><h3>Printed case</h3><p>STL files for the ESP32 board, on <a href="./downloads.html">Downloads</a>.</p><p><span class="state none">Coming soon</span></p></div>
   </div>
 
+  <section id="docker">
+    <h2>Docker container</h2>
+    <p>The same bridge without the board, on a Linux computer such as a Raspberry Pi with the charger on its USB port. Docker on macOS or Windows cannot pass the charger into a container.</p>
+    <p class="care">Experimental. It has not been tried with a real charger.</p>
+    <p>There is no ready-made image yet. Get the source, then follow the <a href="https://github.com/k8sonlab/icharger-dx-editor/tree/main/icharger2mqtt" rel="noreferrer">container&rsquo;s instructions</a> to set your MQTT server and start it with <code>docker compose up -d --build</code>. It publishes the same topics as the ESP32 bridge, listed below.</p>
+  </section>
+
   <section id="esp32">
     <h2>ESP32 bridge</h2>
     <p>An ESP32-S3 reads the charger over USB and publishes live values, states, alerts, the charger setup and the memories.</p>
-    <p class="care">Experimental, and not released yet. It builds and passes tests against a simulated charger, but has not been tried on a board or a charger.</p>
+    <p class="care">Experimental. It builds and passes tests against a simulated charger, but has not been tried on a board or with a real charger.</p>
   </section>
 
   <section>
@@ -54,7 +61,7 @@
       <li>In Chrome or Edge, open <a href="https://espressif.github.io/esptool-js/" rel="noreferrer">esptool-js</a> and connect.</li>
       <li>Write <code>icharger-bridge-s3.bin</code> at address <code>0x0</code>.</li>
     </ol>
-    <p>The firmware file is not published yet.</p>
+    <p>There is no ready-made firmware file yet. Build it from the <a href="https://github.com/k8sonlab/icharger-dx-editor/tree/main/esp32" rel="noreferrer">source and instructions</a> with ESP-IDF 5.5.</p>
   </section>
 
   <section>
