@@ -303,3 +303,4 @@ nav.site a[aria-current] { color: var(--ink); background: var(--pick); }
 .help img { display: block; max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: 10px; }
 .page .wide pre { overflow: visible; width: max-content; min-width: 100%; font-size: .85rem; }
 .page .wide code { overflow-wrap: normal; }
+.go.left { justify-content: flex-start; }
