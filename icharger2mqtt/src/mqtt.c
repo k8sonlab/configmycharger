@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/time.h>
+#include <time.h>
 #include <mosquitto.h>
 #include "mqtt.h"
 
@@ -14,7 +15,8 @@
 
 static struct mosquitto *client;
 static const char *prefix;
-static atomic_bool connected, stale;
+static atomic_bool connected, stale, said_goodbye;
+static int goodbye; // the message id of the last "offline", set before it goes out
 static char address[256];
 static int port;
 static bool looping; // libmosquitto's thread runs, and connects again by itself from then on
@@ -82,6 +84,11 @@ static void on_disconnect(struct mosquitto *m, void *unused, int result) {
   connected = false;
 }
 
+static void on_publish(struct mosquitto *m, void *unused, int mid) {
+  (void)m; (void)unused;
+  if (mid == goodbye) said_goodbye = true;
+}
+
 /**
  * The first connection. When it fails at once (server not up, name not known yet), libmosquitto 2.0 does not try
  * again by itself, so this is repeated until its thread can take over.
@@ -146,6 +153,7 @@ bool mqtt_start(const mqtt_config_t *config) {
   mosquitto_connect_callback_set(client, on_connect);
   mosquitto_disconnect_callback_set(client, on_disconnect);
   mosquitto_message_callback_set(client, on_message);
+  mosquitto_publish_callback_set(client, on_publish);
   mosquitto_reconnect_delay_set(client, 1, 30, true);
   first_connect();
   return true;
@@ -206,8 +214,14 @@ void mqtt_catch_up(void) {
 
 void mqtt_stop(void) {
   // The server only sends the will for a connection that breaks, so a clean stop says it itself.
-  if (connected) send_now("status", "offline", 1, true);
-  mosquitto_disconnect(client); // after what is queued
+  // Disconnecting drops what is still queued, so wait until the server has the last message, and with it all before.
+  char full[256];
+  full_topic(full, sizeof full, "status");
+  if (connected && !mosquitto_publish(client, &goodbye, full, 7, "offline", 1, true)) {
+    const struct timespec tick = { 0, 20 * 1000 * 1000 };
+    for (int i = 0; i < 150 && connected && !said_goodbye; i++) nanosleep(&tick, NULL); // 3 s at most
+  }
+  mosquitto_disconnect(client);
   if (looping) mosquitto_loop_stop(client, !connected); // without a server there is nothing to wait for
   mosquitto_destroy(client);
   mosquitto_lib_cleanup();
