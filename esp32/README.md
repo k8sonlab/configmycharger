@@ -23,11 +23,19 @@ The S3 is needed: the C3 Super Mini has no USB host.
 - The usual board is an ESP32-S3FH4R2 (4 MB flash). The firmware needs 4 MB and no PSRAM.
 - USB D- is GPIO19 and D+ is GPIO20. The log comes out of the **TX** pin (GPIO43) at 115200 baud, not over USB.
 
+## Download
+The [releases](https://github.com/k8sonlab/icharger-dx-editor/releases) named `esp32-v…` have two files:
+
+- `icharger-bridge-esp32s3-VERSION-full.bin` for a new board, written over USB at `0x0` (see below). It overwrites any
+  settings.
+- `icharger-bridge-esp32s3-VERSION-update.bin` for a bridge that runs already, sent from its setup page. Never write this
+  one over USB at `0x0` or `0x10000`.
+
 ## Flashing
 Take 5 V off the pins. Hold **BOOT**, plug the board into the computer, let go. Then either
 
 - in Chrome or Edge, open <https://espressif.github.io/esptool-js/>, connect, and write `icharger-bridge-s3.bin` at address `0x0`, or
-- `python -m esptool --chip esp32s3 write_flash 0x0 icharger-bridge-s3.bin`
+- `python -m esptool --chip esp32s3 write_flash 0x0 icharger-bridge-s3.bin` (or the `-full.bin` file of a release)
 
 To build it yourself, with [ESP-IDF](https://docs.espressif.com/projects/esp-idf/) 5.5:
 
@@ -50,8 +58,8 @@ cannot be joined for a minute, the setup network opens again. Holding **BOOT** f
 The page is plain HTTP, and the settings, passwords included, are stored unencrypted on the board.
 
 ## Updating and backup
-A new version can be sent from the setup page: **Update**, choose `build/icharger_bridge.bin` (handed out as
-`icharger-bridge-s3-web-update.bin`), and the bridge restarts with it. The settings stay.
+A new version can be sent from the setup page: **Update**, choose the `-update.bin` file of a release (after a build,
+`build/icharger_bridge.bin`), and the bridge restarts with it. The settings stay.
 
 - It needs a password on the page, and is refused while a channel is running.
 - An upload that breaks off, or a file that is damaged or not the bridge's, leaves the running version in place.
@@ -62,10 +70,10 @@ The setup page can also save the settings to a file (**Download the settings**) 
 was just flashed: join its setup network and use **Restore**. The file holds the Wi-Fi, MQTT and page passwords in
 readable form.
 
-### Moving a board from before 0.4.0
-Versions before 0.4.0 have room for one program only, so they are moved over USB once. The settings are at `0x9000`
+### Moving a board with room for one program
+A board whose setup page has no **Update** was flashed with a build from before release 0.1. It is moved over USB once. The settings are at `0x9000`
 (length `0x6000`) in both layouts and can stay where they are. Hold **BOOT**, plug the board into the computer, let go,
-and write these two parts, without erasing the flash:
+and write these two parts (built as under [Flashing](#flashing)), without erasing the flash:
 
     python -m esptool --chip esp32s3 write_flash 0x0 icharger-bridge-s3-boot.bin 0x10000 icharger-bridge-s3-usb.bin
 
@@ -76,7 +84,7 @@ To keep a copy of the settings first:
 and, if they were lost, put them back with `write_flash 0x9000 settings.bin`. That file holds the passwords too.
 
 On a board that has the two slots already, `write_flash 0x10000 icharger-bridge-s3-usb.bin` updates it over USB. Do not
-write the web update file there.
+write the update file there.
 
 ## Reading the memories
 Reading selects each memory on the charger in turn. That most likely froze one DX8 whose screen was in use, so it happens
@@ -192,7 +200,7 @@ A change to `error` also has `error` (the code) and `text`; a change to `questio
 ### `bridge` and `charger`
 
 ```json
-{"version":"0.4.0","ip":"192.168.1.50","rssi":-58,"uptime_s":3600,"free_heap":180000,"restart_reason":1}
+{"version":"0.1","ip":"192.168.1.50","rssi":-58,"uptime_s":3600,"free_heap":180000,"restart_reason":1}
 {"connected":true,"responding":true,"model":"DX8","id":166,"firmware":"1.19","memoriesSupported":true}
 ```
 

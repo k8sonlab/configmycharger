@@ -120,7 +120,7 @@ static esp_err_t page(httpd_req_t *req) {
     "<script>async function restore(){const f=document.getElementById('file').files[0];if(!f)return alert('Choose the file first');"
     "const r=await fetch('/save',{method:'POST',body:await f.text()});alert(await r.text())}</script>");
   if (config.admin_password[0] && update_possible()) {
-    chunk(req, "<h2>Update</h2><p><label>Program file (icharger-bridge-s3-web-update.bin) <input type=file id=program accept=.bin></label>"
+    chunk(req, "<h2>Update</h2><p><label>Update file of a release (ends in -update.bin) <input type=file id=program accept=.bin></label>"
       "<button onclick=update()>Update and restart</button></p><p id=sending></p>"
       "<script>async function update(){const f=document.getElementById('program').files[0];if(!f)return alert('Choose the file first');"
       "const s=document.getElementById('sending');s.textContent='Sending. Keep the bridge powered.';"
