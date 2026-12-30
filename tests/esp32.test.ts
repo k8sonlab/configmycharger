@@ -246,3 +246,12 @@ test('a channel that can no longer be read goes offline, also when the other one
   assert.equal(json(seen, 'ch/2/alert').type, 'connection_lost');
   assert.equal(seen.filter((m) => m.topic === 'ch/1/state').length, 1, 'no flapping');
 }));
+
+test('reading the memories does not send live values more often than the polls', { skip }, () => withBridge(async (charger, run) => {
+  await run('attach');
+  await run('poll');
+  const live = (messages: Message[]) => messages.filter((m) => m.topic === 'ch/1/live').length;
+  assert.equal(live((await run('memories')).messages), 0, 'right after a poll');
+  await run('wait 1000');
+  assert.equal(live((await run('memories')).messages), 1, 'once the interval has passed');
+}));

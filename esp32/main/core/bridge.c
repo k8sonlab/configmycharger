@@ -229,11 +229,15 @@ static void live_topic(chg_bridge_t *b, int n, int state, const chg_status_t *s)
   publish(b, topic, &j, false);
 }
 
-static void show_channel(chg_bridge_t *b, int n, const chg_status_t *s) {
+/** Tells what a look at a channel found. The live values go with it only when `live` is set. */
+static void show_channel(chg_bridge_t *b, int n, const chg_status_t *s, bool live) {
   chg_channel_track_t *t = &b->channel[n];
   uint32_t now = now_ms(b);
   int from = t->state, state = next_state(t, s, now);
-  live_topic(b, n, state, s);
+  if (live) {
+    live_topic(b, n, state, s);
+    t->live_at = now;
+  }
   if (state != from) {
     t->since = now;
     t->state = state;
@@ -333,7 +337,7 @@ bool chg_bridge_poll(chg_bridge_t *b) {
     event(b, "answering_again", NULL);
     charger_topic(b);
   }
-  for (int n = 0; n < 2; n++) show_channel(b, n, &s[n]);
+  for (int n = 0; n < 2; n++) show_channel(b, n, &s[n], true);
   return true;
 }
 
@@ -423,7 +427,8 @@ static const char *not_ready(chg_bridge_t *b) {
   for (int n = 0; n < 2; n++) {
     chg_status_t s;
     if (!AGAIN(chg_channel(&b->charger, n + 1, &s))) return b->charger.error;
-    show_channel(b, n, &s);
+    // These looks come between the memories, much closer together than the polls, so most of them send no live values.
+    show_channel(b, n, &s, now_ms(b) - b->channel[n].live_at >= b->live_ms);
   }
   return chg_bridge_idle(b) ? NULL : "A channel is in use. Both must be ready";
 }
