@@ -34,11 +34,12 @@ const reference = settingsReference();
 function shared(html: string, path: string): string {
   const here = path.endsWith('/index.html') ? './' : `./${path.split('/').pop()}`;
   const links = PAGES.map(([href, name]) => `<a href="${href}"${href === here ? ' aria-current="page"' : ''}>${name}</a>`).join('\n    ');
+  const nav = `<nav class="site" aria-label="Site">
+    ${links}
+  </nav>`;
   const header = `<header class="top">
   <a class="brand home" href="./"><strong>%SITE%</strong></a>
-  <nav class="site" aria-label="Site">
-    ${links}
-  </nav>
+  ${nav}
   <select id="theme" aria-label="Light or dark mode">
     <option value="auto">Theme: Auto</option>
     <option value="light">Theme: Light</option>
@@ -49,7 +50,7 @@ function shared(html: string, path: string): string {
   <p><strong>%SITE%</strong> by K8sOnLab &copy; 2026 &middot; Independent, free and open-source project. <strong>Not affiliated with or endorsed by Junsi or iCharger.</strong> Use at your own risk.</p>
   <p><a href="https://github.com/k8sonlab/icharger-dx-editor" rel="noreferrer">Source code</a> &middot; AGPL-3.0</p>
 </footer>`;
-  return html.replace('%REFERENCE%', reference).replace('%HEADER%', header).replace('%FOOTER%', footer).replaceAll('%SITE%', SITE);
+  return html.replace('%REFERENCE%', reference).replace('%HEADER%', header).replace('%NAV%', nav).replace('%FOOTER%', footer).replaceAll('%SITE%', SITE);
 }
 
 export default defineConfig({

@@ -1818,6 +1818,12 @@ function render(): void {
   const app = byId('app');
   const scroll = document.querySelector('.memories')?.scrollTop ?? 0;
   byId('actions').hidden = !s;
+  // Leaving the page would drop edits, the USB connection and recorded runs, so then the site's menu opens a new tab.
+  const busy = !!s || !!connection || !!savedRuns();
+  for (const link of document.querySelectorAll<HTMLAnchorElement>('a.home, nav.site a')) {
+    link.target = busy ? '_blank' : '';
+    link.rel = busy ? 'noopener' : '';
+  }
   byId('close').textContent = connection ? 'Disconnect' : 'Close file';
   if (!s) byId('review').hidden = true;
   byId('filename').textContent = s ? s.fileName : '';
