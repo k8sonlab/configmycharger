@@ -155,8 +155,8 @@ icharger/events     {"type":"memories_read","time":1798661746101}</pre></div>
     </figure>
     <ol>
       <li>In Telegram, talk to <strong>@BotFather</strong>, send <code>/newbot</code> and follow it. Keep the token it gives you private.</li>
-      <li>Press <strong>Start</strong> in a chat with your new bot, or add the bot to a group.</li>
-      <li>Find the chat&rsquo;s ID. For yourself, <strong>@userinfobot</strong> answers with it (a third-party bot, which sees your public profile). For a group, open it on <code>web.telegram.org</code>: the ID is the number after <code>#</code> in the address, with its minus sign.</li>
+      <li>Press <strong>Start</strong> in a chat with your new bot. For a group, add the bot and send <code>/start@your_bot_name</code> there.</li>
+      <li>Find the chat&rsquo;s ID: open <code>https://api.telegram.org/bot&lt;your token&gt;/getUpdates</code> in your browser and copy the <code>id</code> under <code>chat</code>, with its minus sign if it has one. That address holds your token, so do not share it.</li>
       <li>In Node-RED, under <strong>Manage palette</strong>, install <code>node-red-contrib-telegrambot</code>.</li>
       <li>Add an <strong>mqtt in</strong> node: your server, topic <code>icharger/events</code>, output <strong>a parsed JSON object</strong>.</li>
       <li>Add a <strong>function</strong> node, paste the code below into it, and put your ID and time zone at the top.</li>
