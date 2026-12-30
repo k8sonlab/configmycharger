@@ -331,4 +331,6 @@ test('a capacity below zero is told as the web editor shows it, not as a huge nu
   const { messages } = await run('poll');
   assert.equal(json(messages, 'ch/1/live').capacity_mAh, -62);
   assert.equal(json(messages, 'ch/1/alert').capacity_mAh, -62);
+  const events = messages.filter((m) => m.topic === 'events').map((m) => JSON.parse(m.payload));
+  assert.equal(events.find((e) => e.channel === 1).capacity_mAh, -62);
 }));

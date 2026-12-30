@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "esp_app_desc.h"
 #include "esp_http_server.h"
 #include "esp_system.h"
 #include "freertos/FreeRTOS.h"
@@ -84,6 +85,8 @@ static esp_err_t page(httpd_req_t *req) {
   chunk(req, mqtt_connected() ? "connected" : "not connected");
   chunk(req, "<br>Charger: ");
   escaped(req, app_charger_text());
+  chunk(req, "<br>Version: ");
+  escaped(req, esp_app_get_description()->version);
   chunk(req, "</p><form method=post action=/read><button>Read memories now</button></form>"
     "<p>Both channels must be ready. Leave the charger's screen alone while it reads.</p>"
     "<h2>Settings</h2><form method=post action=/save>");

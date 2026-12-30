@@ -160,7 +160,7 @@ A change to `error` also has `error` (the code) and `text`; a change to `questio
 ### `bridge` and `charger`
 
 ```json
-{"version":"0.1.0","ip":"192.168.1.50","rssi":-58,"uptime_s":3600,"free_heap":180000,"restart_reason":1}
+{"version":"0.2.0","ip":"192.168.1.50","rssi":-58,"uptime_s":3600,"free_heap":180000,"restart_reason":1}
 {"connected":true,"responding":true,"model":"DX8","id":166,"firmware":"1.19","memoriesSupported":true}
 ```
 
