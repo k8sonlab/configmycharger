@@ -103,6 +103,10 @@ static esp_err_t page(httpd_req_t *req) {
   chunk(req, "<label><input type=checkbox name=auto value=1");
   if (config.auto_read) chunk(req, " checked");
   chunk(req, "> Also read the memories when a charger is plugged in and idle</label>");
+  chunk(req, "<label><input type=checkbox name=cmds value=1");
+  if (config.commands) chunk(req, " checked");
+  chunk(req, "> Take commands from MQTT (stop and clear a channel, read memories, restart). Anyone who can publish to "
+    "your server can then send them</label>");
   input(req, "Password for this page (user: admin, 8 characters or more)", "admin", "password", "", config.admin_password[0] ? "unchanged" : "required");
   chunk(req, "<button>Save and restart</button></form>");
   return httpd_resp_sendstr_chunk(req, NULL);
@@ -183,6 +187,7 @@ static esp_err_t save(httpd_req_t *req) {
   if (!next->mqtt_user[0]) next->mqtt_password[0] = 0;
   next->poll_seconds = form_value(body, "poll", number, sizeof number) ? atoi(number) : 0;
   next->auto_read = form_value(body, "auto", number, sizeof number);
+  next->commands = form_value(body, "cmds", number, sizeof number);
   size_t prefix = strlen(next->mqtt_prefix);
   if (!next->ntp_server[0]) strcpy(next->ntp_server, "pool.ntp.org");
   if (!problem && !next->wifi_ssid[0]) problem = "Give the Wi-Fi name";

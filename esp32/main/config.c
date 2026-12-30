@@ -21,6 +21,7 @@ void config_load(void) {
   uint8_t n;
   if (nvs_get_u8(nvs, "poll", &n) == ESP_OK && n >= 1) config.poll_seconds = n;
   if (nvs_get_u8(nvs, "auto", &n) == ESP_OK) config.auto_read = n;
+  if (nvs_get_u8(nvs, "cmds", &n) == ESP_OK) config.commands = n;
   nvs_close(nvs);
 }
 
@@ -32,6 +33,7 @@ bool config_save(void) {
   TEXTS(SAVE)
   ok &= nvs_set_u8(nvs, "poll", (uint8_t)config.poll_seconds) == ESP_OK;
   ok &= nvs_set_u8(nvs, "auto", config.auto_read) == ESP_OK;
+  ok &= nvs_set_u8(nvs, "cmds", config.commands) == ESP_OK;
   ok &= nvs_commit(nvs) == ESP_OK;
   nvs_close(nvs);
   return ok;

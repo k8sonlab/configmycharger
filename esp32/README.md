@@ -3,8 +3,9 @@
 Without a board, the same bridge runs as a [Docker container on Linux](../icharger2mqtt/README.md).
 
 Reads an iCharger over USB and publishes what it reads to your MQTT server: live values, states, alerts, the
-charger setup and the memories. It does not change anything on the charger and takes no MQTT commands yet. The only
-thing it writes is which memory is selected, which is needed to read one.
+charger setup and the memories. By itself the only thing it writes is which memory is selected, which is needed to read
+one. It can also take a few [commands](#commands) over MQTT, which are off until you switch them on. It cannot start a
+charge or change a setting.
 
 **Experimental.** Tried on an ESP32-S3 board with an idle DX12 (firmware 1.19): Wi-Fi, MQTT, live values, the charger
 setup and the memories worked. Not tried: a running charge or discharge, a DX8, a balance lead and a server with TLS.
@@ -79,11 +80,33 @@ Only that one has been seen; a number the manual does not list comes without `te
 `live` and `events` carry `time`, in milliseconds since 1970, once the clock has been set from the time server. Until
 then they have none.
 
-Events that happen while the server cannot be reached are kept (the last 32) and sent afterwards. `cmd/` is reserved for
-commands; nothing listens there yet.
+Events that happen while the server cannot be reached are kept (the last 32) and sent afterwards.
 
 **For monitoring:** alert on `ch/+/alert` with `active` true, and also on `status` being `offline` or `charger` having
 `responding` false: silence otherwise looks like all is well.
+
+## Commands
+Switch on "Take commands from MQTT" on the setup page (off at first). Then publish to `PREFIX/cmd/NAME`:
+
+| Topic | Payload | What it does |
+|---|---|---|
+| `cmd/stop` | `1` or `2` | stops that channel; a channel that is stopped already is left as it is |
+| `cmd/clear` | `1` or `2` | makes a stopped, finished or failed channel ready again; refused while it runs |
+| `cmd/read_memories` | anything | reads the setup and the memories again; both channels must be ready |
+| `cmd/interval` | `1` to `60` | seconds between live values, kept after a restart |
+| `cmd/restart` | anything | restarts the bridge |
+
+For example `mosquitto_pub -t icharger/cmd/stop -m 1`. Do not set the retain flag: a command that was stored on the
+server is ignored. A command sent while the bridge is offline is lost. Each one is answered on `events`:
+
+    {"type":"command","command":"stop","channel":1,"ok":true,"time":1798662171871}
+    {"type":"command","command":"clear","channel":1,"ok":false,"message":"The channel is running, so nothing was cleared","time":1798662171871}
+
+`stop` and `clear` work on a DX8 or DX12 with firmware 1.19, the ones the web editor's Stop was tried with. From the
+bridge they have only been run against the fake charger, so try them first with a small pack and stay at the charger.
+There is no way to start a charge.
+
+**Anyone who can publish to your MQTT server can send these.** Give the server a user and a password.
 
 ## Messages
 Examples from the code run against the fake charger, not from a real one. `time` (ms since 1970) is on `live` and `events`

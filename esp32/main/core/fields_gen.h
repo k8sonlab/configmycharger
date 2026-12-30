@@ -962,8 +962,8 @@ static const chg_type_t TYPES37[] = {
 };
 
 static const chg_model_t IC_MODELS[] = {
-  { 166, "DX8", TYPES22, 10, SYSTEM27, 56 },
-  { 167, "DX12", TYPES37, 10, SYSTEM27, 56 },
+  { 166, "DX8", TYPES22, 10, SYSTEM27, 56, { 1109 } },
+  { 167, "DX12", TYPES37, 10, SYSTEM27, 56, { 1109 } },
 };
 
 static const chg_option_t IC_QUESTIONS[] = {

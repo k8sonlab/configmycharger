@@ -10,6 +10,7 @@ typedef struct {
   char mqtt_ca[4000];       // PEM of a private certificate authority, or empty for the public ones
   char admin_password[65];  // for the setup page
   int poll_seconds;
+  bool commands;            // take commands from MQTT
   bool auto_read;           // read the memories when a charger is plugged in and idle
 } config_t;
 

@@ -18,7 +18,7 @@ A browser editor in `web/` uses the same core and also talks to a DX8 or DX12 ov
 - Safety-relevant fields (currents, voltages, cell count) are range-checked on write. Fields with `confidence: low` are read-only until verified on the real charger.
 - Zero runtime dependencies. Requires Node >= 22.18 (runs `.ts` directly via type stripping). Tests use `node:test`.
 
-- `esp32/` is ESP32-S3 firmware that publishes what it reads over USB to MQTT. Its setting tables are generated from `src/core` (`npm run esp32:fields`); it writes only the memory selection.
+- `esp32/` is ESP32-S3 firmware that publishes what it reads over USB to MQTT. Its setting tables are generated from `src/core` (`npm run esp32:fields`). It writes the memory selection, and for the MQTT commands stop and clear (off by default) the channel selection, the order lock and the stop order; never a start or a setting.
 - `icharger2mqtt/` is the same bridge as a Linux program in Docker (the owner asked for it): it compiles `esp32/main/core` unchanged, so topics and messages stay the same for both. `tests/icharger2mqtt.test.ts` needs gcc, libmosquitto-dev and mosquitto, and is skipped without them.
 
 ## Commands

@@ -26,4 +26,5 @@ typedef struct {
   uint8_t type_count;
   const chg_field_t *system;
   uint8_t system_count;
+  uint16_t stop_firmware[4]; // the firmware versions that a stop over USB was tried with, the rest zero
 } chg_model_t;

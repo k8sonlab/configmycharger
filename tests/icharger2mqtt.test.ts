@@ -15,7 +15,7 @@ import { FakeCharger } from './fake-charger.ts';
 const root = fileURLToPath(new URL('..', import.meta.url));
 const path = `${process.env.PATH}:/usr/sbin`; // where Debian puts the mosquitto server
 const has = (command: string, ...args: string[]) => spawnSync(command, args, { env: { PATH: path } }).error === undefined;
-const skip = !(has('gcc', '--version') && has('mosquitto', '-h') && has('mosquitto_sub', '--help') && existsSync('/usr/include/mosquitto.h'))
+const skip = !(has('gcc', '--version') && has('mosquitto', '-h') && has('mosquitto_sub', '--help') && has('mosquitto_pub', '--help') && existsSync('/usr/include/mosquitto.h'))
   && 'needs gcc, libmosquitto-dev, mosquitto and mosquitto-clients';
 
 async function freePort(): Promise<number> {
@@ -72,7 +72,7 @@ test('icharger2mqtt publishes what it reads, reads memories on request and says 
 
   // Started before the server may be listening, so it has to keep trying.
   const service = spawn(binary, [], {
-    env: { MQTT_URL: `mqtt://127.0.0.1:${port}`, MQTT_PREFIX: 'test', POLL_SECONDS: '1', FAKE_CHARGER_PORT: String((usb.address() as AddressInfo).port) },
+    env: { MQTT_URL: `mqtt://127.0.0.1:${port}`, MQTT_PREFIX: 'test', POLL_SECONDS: '1', COMMANDS: '1', FAKE_CHARGER_PORT: String((usb.address() as AddressInfo).port) },
     stdio: 'ignore',
   });
   t.after(() => service.kill('SIGKILL'));
@@ -117,6 +117,16 @@ test('icharger2mqtt publishes what it reads, reads memories on request and says 
   service.kill('SIGUSR1');
   await until(() => last.has('memories'));
   assert.ok(JSON.parse(last.get('memories')!).length > 0);
+
+  const publish = (args: string[]) => execFileSync('mosquitto_pub', ['-h', '127.0.0.1', '-p', String(port), ...args], { env });
+  const answered = () => JSON.parse(last.get('events') ?? '{}');
+  charger.input.set(0x100 + 55, 7);
+  charger.input.set(0x100 + 4, 100);
+  publish(['-t', 'test/cmd/stop', '-m', '1', '-q', '1']);
+  await until(() => answered().command === 'stop');
+  assert.equal(answered().ok, true, answered().message);
+  assert.equal(charger.input.get(0x100 + 4), 0);
+  charger.input.set(0x100 + 55, 0);
 
   const selected = charger.selected;
   seen.length = 0;

@@ -21,6 +21,7 @@ static bool looping; // libmosquitto's thread runs, and connects again by itself
 static struct { char topic[24]; char *payload; } retained[RETAINED];
 static char *waiting[EVENTS];
 static int waiting_count;
+static void (*command)(const mqtt_command_t *);
 
 static void full_topic(char *out, size_t size, const char *topic) { snprintf(out, size, "%s/%s", prefix, topic); }
 
@@ -45,14 +46,34 @@ static void send_events(void) {
 }
 
 static void on_connect(struct mosquitto *m, void *unused, int result) {
-  (void)m; (void)unused;
+  (void)unused;
   if (result) {
     fprintf(stderr, "The MQTT server refused: %s\n", mosquitto_connack_string(result));
     return;
   }
   fprintf(stderr, "Connected to the MQTT server\n");
+  if (command) {
+    char topic[256];
+    full_topic(topic, sizeof topic, "cmd/+");
+    mosquitto_subscribe(m, NULL, topic, 1);
+  }
   stale = true;
   connected = true;
+}
+
+/** A message on cmd/NAME. A retained one is old news and must not run again. */
+static void on_message(struct mosquitto *m, void *unused, const struct mosquitto_message *message) {
+  (void)m; (void)unused;
+  char start[256];
+  full_topic(start, sizeof start, "cmd/");
+  size_t n = strlen(start);
+  if (message->retain || strncmp(message->topic, start, n)) return;
+  mqtt_command_t c = { 0 };
+  const char *name = message->topic + n;
+  if (!*name || strlen(name) >= sizeof c.name || (size_t)message->payloadlen >= sizeof c.payload) return;
+  strcpy(c.name, name);
+  if (message->payloadlen) memcpy(c.payload, message->payload, (size_t)message->payloadlen);
+  command(&c);
 }
 
 static void on_disconnect(struct mosquitto *m, void *unused, int result) {
@@ -105,6 +126,7 @@ bool mqtt_start(const mqtt_config_t *config) {
   }
 
   prefix = config->prefix;
+  command = config->on_command;
   mosquitto_lib_init();
   client = mosquitto_new(NULL, true, NULL);
   if (!client) return false;
@@ -123,6 +145,7 @@ bool mqtt_start(const mqtt_config_t *config) {
   }
   mosquitto_connect_callback_set(client, on_connect);
   mosquitto_disconnect_callback_set(client, on_disconnect);
+  mosquitto_message_callback_set(client, on_message);
   mosquitto_reconnect_delay_set(client, 1, 30, true);
   first_connect();
   return true;
