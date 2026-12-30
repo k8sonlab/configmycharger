@@ -65,6 +65,7 @@ int main(void) {
       chg_bridge_command(&bridge, name, value);
       printf("B %d\n", !bridge.restart);
     }
+    else if (!strcmp(line, "running")) printf("B %d\n", chg_bridge_running(&bridge));
     else if (!strncmp(line, "wait ", 5)) clock_ms += (uint32_t)atoi(line + 5);
   }
 }

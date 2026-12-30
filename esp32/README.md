@@ -33,7 +33,10 @@ To build it yourself, with [ESP-IDF](https://docs.espressif.com/projects/esp-idf
 
     cd esp32
     idf.py build
-    idf.py merge-bin -o icharger-bridge-s3.bin   # written to build/
+    idf.py merge-bin -o icharger-bridge-s3.bin   # written to build/; for a new board, it overwrites the settings
+    cd build                                     # and the two parts for updating over USB:
+    python -m esptool --chip esp32s3 merge_bin -o icharger-bridge-s3-boot.bin 0x0 bootloader/bootloader.bin 0x8000 partition_table/partition-table.bin
+    python -m esptool --chip esp32s3 merge_bin --target-offset 0x10000 -o icharger-bridge-s3-usb.bin 0x10000 ota_data_initial.bin 0x20000 icharger_bridge.bin
 
 ## Setup
 1. Without settings the bridge opens the Wi-Fi network `icharger-bridge-xxxx`, password `icharger-setup`.
@@ -47,14 +50,33 @@ cannot be joined for a minute, the setup network opens again. Holding **BOOT** f
 The page is plain HTTP, and the settings, passwords included, are stored unencrypted on the board.
 
 ## Updating and backup
-A full image at `0x0` also overwrites the settings. To update a board that already runs the bridge and keep them, write
-only the program, at `0x10000`, without erasing the flash. After a build it is `build/icharger_bridge.bin`:
+A new version can be sent from the setup page: **Update**, choose `build/icharger_bridge.bin` (handed out as
+`icharger-bridge-s3-web-update.bin`), and the bridge restarts with it. The settings stay.
 
-    python -m esptool --chip esp32s3 write_flash 0x10000 build/icharger_bridge.bin
+- It needs a password on the page, and is refused while a channel is running.
+- An upload that breaks off, or a file that is damaged or not the bridge's, leaves the running version in place.
+- A new version is on trial until the bridge is on the Wi-Fi or you have opened its page. If it crashes, is unplugged
+  before that, or gets neither within three minutes, the version before comes back.
 
-The setup page can also save the settings to a file and restore them, also on a board that was just flashed: join its
-setup network and use **Restore** at the bottom of the page. The file holds the Wi-Fi, MQTT and page passwords in readable
-form.
+The setup page can also save the settings to a file (**Download the settings**) and restore them, also on a board that
+was just flashed: join its setup network and use **Restore**. The file holds the Wi-Fi, MQTT and page passwords in
+readable form.
+
+### Moving a board from before 0.4.0
+Versions before 0.4.0 have room for one program only, so they are moved over USB once. The settings are at `0x9000`
+(length `0x6000`) in both layouts and can stay where they are. Hold **BOOT**, plug the board into the computer, let go,
+and write these two parts, without erasing the flash:
+
+    python -m esptool --chip esp32s3 write_flash 0x0 icharger-bridge-s3-boot.bin 0x10000 icharger-bridge-s3-usb.bin
+
+To keep a copy of the settings first:
+
+    python -m esptool --chip esp32s3 read_flash 0x9000 0x6000 settings.bin
+
+and, if they were lost, put them back with `write_flash 0x9000 settings.bin`. That file holds the passwords too.
+
+On a board that has the two slots already, `write_flash 0x10000 icharger-bridge-s3-usb.bin` updates it over USB. Do not
+write the web update file there.
 
 ## Reading the memories
 Reading selects each memory on the charger in turn. That most likely froze one DX8 whose screen was in use, so it happens
@@ -170,7 +192,7 @@ A change to `error` also has `error` (the code) and `text`; a change to `questio
 ### `bridge` and `charger`
 
 ```json
-{"version":"0.3.0","ip":"192.168.1.50","rssi":-58,"uptime_s":3600,"free_heap":180000,"restart_reason":1}
+{"version":"0.4.0","ip":"192.168.1.50","rssi":-58,"uptime_s":3600,"free_heap":180000,"restart_reason":1}
 {"connected":true,"responding":true,"model":"DX8","id":166,"firmware":"1.19","memoriesSupported":true}
 ```
 

@@ -14,6 +14,7 @@
 #include "bridge.h"
 #include "config.h"
 #include "mqtt_link.h"
+#include "update.h"
 #include "usb_link.h"
 #include "web.h"
 #include "wifi.h"
@@ -24,6 +25,8 @@
 
 static TaskHandle_t bridge_task_handle;
 static volatile bool read_wanted;
+static volatile bool channel_running;
+static volatile uint32_t looks; // rounds of the bridge's task
 static QueueHandle_t commands;
 static char charger_text[48] = "none";
 
@@ -33,6 +36,17 @@ void app_read_memories(void) {
 }
 
 const char *app_charger_text(void) { return charger_text; }
+
+bool app_channel_running(void) {
+  uint32_t before = looks;
+  xTaskNotifyGive(bridge_task_handle);
+  // Two rounds: one may have been under way already. A charger that does not answer makes this give up.
+  for (int i = 0; i < 100 && looks - before < 2; i++) {
+    vTaskDelay(pdMS_TO_TICKS(50));
+    if (looks - before == 1) xTaskNotifyGive(bridge_task_handle);
+  }
+  return channel_running;
+}
 
 /** Called by the MQTT client's task; the bridge's task runs the command. */
 static void queue_command(const mqtt_command_t *command) {
@@ -102,6 +116,9 @@ static void bridge_task(void *unused) {
       told = esp_timer_get_time();
       about();
     }
+    channel_running = chg_bridge_running(&bridge);
+    looks++;
+    if (wifi_connected()) update_confirm();
     mqtt_catch_up();
     ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(config.poll_seconds * 1000));
   }
@@ -134,6 +151,7 @@ void app_main(void) {
   }
   ESP_ERROR_CHECK(err);
   config_load();
+  update_watch();
   wifi_start();
   esp_sntp_config_t sntp = ESP_NETIF_SNTP_DEFAULT_CONFIG(config.ntp_server);
   esp_netif_sntp_init(&sntp);

@@ -48,5 +48,7 @@ bool chg_bridge_read_memories(chg_bridge_t *b);
  */
 void chg_bridge_command(chg_bridge_t *b, const char *name, const char *payload);
 void chg_bridge_detach(chg_bridge_t *b);
+/** True when a channel of a connected charger was working at the last look, or about to. */
+bool chg_bridge_running(const chg_bridge_t *b);
 /** True when both channels were ready at the last look. */
 bool chg_bridge_idle(const chg_bridge_t *b);

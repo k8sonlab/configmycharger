@@ -334,3 +334,15 @@ test('a capacity below zero is told as the web editor shows it, not as a huge nu
   const events = messages.filter((m) => m.topic === 'events').map((m) => JSON.parse(m.payload));
   assert.equal(events.find((e) => e.channel === 1).capacity_mAh, -62);
 }));
+
+test('the bridge knows when a channel is working, which holds back an update', { skip }, () => withBridge(async (charger, run) => {
+  assert.equal((await run('running')).ok, false, 'no charger');
+  await run('attach');
+  await run('poll');
+  assert.equal((await run('running')).ok, false);
+  run7(charger, 2);
+  await run('poll');
+  assert.equal((await run('running')).ok, true);
+  await run('detach');
+  assert.equal((await run('running')).ok, false);
+}));

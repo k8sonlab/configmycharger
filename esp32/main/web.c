@@ -12,6 +12,7 @@
 #include "app.h"
 #include "config.h"
 #include "mqtt_link.h"
+#include "update.h"
 #include "wifi.h"
 
 #define BODY_MAX 16384
@@ -118,6 +119,16 @@ static esp_err_t page(httpd_req_t *req) {
     // The file is what the settings form sends, so it goes to the same place and is checked the same way.
     "<script>async function restore(){const f=document.getElementById('file').files[0];if(!f)return alert('Choose the file first');"
     "const r=await fetch('/save',{method:'POST',body:await f.text()});alert(await r.text())}</script>");
+  if (config.admin_password[0] && update_possible()) {
+    chunk(req, "<h2>Update</h2><p><label>Program file (icharger-bridge-s3-web-update.bin) <input type=file id=program accept=.bin></label>"
+      "<button onclick=update()>Update and restart</button></p><p id=sending></p>"
+      "<script>async function update(){const f=document.getElementById('program').files[0];if(!f)return alert('Choose the file first');"
+      "const s=document.getElementById('sending');s.textContent='Sending. Keep the bridge powered.';"
+      "try{const r=await fetch('/update',{method:'POST',body:f});alert(await r.text())}"
+      "catch(e){alert('The upload stopped. The bridge keeps the version it has.')}s.textContent=''}</script>");
+  }
+  // Someone who signed in and got this page can reach the bridge, so a new version is fit to stay.
+  if (config.admin_password[0]) update_confirm();
   return httpd_resp_sendstr_chunk(req, NULL);
 }
 
@@ -253,6 +264,19 @@ static esp_err_t backup(httpd_req_t *req) {
   return httpd_resp_sendstr_chunk(req, NULL);
 }
 
+static esp_err_t update(httpd_req_t *req) {
+  if (!allowed(req) || !same_site(req)) return ESP_OK;
+  // Without a password of its own the page is open to anyone on the setup network.
+  const char *problem = config.admin_password[0] ? NULL : "Set a password for this page first";
+  if (!problem && app_channel_running()) problem = "A channel is running. Update when both are done";
+  problem = update_receive(req, problem);
+  if (problem) return refuse(req, problem);
+  httpd_resp_sendstr(req, "Updated. The bridge restarts now. Open this page again within three minutes.");
+  vTaskDelay(pdMS_TO_TICKS(1000));
+  esp_restart();
+  return ESP_OK;
+}
+
 static esp_err_t read_memories(httpd_req_t *req) {
   if (!allowed(req) || !same_site(req)) return ESP_OK;
   app_read_memories();
@@ -272,6 +296,7 @@ void web_start(void) {
     { .uri = "/save", .method = HTTP_POST, .handler = save },
     { .uri = "/read", .method = HTTP_POST, .handler = read_memories },
     { .uri = "/backup", .method = HTTP_GET, .handler = backup },
+    { .uri = "/update", .method = HTTP_POST, .handler = update },
   };
   for (size_t i = 0; i < sizeof routes / sizeof *routes; i++) ESP_ERROR_CHECK(httpd_register_uri_handler(server, &routes[i]));
 }

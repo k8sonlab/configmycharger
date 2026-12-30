@@ -342,6 +342,10 @@ bool chg_bridge_poll(chg_bridge_t *b) {
   return true;
 }
 
+bool chg_bridge_running(const chg_bridge_t *b) {
+  return b->attached && (b->channel[0].busy || b->channel[1].busy);
+}
+
 bool chg_bridge_idle(const chg_bridge_t *b) {
   return b->attached && b->identified && !b->channel[0].busy && !b->channel[1].busy
     && b->channel[0].state == READY && b->channel[1].state == READY;
