@@ -52,7 +52,7 @@ const SIGNALS: Readonly<Record<AlertKind, { times: number; hz: number; vibrate: 
 async function show(title: string, body: string, tag: string): Promise<void> {
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
   const options = { body, tag, renotify: true, icon: './icons/icon-192.png' };
-  const worker = await navigator.serviceWorker?.getRegistration();
+  const worker = await navigator.serviceWorker?.getRegistration().catch(() => undefined); // refused where blocked
   // The worker shows it, so that it can note which window it came from: a tap then brings that one forward.
   if (worker?.active) worker.active.postMessage({ alert: { title, options } });
   else new Notification(title, options);

@@ -78,7 +78,9 @@ self.addEventListener('fetch', (event) => {
 self.addEventListener('message', (event) => {
   const { alert } = event.data ?? {};
   if (!alert) return;
-  event.waitUntil(self.registration.showNotification(alert.title, { ...alert.options, data: event.source.id }));
+  const from = event.source.id;
+  // The tag too: an alert takes the place of an older one of its own window only, not of another charger's.
+  event.waitUntil(self.registration.showNotification(alert.title, { ...alert.options, tag: `${from} ${alert.options.tag}`, data: from }));
 });
 
 // A tap on an alert brings the window it came from forward, or another one if that is closed. None is loaded again.

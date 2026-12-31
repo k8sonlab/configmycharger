@@ -113,17 +113,18 @@ describe('install and offline', () => {
       await page.goto(`${site}/manage.html`);
       await page.click('#connect');
       await page.check('#alerts-on');
-      const { title, from } = await page.evaluate(async () => {
+      const { title, from, tag } = await page.evaluate(async () => {
         const worker = await navigator.serviceWorker.ready;
         for (let i = 0; i < 100; i++) {
           const [first] = await worker.getNotifications();
-          if (first) return { title: first.title, from: first.data as unknown };
+          if (first) return { title: first.title, from: first.data as unknown, tag: first.tag };
           await new Promise((resolve) => setTimeout(resolve, 100));
         }
-        return { title: `none shown, permission ${Notification.permission}`, from: null };
+        return { title: `none shown, permission ${Notification.permission}`, from: null, tag: '' };
       });
       assert.equal(title, 'Alerts are on');
       assert.ok(typeof from === 'string' && from.length > 0);
+      assert.equal(tag, `${from} alerts-on`);
       assert.deepEqual(problems, []);
     } finally {
       await full.close();
