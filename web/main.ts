@@ -268,13 +268,14 @@ function connectNetwork(address: string, user: string, password: string): Promis
 
 /** As over the network, to the bridge the person picks from the browser's list. */
 function connectBluetooth(password: string): Promise<void> {
-  return connect((gone) => openBluetooth(password, gone), 'bluetooth');
+  return connect((gone) => openBluetooth(password, gone, logUsb), 'bluetooth');
 }
 
 async function connect(open: Opener, bridge?: Bridge): Promise<void> {
   if (connection) return;
   const request = ++openRequest;
-  const status = byId(bridge === 'network' ? 'net-status' : bridge === 'bluetooth' ? 'ble-status' : 'usb-status');
+  const line = bridge === 'network' ? 'net-status' : bridge === 'bluetooth' ? 'ble-status' : 'usb-status';
+  const status = byId(line);
   let mine: Connection | null = null;
   if (bridge) status.textContent = 'Connecting\u2026';
   try {
@@ -291,7 +292,7 @@ async function connect(open: Opener, bridge?: Bridge): Promise<void> {
       render();
     });
     if (!link) { // nothing was picked
-      if (bridge) status.textContent = '';
+      if (bridge) status.textContent = bridge === 'bluetooth' ? 'Not connected: no bridge was picked from the browser\u2019s list.' : '';
       return;
     }
     if (request !== openRequest) { await link.close(); return; }
@@ -319,6 +320,9 @@ async function connect(open: Opener, bridge?: Bridge): Promise<void> {
     if (mine && connection === mine) disconnect();
     if (request === openRequest) notice(`Could not read the charger. ${(e as Error).message}.`);
     status.textContent = '';
+    // Also under the button that was pressed: the notice is at the top, which may be out of sight there.
+    const under = bridge && request === openRequest ? document.getElementById(line) : null;
+    if (under) under.textContent = `Could not connect. ${(e as Error).message}. The USB debug log at the bottom of the page has the steps.`;
   }
 }
 
@@ -975,7 +979,7 @@ function networkWay(): HTMLElement {
     void connectNetwork(address.value, user.value, password.value).finally(() => { button.disabled = false; });
   } },
     el('h2', {}, 'Live over your network'),
-    el('p', {}, 'The same as USB, through an ESP32 bridge with website control switched on.'),
+    el('p', {}, 'The same as USB, through an ESP32 bridge with website control over network switched on.'),
     el('div', { class: 'fields' }, field(address, 'Bridge IP address'), field(user, 'User'), field(password, 'Password'), button),
     el('p', { id: 'net-status', class: 'hint', role: 'status' }, 'Chrome or Edge, on the same network as the bridge. Needs bridge firmware 0.4.'));
 }
