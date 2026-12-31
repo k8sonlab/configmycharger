@@ -35,7 +35,7 @@
 
   <section id="esp32">
     <h2>ESP32 bridge: your charger on MQTT</h2>
-    <p>An ESP32-S3 reads the charger over USB and publishes live values, states, alerts, the charger setup and the memories.</p>
+    <p>An ESP32-S3 reads the charger over USB and publishes live values, states, alerts, the charger setup and the memories. From firmware 0.4 the editor can also use the charger through it, <a href="./help.html#network">over your network</a>.</p>
     <p class="care">Experimental. Stay at the charger: do not rely on messages to keep a charge safe.</p>
     <figure>
       <img src="./img/esp32-bridge.jpg" width="1200" height="993" alt="An open white printed case holding a blue voltage converter on the left and an ESP32-S3 Super Mini board on the right, joined by two white wires">
@@ -45,9 +45,9 @@
   </section>
 
   <section id="download">
-    <h2>Download</h2>
-    <p>These are the newest files. Their version number is in the title of the <a href="https://github.com/k8sonlab/icharger-dx-editor/releases/tag/esp32-latest" rel="noreferrer">release</a>, and your bridge&rsquo;s setup page shows the one it runs.</p>
-    <p class="go left"><a class="button primary" href="https://github.com/k8sonlab/icharger-dx-editor/releases/download/esp32-latest/icharger-bridge-esp32s3-full.bin" rel="noreferrer">Full image (new board)</a> <a class="button" href="https://github.com/k8sonlab/icharger-dx-editor/releases/download/esp32-latest/icharger-bridge-esp32s3-update.bin" rel="noreferrer">Update image</a></p>
+    <h2>Download %ESP32%</h2>
+    <p>Your bridge&rsquo;s setup page shows the version it runs.</p>
+    <p class="go left"><a class="button primary" href="https://github.com/k8sonlab/icharger-dx-editor/releases/download/esp32-v%ESP32%/icharger-bridge-esp32s3-%ESP32%-full.bin" rel="noreferrer">Full image (new board)</a> <a class="button" href="https://github.com/k8sonlab/icharger-dx-editor/releases/download/esp32-v%ESP32%/icharger-bridge-esp32s3-%ESP32%-update.bin" rel="noreferrer">Update image</a></p>
     <ul>
       <li><strong>Full image:</strong> written over USB at address <code>0x0</code>. It overwrites the bridge&rsquo;s settings.</li>
       <li><strong>Update image:</strong> for a bridge whose setup page has an <strong>Update</strong> section. Upload it there and the settings stay. Never write it over USB.</li>
@@ -82,7 +82,7 @@
     <ol>
       <li>Take 5 V off the pins. Hold <strong>BOOT</strong>, plug the board into the computer, then let go.</li>
       <li>In Chrome or Edge, open <a href="https://espressif.github.io/esptool-js/" rel="noreferrer">esptool-js</a> and connect.</li>
-      <li>Write <code>icharger-bridge-esp32s3-full.bin</code> at address <code>0x0</code>.</li>
+      <li>Write <code>icharger-bridge-esp32s3-%ESP32%-full.bin</code> at address <code>0x0</code>.</li>
     </ol>
     <p>To build it yourself instead, see the <a href="https://github.com/k8sonlab/icharger-dx-editor/tree/main/esp32" rel="noreferrer">source and instructions</a> (ESP-IDF 5.5).</p>
   </section>

@@ -5,6 +5,8 @@
 #define FRAME_TYPE 0x30
 #define WRITE 0x10
 #define MAX_READ 30 // registers in one report
+#define MAX_WRITE 28
+#define UNLOCK 0x55aa
 #define NO_VALUE 0x8000
 
 void chg_init(chg_charger_t *c, chg_link_t link, int timeout_ms) {
@@ -96,7 +98,6 @@ bool chg_select_channel(chg_charger_t *c, int index) {
   return select_register(c, IC_SELECT_CHANNEL_ADDRESS, index, "the channel");
 }
 
-#define UNLOCK 0x55aa
 #define STOP 0
 
 bool chg_stop_order(chg_charger_t *c) {
@@ -105,6 +106,59 @@ bool chg_stop_order(chg_charger_t *c) {
   // Locked again also after a refusal. After a missed answer nothing more is sent.
   if (!c->failed && !write_register(c, IC_ORDER_LOCK_ADDRESS, 0)) return false;
   return given;
+}
+
+bool chg_lock_orders(chg_charger_t *c) { return write_register(c, IC_ORDER_LOCK_ADDRESS, 0); }
+
+/** The registers the web editor writes, as in mayWrite() of src/core/usb.ts. */
+static bool may_relay_write(unsigned address, const uint8_t *values, int count) {
+  unsigned first = (unsigned)(values[0] << 8 | values[1]);
+  if (count == 1) {
+    switch (address) {
+      case 0x8000: return first <= 2; // the program to start: PROGRAM_NUMBER of src/core/start.ts
+      case IC_SELECT_MEMORY_ADDRESS: return first < IC_MAX_MEMORIES;
+      case IC_SELECT_CHANNEL_ADDRESS: return first <= 1;
+      case IC_ORDER_LOCK_ADDRESS: return first == UNLOCK || first == 0;
+      // stop, start, change limits, save setup, save list, save memory, yes, no
+      case IC_ORDER_ADDRESS_GIVE: return first <= 5 || first == 8 || first == 9;
+    }
+  }
+  if (address == 0x8005) return count == 2 && first && (values[2] << 8 | values[3]); // the limits of a running program
+  unsigned end = address + (unsigned)count;
+  if (address >= IC_SYSTEM_ADDRESS && address < IC_ORDER_ADDRESS) return end <= IC_SYSTEM_ADDRESS + IC_SYSTEM_BYTES / 2;
+  if (address >= IC_ORDER_ADDRESS && address < IC_MEMORY_ADDRESS) return end <= IC_ORDER_ADDRESS + IC_ORDER_BYTES / 2;
+  return address >= IC_MEMORY_ADDRESS && end <= IC_MEMORY_ADDRESS + IC_MEMORY_BYTES / 2;
+}
+
+/** A read, or one of the writes above, in a frame whose lengths agree. */
+static bool may_relay(const uint8_t *report) {
+  const uint8_t *pdu = report + 2;
+  int count = pdu[4];
+  if (report[1] != FRAME_TYPE || pdu[3] != 0 || count < 1) return false;
+  if (pdu[0] == IC_FN_HOLDING || pdu[0] == IC_FN_INPUT) return report[0] == 7 && count <= MAX_READ;
+  return pdu[0] == WRITE && count <= MAX_WRITE && pdu[5] == count * 2 && report[0] == 8 + count * 2
+    && may_relay_write((unsigned)(pdu[1] << 8 | pdu[2]), pdu + 6, count);
+}
+
+const char *chg_relay(chg_charger_t *c, const uint8_t request[IC_REPORT_SIZE], uint8_t reply[IC_REPORT_SIZE]) {
+  if (!may_relay(request)) return "The bridge does not pass this request on";
+  const uint8_t *pdu = request + 2;
+  c->link.drain(c->link.ctx);
+  uint32_t began = c->link.now_ms(c->link.ctx);
+  bool sent = c->link.send(c->link.ctx, request);
+  for (;;) {
+    int left = c->timeout_ms - (int)(c->link.now_ms(c->link.ctx) - began);
+    // As in exchange(): a late reply could be taken for the next one, so the bridge recovers before it asks again.
+    if (!sent || left <= 0 || !c->link.receive(c->link.ctx, reply, left)) {
+      c->failed = true;
+      snprintf(c->error, sizeof c->error, "The charger did not answer");
+      return c->error;
+    }
+    if (reply[1] != FRAME_TYPE) continue; // log output for other software
+    if (reply[2] == (pdu[0] | 0x80)) return NULL;
+    if (reply[2] != pdu[0]) continue;
+    if (pdu[0] == WRITE ? is_write_reply(reply, pdu) : is_read_reply(reply, pdu)) return NULL;
+  }
 }
 
 bool chg_info(chg_charger_t *c, chg_info_t *out) {

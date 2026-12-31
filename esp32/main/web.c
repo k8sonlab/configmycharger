@@ -9,6 +9,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "mbedtls/base64.h"
+#include "api.h"
 #include "app.h"
 #include "config.h"
 #include "mqtt_link.h"
@@ -140,6 +141,7 @@ static esp_err_t page(httpd_req_t *req) {
     "<script>document.getElementById('theme').value=chosen=='light'||chosen=='dark'?chosen:'auto'</script><main><section><h2>Status</h2><dl>");
   status(req, "Wi-Fi", wifi_connected() ? "connected" : "not connected", wifi_connected());
   status(req, "MQTT", !config.mqtt ? "off" : mqtt_connected() ? "connected" : "not connected", config.mqtt && mqtt_connected());
+  status(req, "Website", !config.remote ? "off" : api_in_use() ? "connected" : "not connected", api_in_use());
   status(req, "Charger", app_charger_text(), strcmp(app_charger_text(), "none") && strcmp(app_charger_text(), "not answering"));
   chunk(req, "<dt>Version</dt><dd>");
   escaped(req, esp_app_get_description()->version);
@@ -159,6 +161,12 @@ static esp_err_t page(httpd_req_t *req) {
   chunk(req, "<label>CA certificate, only for a server with a private one (PEM)<textarea name=ca rows=4>");
   escaped(req, config.mqtt_ca);
   chunk(req, "</textarea></label>");
+  chunk(req, "</fieldset><fieldset><legend>Website control</legend><label class=check><input type=checkbox name=remote value=1");
+  if (config.remote) chunk(req, " checked");
+  chunk(req, "><span>Let the website use the charger over your network, with this page's password</span></label>"
+    "<p class=care>Whoever has the password can then start and stop channels and change memories and the charger setup. "
+    "If the network drops during a charge, the website cannot stop it: the charger goes on by its own settings.</p>"
+    "<p class=note>On the editor, press Connect over network and give this bridge's IP address, user admin and the password.</p>");
   chunk(req, "</fieldset><fieldset><legend>Charger and time</legend>");
   input(req, "Time server (NTP), name or address", "ntp", "text", config.ntp_server, "pool.ntp.org");
   char seconds[8];
@@ -280,6 +288,7 @@ static esp_err_t save(httpd_req_t *req) {
   next->poll_seconds = form_value(body, "poll", number, sizeof number) ? atoi(number) : 0;
   next->auto_read = form_value(body, "auto", number, sizeof number);
   next->commands = form_value(body, "cmds", number, sizeof number);
+  next->remote = form_value(body, "remote", number, sizeof number);
   // Without the field, as in a backup from before the switch, it stays on.
   next->mqtt = !form_value(body, "mqtt", number, sizeof number) || strcmp(number, "off");
   size_t prefix = strlen(next->mqtt_prefix);
@@ -336,6 +345,7 @@ static esp_err_t backup(httpd_req_t *req) {
   pair(req, "admin", config.admin_password);
   if (config.auto_read) pair(req, "auto", "1");
   if (config.commands) pair(req, "cmds", "1");
+  if (config.remote) pair(req, "remote", "1");
   char seconds[8];
   snprintf(seconds, sizeof seconds, "%d", config.poll_seconds);
   pair(req, "poll", seconds);
@@ -367,6 +377,7 @@ void web_start(void) {
   httpd_config_t c = HTTPD_DEFAULT_CONFIG();
   c.stack_size = 8192;
   c.lru_purge_enable = true;
+  c.close_fn = api_closed;
   httpd_handle_t server;
   ESP_ERROR_CHECK(httpd_start(&server, &c));
   const httpd_uri_t routes[] = {
@@ -377,4 +388,5 @@ void web_start(void) {
     { .uri = "/update", .method = HTTP_POST, .handler = update },
   };
   for (size_t i = 0; i < sizeof routes / sizeof *routes; i++) ESP_ERROR_CHECK(httpd_register_uri_handler(server, &routes[i]));
+  api_register(server);
 }

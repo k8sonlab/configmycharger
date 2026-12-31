@@ -25,6 +25,7 @@ void config_load(void) {
   if (nvs_get_u8(nvs, "auto", &n) == ESP_OK) config.auto_read = n;
   if (nvs_get_u8(nvs, "cmds", &n) == ESP_OK) config.commands = n;
   if (nvs_get_u8(nvs, "mqtt", &n) == ESP_OK) config.mqtt = n;
+  if (nvs_get_u8(nvs, "remote", &n) == ESP_OK) config.remote = n;
   nvs_close(nvs);
 }
 
@@ -38,6 +39,7 @@ bool config_save(void) {
   ok &= nvs_set_u8(nvs, "auto", config.auto_read) == ESP_OK;
   ok &= nvs_set_u8(nvs, "cmds", config.commands) == ESP_OK;
   ok &= nvs_set_u8(nvs, "mqtt", config.mqtt) == ESP_OK;
+  ok &= nvs_set_u8(nvs, "remote", config.remote) == ESP_OK;
   ok &= nvs_commit(nvs) == ESP_OK;
   nvs_close(nvs);
   return ok;

@@ -34,7 +34,8 @@ describe('every page', () => {
       assert.equal(found.h1, 1, 'one main heading');
       assert.deepEqual(found.ids.filter((id, i) => found.ids.indexOf(id) !== i), [], 'ids used twice');
       assert.deepEqual(found.noAlt, []);
-      assert.match(found.csp, /default-src 'none'.*connect-src 'none'; form-action 'none'/);
+      // Only the editor may open a connection: ws:// to a bridge on the own network.
+      assert.match(found.csp, name === 'editor.html' ? /default-src 'none'.*connect-src ws:; form-action 'none'/ : /default-src 'none'.*connect-src 'none'; form-action 'none'/);
       assert.match(found.footer, /[Nn]ot affiliated/);
       assert.match(found.footer, /AGPL-3\.0/);
       assert.match(found.footer, /Version \d+\.\d+\.\d+/);

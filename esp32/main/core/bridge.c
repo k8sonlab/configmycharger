@@ -12,6 +12,8 @@
 #define FRESH_MS 5000 // after a longer pause between two looks, anything may have happened
 #define STARTING_MS 5000
 #define SETTLE_MS 4000 // how long a stop may take to show
+#define HOLD_MS 5000   // how long the charger is left to the web editor after it wrote
+#define IN_USE "The website is changing something on the charger. Try again in a few seconds"
 
 // The run states of src/core/live.ts, as one value each.
 enum { READY, STARTING, CHARGING, DISCHARGING, BALANCING, BUSY, ERROR, QUESTION, STOPPED, FINISHED, NOT_RUNNING, OFFLINE };
@@ -285,7 +287,7 @@ void chg_bridge_announce(chg_bridge_t *b) {
 void chg_bridge_attach(chg_bridge_t *b, chg_link_t link, int timeout_ms) {
   chg_init(&b->charger, link, timeout_ms);
   b->attached = true;
-  b->identified = b->responding = false;
+  b->identified = b->responding = b->held = b->unlocked = false;
   b->model = NULL;
   b->missed = 0;
   event(b, "charger_connected", NULL);
@@ -325,8 +327,35 @@ static bool trouble(chg_bridge_t *b) {
   return !failed || recovered;
 }
 
+static bool held(chg_bridge_t *b) {
+  if (b->held && now_ms(b) - b->held_at >= HOLD_MS) b->held = false;
+  return b->held;
+}
+
+const char *chg_bridge_relay(chg_bridge_t *b, const uint8_t request[IC_REPORT_SIZE], uint8_t reply[IC_REPORT_SIZE]) {
+  if (!b->attached) return "No charger is connected";
+  const char *problem = chg_relay(&b->charger, request, reply);
+  bool write = request[2] == 0x10;
+  // Open from the moment the unlock is sent, and closed only once the charger has acknowledged the lock.
+  if (write && request[3] == IC_ORDER_LOCK_ADDRESS >> 8 && request[4] == (IC_ORDER_LOCK_ADDRESS & 0xff)) {
+    if (request[8] || request[9]) b->unlocked = true;
+    else if (!problem && reply[2] == request[2]) b->unlocked = false;
+  }
+  if (write || problem) {
+    b->held = true;
+    b->held_at = now_ms(b);
+  }
+  return problem;
+}
+
+void chg_bridge_relay_end(chg_bridge_t *b) {
+  if (!b->attached || !b->unlocked) return;
+  if (b->charger.failed && !chg_recover(&b->charger)) return;
+  if (chg_lock_orders(&b->charger)) b->unlocked = false;
+}
+
 bool chg_bridge_poll(chg_bridge_t *b) {
-  if (!b->attached) return true;
+  if (!b->attached || held(b)) return true;
   if (b->charger.failed || !identify(b)) return trouble(b);
   chg_status_t s[2];
   for (int n = 0; n < 2; n++) {
@@ -343,7 +372,9 @@ bool chg_bridge_poll(chg_bridge_t *b) {
 }
 
 bool chg_bridge_running(const chg_bridge_t *b) {
-  return b->attached && (b->channel[0].busy || b->channel[1].busy);
+  // While the charger is left to the web editor, the last look may be from before a start, so it counts as working.
+  bool left = b->held && b->charger.link.now_ms(b->charger.link.ctx) - b->held_at < HOLD_MS;
+  return b->attached && (left || b->channel[0].busy || b->channel[1].busy);
 }
 
 bool chg_bridge_idle(const chg_bridge_t *b) {
@@ -508,7 +539,7 @@ bool chg_bridge_read_memories(chg_bridge_t *b) {
     event(b, "memories_failed", "No charger is connected");
     return false;
   }
-  const char *problem = read_all(b);
+  const char *problem = held(b) ? IN_USE : read_all(b);
   event(b, problem ? "memories_failed" : "memories_read", problem);
   return !problem;
 }
@@ -617,6 +648,7 @@ void chg_bridge_command(chg_bridge_t *b, const char *name, const char *payload) 
     if (!chg_bridge_read_memories(b)) problem = "See the memories_failed event";
   } else if (!strcmp(name, "stop") || !strcmp(name, "clear")) {
     if (!(channel = number(payload, 2))) problem = "The payload is the channel, 1 or 2";
+    else if (b->attached && held(b)) problem = IN_USE;
     else problem = name[0] == 's' ? stop_channel(b, channel - 1) : clear_channel(b, channel - 1);
   } else if (!strcmp(name, "interval")) {
     if (!(seconds = number(payload, 60))) problem = "The payload is the seconds, 1 to 60";

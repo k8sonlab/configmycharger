@@ -9,7 +9,7 @@ A browser editor in `web/` uses the same core and also talks to a DX8 or DX12 ov
 - The field map is data: `src/core/fields.ts`. New findings go there first; the CLI, JSON, CSV and web forms are generated from it. Run `npm run docs:fields` afterwards (CI checks that `docs/fields.csv` matches).
 - USB writes go only through `mayWrite()` in `src/core/usb.ts`, and a model or firmware is added under `usb` only after trying it on a real one (`docs/usb.md`).
 - `web/help.html` is the user guide and help page. Update it, and the Beta notice in `web/editor.html`, when behaviour or what was tried changes.
-- The web editor must never send files, memories, settings or serial numbers anywhere. The only thing sent is the visit count (`web/count.ts`: view, charger model, referring site). It must refuse to save if bytes outside known settings changed (`src/core/review.ts`).
+- The web editor must never send files, memories, settings or serial numbers anywhere, except over a connection the person makes to their own ESP32 bridge on their network (`web/net.ts`). The only other thing sent is the visit count (`web/count.ts`: view, charger model, referring site). It must refuse to save if bytes outside known settings changed (`src/core/review.ts`).
 - Charger models are data too: `src/core/chargers.ts`. A new model or firmware is a new profile, not new code.
 - Byte-identical round trip is the invariant. Never rewrite bytes the tool does not understand.
 - Never write over the input file. Writers produce a new file.
@@ -18,7 +18,7 @@ A browser editor in `web/` uses the same core and also talks to a DX8 or DX12 ov
 - Safety-relevant fields (currents, voltages, cell count) are range-checked on write. Fields with `confidence: low` are read-only until verified on the real charger.
 - Zero runtime dependencies. Requires Node >= 22.18 (runs `.ts` directly via type stripping). Tests use `node:test`.
 
-- `esp32/` is ESP32-S3 firmware that publishes what it reads over USB to MQTT. Its setting tables are generated from `src/core` (`npm run esp32:fields`). It writes the memory selection, and for the MQTT commands stop and clear (off by default) the channel selection, the order lock and the stop order; never a start or a setting.
+- `esp32/` is ESP32-S3 firmware that publishes what it reads over USB to MQTT. Its setting tables are generated from `src/core` (`npm run esp32:fields`). On its own it writes the memory selection, and for the MQTT commands stop and clear (off by default) the channel selection, the order lock and the stop order; never a start or a setting. With website control on (off by default), it passes the web editor's USB reports to the charger, starts and writes included: only to the addresses `mayWrite()` allows (`chg_relay()`, keep the two in step).
 - `icharger2mqtt/` is the same bridge as a Linux program in Docker (the owner asked for it): it compiles `esp32/main/core` unchanged, so topics and messages stay the same for both. `tests/icharger2mqtt.test.ts` needs gcc, libmosquitto-dev and mosquitto, and is skipped without them.
 
 ## Commands
@@ -28,7 +28,7 @@ A browser editor in `web/` uses the same core and also talks to a DX8 or DX12 ov
 - `npm run dev` / `npm run build` — web editor
 - `node src/cli.ts show|export|import|set|move|diff ...` (see README)
 - Release: merging a PR into `main` titled `fix:` releases a fix, `feat:` a minor, anything else nothing. By hand: Actions > Release > "Run workflow" on `main`. A release publishes the Pages site.
-- ESP32 releases are separate (`esp32-release.yml`): raise `PROJECT_VER` in `esp32/CMakeLists.txt` and merging to `main` publishes `esp32-v<version>` and refreshes `esp32-latest`, which the site links to.
+- ESP32 releases are separate (`esp32-release.yml`): raise `PROJECT_VER` in `esp32/CMakeLists.txt` and merging to `main` publishes `esp32-v<version>` and publishes the site again (`pages.yml`), so its download buttons (`%ESP32%` in `web/*.html`) point to it.
 
 ## Current knowledge
 See `docs/format.md`. Confidence levels: high = confirmed by memory names / manual defaults, medium = inferred from other memories, low = guess.
