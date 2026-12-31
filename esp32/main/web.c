@@ -193,7 +193,13 @@ static esp_err_t page(httpd_req_t *req) {
   status(req, "Wi-Fi", wifi_connected() ? "connected" : "not connected", wifi_connected());
   status(req, "MQTT", !config.mqtt ? "off" : mqtt_connected() ? "connected" : "not connected", config.mqtt && mqtt_connected());
   status(req, "Website", !config.remote ? "off" : api_in_use() ? "connected" : "not connected", api_in_use());
-  status(req, "Bluetooth", !config.bluetooth ? "off" : !ble_running() ? "after a restart" : ble_in_use() ? "connected" : "not connected", ble_in_use());
+  // Switched on but not started yet, or what stands in the way of being found.
+  const char *hidden = !config.bluetooth ? NULL : !started_bluetooth ? "after a restart" : ble_problem();
+  char listed[64];
+  snprintf(listed, sizeof listed, "visible as %s", ble_name());
+  status(req, "Bluetooth", !config.bluetooth ? "off" : hidden ? hidden : ble_in_use() ? "connected" : listed, config.bluetooth && !hidden);
+  const char *paired = config.bluetooth ? ble_pairing() : NULL;
+  if (paired) status(req, "Last pairing", paired, !strcmp(paired, "worked"));
   bool timed = time_synced(); // read once: the answer may arrive meanwhile
   status(req, "Time", timed ? "synced" : "not synced", timed);
   status(req, "Charger", app_charger_text(), strcmp(app_charger_text(), "none") && strcmp(app_charger_text(), "not answering"));
