@@ -23,6 +23,12 @@ export const isAsking = (c: ChannelStatus) => c.question > 0; // seen at status 
 /** The program came to its end by itself. The results wait on the charger's screen. */
 export const hasFinished = (c: ChannelStatus) => c.run === 40;
 
+/** What happened since the look before: the program came to its end, or failed. Null on the first look. */
+export function endedBy(before: ChannelStatus | null, c: ChannelStatus): 'finished' | 'error' | null {
+  if (!before || before.run === c.run) return null;
+  return hasFinished(c) ? 'finished' : hasFailed(c) ? 'error' : null;
+}
+
 /** The questions whose number is known. Only the number comes over USB, not the text or the values shown with it. */
 export const QUESTION: Readonly<Record<number, string>> = {
   1: 'Regenerative discharge. This type of input does not support it. Yes discharges normally instead, No stops.',

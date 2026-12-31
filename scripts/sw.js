@@ -73,3 +73,12 @@ self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET' || !event.request.url.startsWith(self.registration.scope)) return;
   event.respondWith(answer(event));
 });
+
+// A tap on an alert (web/alerts.ts) brings the open page forward. It is never loaded again.
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil(self.clients.matchAll({ type: 'window' }).then((pages) => {
+    const page = pages.find((p) => p.url.includes('/manage')) ?? pages[0];
+    return page ? page.focus() : self.clients.openWindow('./manage.html');
+  }));
+});

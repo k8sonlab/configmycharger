@@ -123,6 +123,40 @@ describe('USB in the browser', () => {
     await end(v);
   });
 
+  test('alerts tell of an end, an error and a lost connection, but not of an asked disconnect', async () => {
+    const fake = new FakeCharger();
+    fake.input.set(0x137, 7); // CH-1 is charging
+    const v = await visit();
+    const usb = await plugIn(v.page, fake);
+    await v.page.addInitScript(() => {
+      const seen: string[] = [];
+      class Told { static permission = 'granted'; static requestPermission = async () => 'granted'; constructor(title: string) { seen.push(title); } }
+      Object.assign(window, { Notification: Told, seen });
+    });
+    const told = () => v.page.evaluate(() => (window as unknown as { seen: string[] }).seen);
+    const tell = (n: number) => v.page.waitForFunction((count) => (window as unknown as { seen: string[] }).seen.length === count, n);
+    await v.page.goto(`${SITE}/manage.html`);
+    await v.page.click('#connect');
+    await v.page.locator('#state-1', { hasText: /charg/i }).waitFor();
+    await v.page.check('#alerts-on');
+    await tell(1); // the one that shows what an alert is like
+    fake.input.set(0x137, 40);
+    await tell(2);
+    fake.input.set(0x237, 41);
+    await tell(3);
+    await v.page.waitForTimeout(2500); // read again twice: nothing is told a second time
+    assert.deepEqual(await told(), ['Alerts are on', 'CH-1 finished', 'CH-2 stopped with an error']);
+    await v.page.click('#disconnect');
+    await v.page.click('#connect'); // the end and the error are old now
+    await v.page.locator('#state-1', { hasText: 'Finished' }).waitFor();
+    assert.equal((await told()).length, 3);
+    assert.equal(await v.page.locator('#alerts-on').isChecked(), true);
+    await usb.unplug();
+    await tell(4);
+    assert.equal((await told())[3], 'Charger connection lost');
+    await end(v);
+  });
+
   test('unplugging keeps what was read, and nothing more can be written', async () => {
     const v = await read();
     await v.unplug();

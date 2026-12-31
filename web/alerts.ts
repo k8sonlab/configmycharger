@@ -1,0 +1,125 @@
+// Alerts on this device for a charge that finished or failed, and for a lost connection: a sound, a vibration and a
+// notification. They come from the open page, so they need it running: nothing is pushed from a server. Kept apart
+// from the connection code, and nothing here sends anything anywhere.
+
+const ALERTS = 'alerts';
+const AWAKE = 'awake';
+
+const stored = (key: string) => { try { return localStorage.getItem(key) === '1'; } catch { return false; } };
+const store = (key: string, on: boolean) => { try { localStorage.setItem(key, on ? '1' : '0'); } catch { /* no storage: until reload */ } };
+
+let on = stored(ALERTS);
+let awake = stored(AWAKE);
+
+/** While alerts are wanted, the charger is also read when the Live tab is not on screen. */
+export const alertsOn = () => on;
+
+// ---------- sound ----------
+let audio: AudioContext | null = null;
+
+/** A browser lets a page sound only after a click, so this is called from the clicks that lead to an alert. */
+export function primeAlerts(): void {
+  if (!on || !('AudioContext' in window)) return;
+  audio ??= new AudioContext();
+  void audio.resume().catch(() => {});
+}
+
+function beep(times: number, hz: number): void {
+  if (!audio) return;
+  void audio.resume().catch(() => {});
+  for (let i = 0; i < times; i++) {
+    const at = audio.currentTime + i * 0.35;
+    const tone = audio.createOscillator();
+    const volume = audio.createGain();
+    tone.frequency.value = hz;
+    volume.gain.setValueAtTime(0.3, at);
+    volume.gain.exponentialRampToValueAtTime(0.001, at + 0.3);
+    tone.connect(volume).connect(audio.destination);
+    tone.start(at);
+    tone.stop(at + 0.3);
+  }
+}
+
+// ---------- the alert ----------
+export type AlertKind = 'finished' | 'error' | 'lost';
+const SIGNALS: Readonly<Record<AlertKind, { times: number; hz: number; vibrate: number[] }>> = {
+  finished: { times: 2, hz: 880, vibrate: [200, 100, 200] },
+  error: { times: 5, hz: 440, vibrate: [500, 150, 500, 150, 500] },
+  lost: { times: 3, hz: 330, vibrate: [500, 200, 500] },
+};
+
+// The installed app on Android shows notifications only through the service worker.
+async function show(title: string, body: string, tag: string): Promise<void> {
+  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+  const options = { body, tag, renotify: true, icon: './icons/icon-192.png' };
+  const worker = await navigator.serviceWorker?.getRegistration();
+  if (worker?.active) await worker.showNotification(title, options);
+  else new Notification(title, options);
+}
+
+/** Does nothing while alerts are off. `tag`: a new alert with the same one takes the old one's place. */
+export function alertPerson(kind: AlertKind, title: string, body: string, tag: string): void {
+  if (!on) return;
+  const signal = SIGNALS[kind];
+  beep(signal.times, signal.hz);
+  navigator.vibrate?.(signal.vibrate);
+  void show(title, body, tag).catch(() => {}); // the sound and the vibration stay
+}
+
+// ---------- the screen ----------
+interface Lock { release(): Promise<void>; released: boolean }
+const wakeLock = (navigator as unknown as { wakeLock?: { request(type: 'screen'): Promise<Lock> } }).wakeLock;
+let lock: Lock | null = null;
+let connected = false;
+let asking = false;
+
+async function screen(): Promise<void> {
+  if (!wakeLock || asking) return;
+  const wanted = () => awake && connected && !document.hidden;
+  asking = true;
+  try {
+    if (wanted() && (!lock || lock.released)) lock = await wakeLock.request('screen');
+    if (!wanted() && lock) { const old = lock; lock = null; await old.release(); }
+  } catch { /* refused, as with a low battery */ } finally {
+    asking = false;
+  }
+}
+
+/** The screen is kept on only while a charger is connected. */
+export function keepScreen(isConnected: boolean): void {
+  connected = isConnected;
+  void screen();
+}
+// The browser lets go of the lock when the page is hidden.
+document.addEventListener('visibilitychange', () => void screen());
+
+// ---------- the switches ----------
+type Make = <K extends keyof HTMLElementTagNameMap>(tag: K, props?: Record<string, unknown>, ...children: (Node | string | false)[]) => HTMLElementTagNameMap[K];
+
+export function alertSwitches(el: Make): HTMLElement {
+  const blocked = el('p', { class: 'hint bad', role: 'status', id: 'alerts-blocked' });
+  const say = () => {
+    blocked.textContent = !on ? '' : !('Notification' in window) ? 'This browser shows no notifications, so an alert only sounds and vibrates where it can.'
+      : Notification.permission === 'denied' ? 'Notifications are blocked for this site, so an alert only sounds and vibrates. Allow them in the browser\u2019s settings for this site.' : '';
+    blocked.hidden = !blocked.textContent;
+  };
+  const alerts = el('input', { type: 'checkbox', id: 'alerts-on', checked: on });
+  alerts.addEventListener('change', async () => {
+    store(ALERTS, on = alerts.checked);
+    say();
+    if (!on) return;
+    primeAlerts();
+    if ('Notification' in window && Notification.permission === 'default') await Notification.requestPermission();
+    say();
+    // Shows at once what an alert is like, and whether this device lets it through.
+    alertPerson('finished', 'Alerts are on', 'This is how an alert looks and sounds.', 'alerts-on');
+  });
+  const stay = el('input', { type: 'checkbox', id: 'awake-on', checked: awake });
+  stay.addEventListener('change', () => { store(AWAKE, awake = stay.checked); void screen(); });
+  say();
+  return el('div', { class: 'alerts' },
+    el('label', { class: 'graph-on', for: alerts.id }, alerts, 'Alert me on this device'),
+    !!wakeLock && el('label', { class: 'graph-on', for: stay.id }, stay, 'Keep the screen on'),
+    el('p', { class: 'hint' }, 'Alerts for a finished program, a charger error and a lost connection, while this page is open on screen. With the screen off or another app in front they may come late or not at all, and there are none once the page is closed. Do not rely on them for safety.'),
+    blocked);
+}

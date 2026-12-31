@@ -22,7 +22,8 @@ import { openBridge } from './net.ts';
 import { bluetoothSupported, openBluetooth } from './ble.ts';
 import { RUN_NAME, modifyPlan, type ModifyPlan, type RunKind } from '../src/core/modify.ts';
 import { logUsb, setUpUsbLog } from './usblog.ts';
-import { QUESTION, canClear, controlText, errorText, follow, hasFailed, isAsking, isKnownStatus, stateText, timeText, type Seen } from '../src/core/live.ts';
+import { alertPerson, alertSwitches, alertsOn, keepScreen, primeAlerts } from './alerts.ts';
+import { QUESTION, canClear, controlText, endedBy, errorText, follow, hasFailed, isAsking, isKnownStatus, stateText, timeText, type Seen } from '../src/core/live.ts';
 import { addSample, recordingCsv, type Recording } from '../src/core/record.ts';
 import { drawCells, drawCharts } from './chart.ts';
 import { PROGRAM_NAME, canBeStarted, planStart, type Program } from '../src/core/start.ts';
@@ -183,6 +184,9 @@ function disconnect(): void {
   void old?.close().catch(() => {}); // it may be unplugged already
 }
 
+/** For a connection that ended without being asked to. */
+const alertLost = () => alertPerson('lost', 'Charger connection lost', 'A channel may still be running. Check the charger.', 'connection');
+
 /** The connection is gone, so nothing can be written any more. Edits stay visible. */
 function lostCharger(s: Session): void {
   s.live = false;
@@ -231,6 +235,7 @@ async function readWatched(): Promise<void> {
     if (mine.usb.usable) byId('read-status').textContent = text;
     else {
       disconnect();
+      alertLost();
       notice(text);
       render();
     }
@@ -273,6 +278,7 @@ function connectBluetooth(password: string): Promise<void> {
 
 async function connect(open: Opener, bridge?: Bridge): Promise<void> {
   if (connection) return;
+  primeAlerts();
   const request = ++openRequest;
   const status = byId(bridge === 'network' ? 'net-status' : bridge === 'bluetooth' ? 'ble-status' : 'usb-status');
   let mine: Connection | null = null;
@@ -282,6 +288,7 @@ async function connect(open: Opener, bridge?: Bridge): Promise<void> {
       if (!mine || connection !== mine) return;
       logUsb(bridge ? `The connection to the bridge ended. ${why ?? ''}` : 'The computer lost the USB device');
       connection = null;
+      alertLost();
       const edited = session !== null && hasUnsaved();
       if (session) lostCharger(session);
       const reason = why ? ` ${why}.` : '';
@@ -347,7 +354,7 @@ async function pollLive(mine: Connection): Promise<void> {
   let answered = '';
   let first = 0; // the channel asked first
   while (connection === mine) {
-    if ((recording(mine) || ((session?.live || mine.watching) && !document.hidden)) && !mine.reading && !writing) {
+    if ((recording(mine) || alertsOn() || ((session?.live || mine.watching) && !document.hidden)) && !mine.reading && !writing) {
       // Each channel is shown by itself: one that gives no usable answer does not hold back the other one.
       const failed: number[] = [];
       let error: Error | null = null;
@@ -388,6 +395,7 @@ async function pollLive(mine: Connection): Promise<void> {
           continue;
         }
         disconnect();
+        alertLost();
         if (session) lostCharger(session);
         notice(`Live values stopped. ${error.message}. A channel may still be running, so check the charger.`);
         render();
@@ -616,7 +624,7 @@ async function changeAmps(index: number, amperes: string, volts: string): Promis
       if (error.stopped) own.seen = { state: 'stopped', since: Date.now(), at: Date.now() };
     }
     if (!mine.usb.usable) {
-      if (connection === mine) disconnect();
+      if (connection === mine) { disconnect(); alertLost(); }
       if (session) lostCharger(session);
       notice(own.problem || `${error.message}.`);
       render();
@@ -635,6 +643,9 @@ function showChannel(mine: Connection, index: number, c: ChannelStatus): void {
   const own = mine.channels[index]!;
   const now = Date.now();
   const before = own.seen?.state;
+  const ended = endedBy(own.now, c);
+  if (ended === 'finished') alertPerson('finished', `CH-${n} finished`, `${c.capacityMAh} mAh in ${timeText(c.timeS)}.`, `channel-${n}`);
+  if (ended === 'error') alertPerson('error', `CH-${n} stopped with an error`, `${errorText(c.error) || `Error ${c.error}`}. Check the charger.`, `channel-${n}`);
   own.seen = follow(own.seen, c, now);
   own.now = c;
   recordings[index] = addSample(recordings[index]!, c, now, links);
@@ -748,6 +759,7 @@ function showQuestion(mine: Connection, index: number, c: ChannelStatus): void {
       for (const b of buttons) b.disabled = false;
       if (!mine.usb.usable && connection === mine) {
         disconnect();
+        alertLost();
         if (session) lostCharger(session);
         notice(`CH-${n} may be running. Check the charger. ${(e as Error).message}.`);
         render();
@@ -788,7 +800,7 @@ async function order(index: number, what: 'stop' | 'clear'): Promise<void> {
     own.problem = `${advice}${(e as Error).message}.`;
     logUsb(`CH-${n} ${what}: ${(e as Error).message}`);
     if (!mine.usb.usable) {
-      if (connection === mine) disconnect();
+      if (connection === mine) { disconnect(); alertLost(); }
       if (session) lostCharger(session);
       notice(own.problem);
       render();
@@ -895,7 +907,7 @@ async function startNow(index: number, slot: number, program: Program, cells: nu
       : error.stopped ? `CH-${n} was stopped again. ${error.message}.`
         : `CH-${n} may be running. Stop it with the button on the charger. ${error.message}.`;
     if (!mine.usb.usable) {
-      if (connection === mine) disconnect();
+      if (connection === mine) { disconnect(); alertLost(); }
       if (session) lostCharger(session);
       notice(own.problem);
       render();
@@ -916,6 +928,7 @@ function liveView(): HTMLElement {
       ? `Read about once a second. ${starts(usb) ? '' : 'Start on the charger. '}Stop works here only while this page is connected, so stay near the charger\u2019s own button and never leave a battery unattended.${connection?.bridge ? ` If the ${connection.bridge === 'network' ? 'network' : 'Bluetooth link'} drops, this page cannot stop a channel: the charger goes on by its own settings.` : ''}`
       : 'Read about once a second. Use the charger itself to start and stop, and never leave a battery unattended.'),
     el('p', { class: 'hint' }, 'The graphs hold what this page has read of a run. They are lost when you close or reload it, so save what you want to keep.'),
+    alertSwitches(el),
     el('p', { id: 'link-state', class: 'hint' }, 'Reading\u2026'),
     el('div', { id: 'live', class: 'channels' }, channelView(0), channelView(1)));
 }
@@ -1813,7 +1826,7 @@ async function writeMemories(s: Session, writes: MemoryWrite[], undoing = false)
   if (undoing) {
     s.lastWrite = s.lastWrite?.filter((w) => !done.some((d) => d.slot === w.slot));
   } else if (done.length) s.lastWrite = done;
-  if (connection === mine && !mine.usb.usable) disconnect();
+  if (connection === mine && !mine.usb.usable) { disconnect(); alertLost(); }
   if (connection !== mine) lostCharger(s);
   render();
 
@@ -1952,6 +1965,7 @@ function openAddress(): void {
 
 function render(): void {
   refresh = null; // this render covers it
+  keepScreen(!!connection);
   const s = session;
   const app = byId('app');
   const scroll = document.querySelector('.memories')?.scrollTop ?? 0;

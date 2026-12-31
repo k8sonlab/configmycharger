@@ -24,6 +24,7 @@
       <li><a href="#network">Connect over your network</a></li>
       <li><a href="#bluetooth">Connect over Bluetooth</a></li>
       <li><a href="#live">Live values, Start and Stop</a></li>
+      <li><a href="#alerts">Alerts</a></li>
       <li><a href="#app">Install as an app, and offline</a></li>
       <li><a href="#problems">When something goes wrong</a></li>
       <li><a href="#privacy">Your data</a></li>
@@ -140,6 +141,19 @@
     <p>Read the memories first. For a run that you did not start from this page, choose what is running and with which memory, as the charger does not tell. The memory&rsquo;s values are the limits: no more current than saved there, a discharge no lower than its voltage, a regenerative output no higher than its voltage limit. Nothing is changed unless the charger reports the values that the page expects, so a wrong choice, or a value that you already changed on the charger, is refused. This has not been tried on a charger, so start by lowering the current and stay at the charger.</p>
     <p class="care">Stay at the charger and never leave a battery unattended. Stop on this page works only while it is connected, by cable, over the network or over Bluetooth, so be ready to use the charger&rsquo;s own button.</p>
     <p>Starting and stopping has been tried with 1S LiPo batteries only, not with larger packs or a balance lead.</p>
+  </section>
+
+  <section id="alerts">
+    <h2>Alerts</h2>
+    <p>Under <strong>Live values</strong>, switch on <strong>Alert me on this device</strong> and allow notifications. You then get a sound, a vibration where the device has it, and a notification when:</p>
+    <ul>
+      <li>a program comes to its end by itself,</li>
+      <li>the charger stops a program with an error,</li>
+      <li>the connection is lost, over USB, your network or Bluetooth. Disconnecting yourself gives no alert.</li>
+    </ul>
+    <p>Switching it on shows a first alert, so you know what your device lets through. A silent or do-not-disturb setting of the device can hide the sound or the notification. <strong>Keep the screen on</strong> holds the screen while a charger is connected.</p>
+    <p class="care">Alerts need this page open and on screen. With the screen off or another app in front, the device may pause the page, and an alert then comes late or not at all. Once the page is closed there are none. Do not rely on them to keep a charge safe. Alerts have not been tried on a phone or with a real charge yet. The end of a program was seen on a DX8 after a storage; other programs and the DX12 may not report it the same way.</p>
+    <p>For alerts with the page closed, the <a href="./bridge.html">ESP32 bridge</a> can publish over Wi-Fi to your own MQTT server, for a service such as a Telegram bot to watch.</p>
   </section>
 
   <section id="problems">
