@@ -52,7 +52,10 @@ export function modifyPlan(bak: Bak, slot: number, kind: RunKind, now: ChannelSt
   const range = VOLTAGES.discharge[type]!, top = VOLTAGES.charge[type]!.max + 50;
   // The registers cannot tell a memory for another number of cells apart, so the battery has to fit it.
   const lead = now.cellsMV;
-  if (count > 1 && lead.length > 0 && lead.length !== count) return `The balance lead shows ${lead.length} cells, but this memory is for ${count}`;
+  if (lead.length > 0 && lead.length !== count) return `The balance lead shows ${lead.length} cell${lead.length > 1 ? 's' : ''}, but this memory is for ${count}`;
+  // The average can hide a cell that is far off.
+  const off = lead.findIndex((mV) => mV < range.min || mV > top);
+  if (off >= 0) return `Cell ${off + 1} reads ${(lead[off]! / 1000).toFixed(2)} V, which does not fit a ${type} battery`;
   const cell = (now.outputV * 1000) / count;
   if (cell < range.min || cell > top) return `${now.outputV.toFixed(2)} V does not fit a ${type} battery with ${count} cell${count > 1 ? 's' : ''}`;
   // Only the voltage a discharge ends at may be changed, and never to below the memory's.

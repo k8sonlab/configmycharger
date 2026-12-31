@@ -43,6 +43,9 @@ test('Modify: a regen output goes by the memory\u2019s regenerative limits', () 
 test('Modify: the battery and the status of the run have to fit', () => {
   const { bak, slot } = lipo();
   assert.match(modifyPlan(bak, slot, 'charge', { ...at(1), cellsMV: [3800, 3800] }) as string, /shows 2 cells/);
+  assert.match(modifyPlan(bak, slot, 'charge', { ...at(1), cellsMV: [4500, 3900, 3200] }) as string, /Cell 1 reads 4\.50 V/);
+  setField(bak, slot, 'cells', 1);
+  assert.match(modifyPlan(bak, slot, 'charge', { ...at(1), outputV: 3.8, cellsMV: [1900, 1900] }) as string, /shows 2 cells, but this memory is for 1/);
   setField(bak, slot, 'cells', 4);
   assert.match(modifyPlan(bak, slot, 'charge', { ...at(1), cellsMV: [] }) as string, /does not fit a LiPo battery with 4 cells/);
   setField(bak, slot, 'cells', 3);
