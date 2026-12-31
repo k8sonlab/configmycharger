@@ -162,16 +162,26 @@ In a start, 0x8001 is the slot, not the place in the list: with number 1 a DX12 
 which was at position 2, as its run counter shows. A DX8 (firmware 1.19, same day, once, no battery) did the same: slot 1
 ran, which was at position 12. This is `usb.startBy`; for a model without it, only a memory where both are the same can be started.
 
-### Changing the limits of a charge or discharge (not tried on a charger)
+### Changing the limits of a running channel (not tried on a charger)
 Junsi's later document (4010 Duo, 2019-09-11) calls order 2 "Modify the limited current and voltage parameters when
 running", with "Limit current" at 0x8005 and "Limit voltage" at 0x8006, without units. `changeLimits()` selects the
 channel, reads both registers and goes on only when the first is the expected current in 10 mA or in mA and the second the
 memory's voltage in mV (full charge, or for a discharge the end voltage), per cell or for the pack. It writes the new
 current, and the voltage in the form it was read (changed only for a discharge, never below the memory's), gives order 2 and
 watches the current for 12 seconds. A current above both the old and the new limit, or anything else `beyond()` refuses,
-stops the channel. What the registers hold is written to the USB debug log. The page offers it only with `?amps` in the
-address, for a charge or discharge it started itself. A discharge is also stopped 0.1 V a cell below the lowest voltage of its type. To try: a small pack, lower the amps, and compare with the charger's screen.
-Once it works on a model, record the units here and drop the switch.
+stops the channel. What the registers hold is written to the USB debug log. A discharge is also stopped 0.1 V a cell
+below the lowest voltage of its type.
+
+The page offers it only with `?amps` in the address. The charger does not tell which memory or program a channel runs
+(0x8000 and 0x8001 hold what was last selected), so for a run that the page did not start the person names both
+(`src/core/modify.ts`); the check of the registers refuses a wrong choice. A storage run goes by the direction of its
+current, and its voltage is not changed. For the channel that takes a regenerative discharge of the other one, the
+registers must hold the memory's regenerative current and voltage limit (the voltage of the output, not of a cell). Its run
+status and the sign of its current have not been seen, so neither is assumed: the other channel must be discharging, and
+the channel is stopped when its current turns round, passes the limit or its voltage passes the limit.
+
+To try: lower the amps of a small charge and compare with the charger's screen. Once it works on a model, record the units
+here and drop the switch.
 
 ### Questions of the charger
 A channel can wait at run status 11 or 12 for an answer to a question on the charger's screen; register 57 then holds its number. The number can follow up to a second after the status. At other times
