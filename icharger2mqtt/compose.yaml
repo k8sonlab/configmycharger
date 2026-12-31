@@ -15,6 +15,7 @@ services:
       MQTT_PREFIX: ${MQTT_PREFIX:-icharger}
       POLL_SECONDS: ${POLL_SECONDS:-2}
       AUTO_READ: ${AUTO_READ:-0}
+      COMMANDS: ${COMMANDS:-0}
       ICHARGER_DEVICE: ${ICHARGER_DEVICE:-}
       MQTT_CA: ${MQTT_CA:-}
     # The charger may be plugged in later and then gets a new node in /dev, so all of /dev is shared and

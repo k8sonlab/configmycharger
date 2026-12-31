@@ -55,19 +55,25 @@
 
   <section>
     <h2>What you need</h2>
+    <p>The bridge in the photo uses these:</p>
     <ul>
-      <li>An ESP32-S3 board such as the S3 Super Mini with 4 MB flash. The C3 has no USB host.</li>
+      <li><strong>ESP32-S3 Super Mini</strong> board with 4 MB flash. The C3 has no USB host.</li>
+      <li><strong>Mini560 Pro</strong> step-down (buck) converter, 5 V version. Sellers list its input as about 7 to 32 V, so check yours before you connect a supply.</li>
+      <li>Wire for the supply and between the two boards, and a small case (<a href="./downloads.html">STL files</a> are coming).</li>
+    </ul>
+    <p>You also need:</p>
+    <ul>
       <li>The charger&rsquo;s USB cable, with a USB-C OTG adapter if it ends in USB-A.</li>
-      <li>A 5 V supply of 500 mA or more. The bridge above uses a small step-down (buck) converter fed from a higher voltage.</li>
       <li>A DX8 or DX12. Another model only gives live values.</li>
     </ul>
+    <p>Without a converter, any 5 V supply of 500 mA or more will do.</p>
   </section>
 
   <section>
     <h2>Wiring</h2>
     <p>The board&rsquo;s USB-C port goes to the charger. Power the board through its <strong>5V</strong> and <strong>GND</strong> pins. On the usual Super Mini this also gives the charger its 5 V; boards differ, so measure it if the charger does not show up.</p>
     <p class="care">Never connect the 5 V supply and a computer at the same time. They would feed each other.</p>
-    <p class="care">With a converter, set and measure its output at 5 V before the board is connected. In the photo both wires to the board are white, so check which is + and which is &minus; before you power up.</p>
+    <p class="care">With a converter, measure that its output is 5 V before the board is connected. In the photo both wires to the board are white, so check which is + and which is &minus; before you power up.</p>
   </section>
 
   <section>

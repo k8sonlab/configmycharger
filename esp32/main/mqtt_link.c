@@ -18,6 +18,7 @@ static volatile bool connected, stale;
 static struct { char topic[24]; char *payload; } retained[RETAINED];
 static char *waiting[EVENTS];
 static int waiting_count;
+static void (*command)(const mqtt_command_t *);
 
 static void full_topic(char *out, size_t size, const char *topic) { snprintf(out, size, "%s/%s", config.mqtt_prefix, topic); }
 
@@ -38,18 +39,39 @@ static void send_events(void) {
   memmove(waiting, waiting + sent, waiting_count * sizeof *waiting);
 }
 
+/** A message on cmd/NAME. A retained one is old news and must not run again. */
+static void take_command(const esp_mqtt_event_t *e) {
+  char start[96];
+  full_topic(start, sizeof start, "cmd/");
+  size_t n = strlen(start);
+  if (!command || e->retain || e->data_len != e->total_data_len || (size_t)e->topic_len <= n || strncmp(e->topic, start, n)) return;
+  mqtt_command_t c = { 0 };
+  if (e->topic_len - n >= sizeof c.name || (size_t)e->data_len >= sizeof c.payload) return;
+  memcpy(c.name, e->topic + n, e->topic_len - n);
+  memcpy(c.payload, e->data, (size_t)e->data_len);
+  command(&c);
+}
+
 static void on_event(void *unused, esp_event_base_t base, int32_t id, void *data) {
   if (id == MQTT_EVENT_CONNECTED) {
     connected = true;
     stale = true;
     ESP_LOGI(TAG, "Connected");
+    if (command) {
+      char topic[96];
+      full_topic(topic, sizeof topic, "cmd/+");
+      esp_mqtt_client_subscribe(client, topic, 1);
+    }
+  } else if (id == MQTT_EVENT_DATA) {
+    take_command(data);
   } else if (id == MQTT_EVENT_DISCONNECTED) {
     connected = false;
   }
 }
 
-void mqtt_start(void) {
-  if (!config.mqtt_uri[0]) return;
+void mqtt_start(void (*on_command)(const mqtt_command_t *)) {
+  command = on_command;
+  if (!config.mqtt || !config.mqtt_uri[0]) return;
   static char will[96];
   full_topic(will, sizeof will, "status");
   esp_mqtt_client_config_t c = {

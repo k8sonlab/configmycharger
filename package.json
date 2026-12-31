@@ -17,10 +17,12 @@
     "build": "vite build",
     "preview": "vite preview",
     "docs:fields": "node scripts/fields-csv.ts > docs/fields.csv",
-    "esp32:fields": "node scripts/esp32-fields.ts"
+    "esp32:fields": "node scripts/esp32-fields.ts",
+    "test:site": "vite build && node --test \"site-tests/**/*.test.ts\""
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
+    "playwright": "1.63.0",
     "typescript": "^5.9.0",
     "vite": "^8.4.5"
   }

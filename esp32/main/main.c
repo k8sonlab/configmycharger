@@ -7,12 +7,14 @@
 #include "esp_system.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
+#include "freertos/queue.h"
 #include "freertos/task.h"
 #include "nvs_flash.h"
 #include "app.h"
 #include "bridge.h"
 #include "config.h"
 #include "mqtt_link.h"
+#include "update.h"
 #include "usb_link.h"
 #include "web.h"
 #include "wifi.h"
@@ -23,6 +25,9 @@
 
 static TaskHandle_t bridge_task_handle;
 static volatile bool read_wanted;
+static volatile bool channel_running;
+static volatile uint32_t looks; // rounds of the bridge's task
+static QueueHandle_t commands;
 static char charger_text[48] = "none";
 
 void app_read_memories(void) {
@@ -31,6 +36,22 @@ void app_read_memories(void) {
 }
 
 const char *app_charger_text(void) { return charger_text; }
+
+bool app_channel_running(void) {
+  uint32_t before = looks;
+  xTaskNotifyGive(bridge_task_handle);
+  // Two rounds: one may have been under way already. A charger that does not answer makes this give up.
+  for (int i = 0; i < 100 && looks - before < 2; i++) {
+    vTaskDelay(pdMS_TO_TICKS(50));
+    if (looks - before == 1) xTaskNotifyGive(bridge_task_handle);
+  }
+  return channel_running;
+}
+
+/** Called by the MQTT client's task; the bridge's task runs the command. */
+static void queue_command(const mqtt_command_t *command) {
+  if (xQueueSend(commands, command, 0) == pdTRUE && bridge_task_handle) xTaskNotifyGive(bridge_task_handle);
+}
 
 static void about(void) {
   char ip[16], json[256];
@@ -45,6 +66,7 @@ static void about(void) {
 static void bridge_task(void *unused) {
   static chg_bridge_t bridge;
   chg_bridge_init(&bridge, mqtt_send, NULL);
+  bridge.live_ms = config.poll_seconds * 1000;
   chg_bridge_announce(&bridge);
   bool open = false, auto_pending = false;
   int64_t told = 0;
@@ -59,6 +81,20 @@ static void bridge_task(void *unused) {
       open = true;
       auto_pending = config.auto_read;
       chg_bridge_attach(&bridge, link, CHARGER_TIMEOUT_MS);
+    }
+    mqtt_command_t command;
+    while (xQueueReceive(commands, &command, 0) == pdTRUE) {
+      chg_bridge_command(&bridge, command.name, command.payload);
+      int seconds = (int)(bridge.live_ms / 1000);
+      if (seconds != config.poll_seconds) {
+        config.poll_seconds = seconds;
+        config_save();
+      }
+      if (bridge.restart) {
+        mqtt_catch_up();
+        vTaskDelay(pdMS_TO_TICKS(1000)); // the answer goes out first
+        esp_restart();
+      }
     }
     if (read_wanted) {
       read_wanted = false;
@@ -80,6 +116,9 @@ static void bridge_task(void *unused) {
       told = esp_timer_get_time();
       about();
     }
+    channel_running = chg_bridge_running(&bridge);
+    looks++;
+    if (wifi_connected()) update_confirm();
     mqtt_catch_up();
     ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(config.poll_seconds * 1000));
   }
@@ -112,10 +151,12 @@ void app_main(void) {
   }
   ESP_ERROR_CHECK(err);
   config_load();
+  update_watch();
   wifi_start();
   esp_sntp_config_t sntp = ESP_NETIF_SNTP_DEFAULT_CONFIG(config.ntp_server);
   esp_netif_sntp_init(&sntp);
-  mqtt_start();
+  commands = xQueueCreate(8, sizeof(mqtt_command_t));
+  mqtt_start(config.commands ? queue_command : NULL);
   usb_start();
   xTaskCreate(bridge_task, "bridge", 10240, NULL, 5, &bridge_task_handle);
   xTaskCreate(button_task, "button", 3072, NULL, 4, NULL);

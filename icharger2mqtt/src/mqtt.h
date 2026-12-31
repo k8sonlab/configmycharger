@@ -2,7 +2,12 @@
 #pragma once
 #include <stdbool.h>
 
+/** A command from cmd/NAME, as it came in. */
+typedef struct { char name[24], payload[8]; } mqtt_command_t;
+
 typedef struct {
+  /** Called from the client's own thread, or NULL to take no commands. Retained commands are dropped. */
+  void (*on_command)(const mqtt_command_t *);
   const char *url, *user, *password, *prefix, *ca;
 } mqtt_config_t;
 

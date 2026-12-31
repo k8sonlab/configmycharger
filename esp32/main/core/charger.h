@@ -1,8 +1,9 @@
 // Reading a charger over USB: Modbus inside 64-byte HID reports, as in src/core/usb.ts (see docs/usb.md).
 // Plain C with no ESP-IDF calls, so that it also runs in the tests on a computer.
 //
-// The only register that can be written is the memory selection, through chg_select_memory(). There is no other
-// write function, so nothing here can change or start anything on the charger.
+// Three things can be written: the memory selection (chg_select_memory), the channel selection (chg_select_channel) and
+// the stop order (chg_stop_order, with its lock). There is no other write function, so nothing here can start anything
+// or change a setting or a memory.
 #pragma once
 #include <stdbool.h>
 #include <stddef.h>
@@ -23,6 +24,9 @@
 #define IC_ORDER_ADDRESS 0x8800
 #define IC_MEMORY_ADDRESS 0x8c00
 #define IC_SELECT_MEMORY_ADDRESS 0x8001
+#define IC_SELECT_CHANNEL_ADDRESS 0x8002 // 0 = CH-1, 1 = CH-2
+#define IC_ORDER_LOCK_ADDRESS 0x8003
+#define IC_ORDER_ADDRESS_GIVE 0x8004
 
 /** Carries whole reports. */
 typedef struct {
@@ -52,7 +56,7 @@ typedef struct {
   uint16_t error;
   uint16_t control; // what limits the channel now, as on the charger's screen; 0x8000 for none
   double input_v, output_v, current_a; // the current is negative while discharging
-  uint32_t capacity_mah;
+  int32_t capacity_mah; // signed: small negative numbers have been seen
   double internal_c, external_c;
   int cell_count;
   uint16_t cells_mv[IC_MAX_CELLS]; // only the cells that are connected
@@ -70,6 +74,10 @@ bool chg_read_bytes(chg_charger_t *c, uint16_t address, int length, uint8_t *out
 /** Picks the memory that the next read of 0x8C00 returns, and checks that it was picked. */
 bool chg_select_memory(chg_charger_t *c, int slot);
 bool chg_info(chg_charger_t *c, chg_info_t *out);
+/** Picks the channel (0 or 1) that the next order is for, and checks that it was picked. */
+bool chg_select_channel(chg_charger_t *c, int index);
+/** Stops the selected channel; one that is stopped already has its results cleared. */
+bool chg_stop_order(chg_charger_t *c);
 /** `channel` is 1 or 2. */
 bool chg_channel(chg_charger_t *c, int channel, chg_status_t *out);
 /** After a missed answer: waits until a late reply must have come, then checks that the same charger answers. */

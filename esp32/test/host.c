@@ -46,6 +46,7 @@ static void publish(void *ctx, const char *topic, const char *payload, bool reta
 int main(void) {
   static chg_bridge_t bridge;
   chg_bridge_init(&bridge, publish, NULL);
+  bridge.live_ms = 1000;
   const chg_link_t link = { send_report, receive, drain, now, pause_ms, NULL };
   for (;;) {
     printf("?\n");
@@ -55,6 +56,16 @@ int main(void) {
     else if (!strcmp(line, "detach")) chg_bridge_detach(&bridge);
     else if (!strcmp(line, "poll")) printf("B %d\n", chg_bridge_poll(&bridge));
     else if (!strcmp(line, "memories")) printf("B %d\n", chg_bridge_read_memories(&bridge));
+    else if (!strncmp(line, "cmd ", 4)) {
+      char *payload = strchr(line + 4, ' ');
+      if (payload) *payload++ = 0;
+      char name[24], value[8];
+      snprintf(name, sizeof name, "%s", line + 4);
+      snprintf(value, sizeof value, "%s", payload ? payload : "");
+      chg_bridge_command(&bridge, name, value);
+      printf("B %d\n", !bridge.restart);
+    }
+    else if (!strcmp(line, "running")) printf("B %d\n", chg_bridge_running(&bridge));
     else if (!strncmp(line, "wait ", 5)) clock_ms += (uint32_t)atoi(line + 5);
   }
 }

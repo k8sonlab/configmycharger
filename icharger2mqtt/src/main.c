@@ -1,5 +1,6 @@
 // icharger2mqtt: the ESP32 bridge as a Linux program. It reads a charger over USB and publishes what it reads to MQTT,
 // with the same code, topics and messages as esp32/. See icharger2mqtt/README.md.
+#include <pthread.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -27,6 +28,31 @@ static time_t uptime(void) {
   return t.tv_sec;
 }
 
+// Commands arrive on the MQTT client's thread and wait here for the main thread, which SIGUSR2 wakes.
+#define COMMANDS 8
+static mqtt_command_t queued[COMMANDS];
+static int queued_count;
+static pthread_mutex_t queue_lock = PTHREAD_MUTEX_INITIALIZER;
+static pthread_t main_thread;
+
+static void queue_command(const mqtt_command_t *command) {
+  pthread_mutex_lock(&queue_lock);
+  if (queued_count < COMMANDS) queued[queued_count++] = *command;
+  pthread_mutex_unlock(&queue_lock);
+  pthread_kill(main_thread, SIGUSR2);
+}
+
+static bool next_command(mqtt_command_t *out) {
+  pthread_mutex_lock(&queue_lock);
+  bool any = queued_count > 0;
+  if (any) {
+    *out = queued[0];
+    memmove(queued, queued + 1, (size_t)--queued_count * sizeof *queued);
+  }
+  pthread_mutex_unlock(&queue_lock);
+  return any;
+}
+
 /** SIGTERM and SIGINT are blocked, so one that arrived during a long read is waiting. */
 static bool stopping(void) {
   sigset_t pending;
@@ -36,7 +62,10 @@ static bool stopping(void) {
 
 int main(void) {
   setvbuf(stderr, NULL, _IOLBF, 0);
+  bool take_commands = !strcmp(setting("COMMANDS", "0"), "1") || !strcmp(setting("COMMANDS", "0"), "true");
+  main_thread = pthread_self();
   const mqtt_config_t mqtt = {
+    .on_command = take_commands ? queue_command : NULL,
     .url = setting("MQTT_URL", NULL),
     .user = setting("MQTT_USER", NULL),
     .password = setting("MQTT_PASSWORD", NULL),
@@ -61,11 +90,13 @@ int main(void) {
   sigaddset(&signals, SIGINT);
   sigaddset(&signals, SIGTERM);
   sigaddset(&signals, SIGUSR1); // read the memories
+  sigaddset(&signals, SIGUSR2); // a command waits
   sigprocmask(SIG_BLOCK, &signals, NULL);
   if (!mqtt_start(&mqtt)) return 2;
 
   static chg_bridge_t bridge;
   chg_bridge_init(&bridge, mqtt_send, NULL);
+  bridge.live_ms = (uint32_t)poll_seconds * 1000;
   bridge.stopping = stopping;
   chg_bridge_announce(&bridge);
   bool open = false, auto_pending = false, read_wanted = false;
@@ -82,7 +113,10 @@ int main(void) {
       auto_pending = auto_read;
       chg_bridge_attach(&bridge, link, CHARGER_TIMEOUT_MS);
     }
-    int pause = poll_seconds;
+    mqtt_command_t command;
+    while (!bridge.restart && next_command(&command)) chg_bridge_command(&bridge, command.name, command.payload);
+    if (bridge.restart) break; // Docker starts the program again
+    int pause = (int)(bridge.live_ms / 1000);
     if (read_wanted) {
       read_wanted = false;
       auto_pending = false;

@@ -9,6 +9,7 @@ typedef void (*chg_publish_t)(void *ctx, const char *topic, const char *payload,
 typedef struct {
   int state;          // what was last told, or -1
   uint32_t since, at; // when the state began, and the last look
+  uint32_t live_at;   // when the live values were last sent
   int alert, alert_code;
   bool busy;          // not ready at the last look
 } chg_channel_track_t;
@@ -23,6 +24,8 @@ typedef struct {
   bool attached, identified, responding;
   int missed;
   chg_channel_track_t channel[2];
+  uint32_t live_ms; // the time between two polls, set by the program that polls; the interval command changes it
+  bool restart;     // set by the restart command, for the program to act on
   char json[8192];
 } chg_bridge_t;
 
@@ -38,6 +41,14 @@ bool chg_bridge_poll(chg_bridge_t *b);
  * ready, and it ends when one of them starts. The reason is published when it does not finish.
  */
 bool chg_bridge_read_memories(chg_bridge_t *b);
+/**
+ * A command from MQTT: `name` is the last part of the topic cmd/NAME. read_memories; stop and clear with the channel,
+ * 1 or 2, as payload; interval with 1 to 60 seconds; restart. An event of type "command" says how it went.
+ * The program hands commands over only when the person switched them on, and never a retained one.
+ */
+void chg_bridge_command(chg_bridge_t *b, const char *name, const char *payload);
 void chg_bridge_detach(chg_bridge_t *b);
+/** True when a channel of a connected charger was working at the last look, or about to. */
+bool chg_bridge_running(const chg_bridge_t *b);
 /** True when both channels were ready at the last look. */
 bool chg_bridge_idle(const chg_bridge_t *b);

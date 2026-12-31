@@ -246,3 +246,103 @@ test('a channel that can no longer be read goes offline, also when the other one
   assert.equal(json(seen, 'ch/2/alert').type, 'connection_lost');
   assert.equal(seen.filter((m) => m.topic === 'ch/1/state').length, 1, 'no flapping');
 }));
+
+test('reading the memories does not send live values more often than the polls', { skip }, () => withBridge(async (charger, run) => {
+  await run('attach');
+  await run('poll');
+  const live = (messages: Message[]) => messages.filter((m) => m.topic === 'ch/1/live').length;
+  assert.equal(live((await run('memories')).messages), 0, 'right after a poll');
+  await run('wait 1000');
+  assert.equal(live((await run('memories')).messages), 1, 'once the interval has passed');
+}));
+
+const result = (messages: Message[]) => JSON.parse(messages.filter((m) => m.topic === 'events').map((m) => m.payload).filter((p) => p.includes('"type":"command"')).at(-1) ?? assert.fail('no answer'));
+const orders = (charger: FakeCharger) => charger.writes.filter(([address]) => address === 0x8004).map(([, value]) => value);
+const run7 = (charger: FakeCharger, channel: number) => { charger.input.set(channel * 0x100 + 55, 7); charger.input.set(channel * 0x100 + 4, 100); };
+
+test('the stop command stops the one channel, and only once', { skip }, () => withBridge(async (charger, run) => {
+  await run('attach');
+  run7(charger, 1);
+  run7(charger, 2);
+  await run('poll');
+  let { messages } = await run('cmd stop 2');
+  assert.deepEqual(result(messages), { type: 'command', command: 'stop', channel: 2, ok: true });
+  assert.equal(charger.input.get(0x200 + 4), 0);
+  assert.equal(charger.input.get(0x100 + 4), 100, 'the other channel goes on');
+  assert.deepEqual(orders(charger), [0]);
+  assert.deepEqual(charger.writes, [[0x8002, 1], [0x8003, 0x55aa], [0x8004, 0], [0x8003, 0], [0x8002, 0]]);
+  ({ messages } = await run('cmd stop 2'));
+  assert.equal(result(messages).ok, true);
+  assert.deepEqual(orders(charger), [0], 'a second stop would clear the results');
+}));
+
+test('the clear command makes a stopped or finished channel ready, and leaves a running one', { skip }, () => withBridge(async (charger, run) => {
+  await run('attach');
+  run7(charger, 1);
+  await run('poll');
+  let { messages } = await run('cmd clear 1');
+  assert.equal(result(messages).ok, false);
+  assert.equal(charger.writes.length, 0);
+  charger.input.set(0x100 + 4, 0);
+  for (const status of [1, 40]) {
+    charger.input.set(0x100 + 55, status);
+    await run('poll');
+    ({ messages } = await run('cmd clear 1'));
+    assert.equal(result(messages).ok, true, result(messages).message);
+    assert.equal(charger.input.get(0x100 + 55), 0, String(status));
+  }
+}));
+
+test('a stop is refused on firmware it was not tried with', { skip }, () => withBridge(async (charger, run) => {
+  charger.input.set(7, 1110);
+  await run('attach');
+  run7(charger, 1);
+  const { messages } = await run('cmd stop 1');
+  assert.equal(result(messages).ok, false);
+  assert.equal(charger.writes.length, 0);
+}));
+
+test('a command with a payload that is not right does nothing', { skip }, () => withBridge(async (charger, run) => {
+  await run('attach');
+  run7(charger, 1);
+  for (const command of ['stop', 'stop 3', 'stop 0', 'stop 1x', 'interval 0', 'interval 61', 'interval', 'start 1']) {
+    assert.equal(result((await run(`cmd ${command}`)).messages).ok, false, command);
+  }
+  assert.equal(charger.writes.length, 0);
+}));
+
+test('the other commands: the memories, the interval and a restart', { skip }, () => withBridge(async (charger, run) => {
+  await run('attach');
+  let { messages, ok } = await run('cmd read_memories');
+  assert.equal(result(messages).ok, true);
+  assert.ok(last(messages, 'memories'));
+  assert.deepEqual(result((await run('cmd interval 5')).messages), { type: 'command', command: 'interval', seconds: 5, ok: true });
+  ({ messages, ok } = await run('cmd restart'));
+  assert.equal(result(messages).ok, true);
+  assert.equal(ok, false, 'the program is told to restart');
+  assert.equal(charger.writes.filter(([address]) => address !== 0x8001).length, 0);
+}));
+
+test('a capacity below zero is told as the web editor shows it, not as a huge number', { skip }, () => withBridge(async (charger, run) => {
+  await run('attach');
+  charger.input.set(0x100 + 55, 40);
+  charger.input.set(0x100 + 7, 0xffc2);
+  charger.input.set(0x100 + 8, 0xffff);
+  const { messages } = await run('poll');
+  assert.equal(json(messages, 'ch/1/live').capacity_mAh, -62);
+  assert.equal(json(messages, 'ch/1/alert').capacity_mAh, -62);
+  const events = messages.filter((m) => m.topic === 'events').map((m) => JSON.parse(m.payload));
+  assert.equal(events.find((e) => e.channel === 1).capacity_mAh, -62);
+}));
+
+test('the bridge knows when a channel is working, which holds back an update', { skip }, () => withBridge(async (charger, run) => {
+  assert.equal((await run('running')).ok, false, 'no charger');
+  await run('attach');
+  await run('poll');
+  assert.equal((await run('running')).ok, false);
+  run7(charger, 2);
+  await run('poll');
+  assert.equal((await run('running')).ok, true);
+  await run('detach');
+  assert.equal((await run('running')).ok, false);
+}));

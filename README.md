@@ -122,7 +122,11 @@ Add one entry to `src/core/fields.ts`. The CLI, JSON, CSV and web form pick it u
 ```
 npm test
 npm run typecheck
+npm run test:site
 ```
+`test:site` builds the site and tries it in Chromium: every page, the editor, and USB with a fake charger.
+The first time, get the browser with `npx playwright install chromium`.
+
 Tests use synthetic data. To also run the real-file round trip, put a backup at `private/DX8_SAVE1.bak`
 (git-ignored; never commit real backups).
 
@@ -130,6 +134,7 @@ Tests use synthetic data. To also run the real-file round trip, put a backup at 
 src/core/   parser, field and charger tables, JSON, CSV, review checks, USB protocol (no Node APIs)
 src/cli.ts  command line
 web/        web site: editor, guide, manual and other pages (plain TypeScript, built with Vite)
+site-tests/ browser tests of the built site
 docs/       file format notes, USB protocol, field map and open questions
 ```
 
