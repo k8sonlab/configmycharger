@@ -6,7 +6,7 @@ import {
   BATTERY_TYPES, VOLTAGES, FIELDS, FIELD_BY_KEY, TABS, displayNumber, findOption, formatValue, valueProblem, isActive, appliesTo, fieldFor, EXTRA_CHOICE,
   type BatteryType, type FieldDef, type Tab,
 } from '../src/core/fields.ts';
-import { MAX_MEMORIES, NAME_END, NAME_MAX, NAME_OFFSET, addMemory, deleteMemory, hasMemory, insertMemory, isBuiltIn, removeAddedMemory, getDisplayName, getField, getChoice, setChoice, formatChoice, changeType, retypeProblem, batteryType, listRecords, moveInOrder, parseBak, setField, setName, setSystem, recordOffset, RECORD_SIZE, type Bak, serialNumber } from '../src/core/bak.ts';
+import { MAX_MEMORIES, NAME_END, NAME_MAX, NAME_OFFSET, addMemory, deleteMemory, hasMemory, insertMemory, isBuiltIn, removeAddedMemory, getDisplayName, getField, memoryField, fitCurrents, getChoice, setChoice, formatChoice, changeType, retypeProblem, batteryType, listRecords, moveInOrder, parseBak, setField, setName, setSystem, recordOffset, RECORD_SIZE, type Bak, serialNumber } from '../src/core/bak.ts';
 import { applyJson, exportJson } from '../src/core/json.ts';
 import { convert, planConversion } from '../src/core/convert.ts';
 import { formatSystem, getSystem, systemProblem, systemSize, type SystemField } from '../src/core/system.ts';
@@ -1013,7 +1013,7 @@ function typeRow(s: Session, def: FieldDef): HTMLElement {
 function fieldRow(s: Session, def: FieldDef): HTMLElement {
   if (def.key === 'battery_type' && !s.readOnly && !retypeProblem(s.bak, s.slot)) return typeRow(s, def);
   const { slot, bak } = s;
-  const f = fieldFor(def, batteryType(bak, slot), bak.charger);
+  const f = memoryField(bak, slot, def);
   const id = `f-${f.key}`;
   const stateKey = `${slot}:${f.key}`;
   const value = getChoice(bak, slot, f);
@@ -1049,7 +1049,7 @@ function fieldRow(s: Session, def: FieldDef): HTMLElement {
   const restore = (d: FieldDef) => restoreBytes(s, recordOffset(slot) + d.offset, d.kind === 'u32' ? 4 : d.kind === 'u16' ? 2 : 1);
   const restoreField = () => {
     if (f.bit !== undefined) setField(bak, slot, f.key, getField(s.baseline, slot, f)); // the byte is shared
-    else { restore(f); if (merged) restore(merged); }
+    else { restore(f); if (merged) restore(merged); if (f.key === 'channel_mode') fitCurrents(bak, slot); }
   };
 
   const store = (v: number, text: string) => {
@@ -1092,7 +1092,10 @@ function fieldRow(s: Session, def: FieldDef): HTMLElement {
   // Compared as stored: an import can change what sits behind "Not Balance" without changing what is shown.
   const changed = [f, merged].some((d) => !!d && getField(bak, slot, d) !== getField(opened, slot, d));
   // After a change of type, what the file held may be something the new type does not take.
-  const undoable = opened === s.baseline || !valueProblem(f, getField(opened, slot, f));
+  // Nor may an undo bring back a current that only synchronous mode takes.
+  const was = getField(opened, slot, f);
+  const tooHigh = !!bak.charger.syncCurrentA && (f.key === 'charge_current_A' || f.key === 'discharge_current_A') && was > f.max;
+  const undoable = !tooHigh && (opened === s.baseline || !valueProblem(f, was));
   return el('div', { class: `row${changed ? ' changed' : ''}${locked ? ' locked' : ''}` },
     el('label', { for: id }, f.label),
     el('div', { class: 'control' }, control,

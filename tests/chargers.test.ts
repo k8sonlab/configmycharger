@@ -124,6 +124,31 @@ test('a DX12 is told by its header and takes 12 cells', () => {
   assert.throws(() => setField(parseBak(syntheticBak()), 0, 'cells', 12));
 });
 
+test('a DX12 takes 50 A only in synchronous mode', () => {
+  const bak = parseBak(syntheticDx12Bak());
+  assert.throws(() => setField(bak, 0, 'charge_current_A', 40));
+  setField(bak, 0, 'channel_mode', 1);
+  setField(bak, 0, 'charge_current_A', 50);
+  setField(bak, 0, 'discharge_current_A', 40);
+  assert.throws(() => setField(bak, 0, 'discharge_current_A', 50.01));
+  assert.deepEqual(unexpectedChanges(parseBak(syntheticDx12Bak()), bak), []);
+
+  // A file with such a memory is imported whatever order its settings are in.
+  for (const [out, apply] of [[exportJson(bak, { appVersion: 'test' }), applyJson], [exportCsv(bak), applyCsv]] as const) {
+    const target = parseBak(syntheticDx12Bak());
+    apply(target, out);
+    assert.equal(getField(target, 0, FIELD_BY_KEY.get('charge_current_A')!), 50);
+  }
+
+  setField(bak, 0, 'channel_mode', 0);
+  assert.equal(getField(bak, 0, FIELD_BY_KEY.get('charge_current_A')!), 30);
+  assert.equal(getField(bak, 0, FIELD_BY_KEY.get('discharge_current_A')!), 30);
+
+  const dx8 = parseBak(syntheticBak());
+  setField(dx8, 0, 'channel_mode', 1);
+  assert.throws(() => setField(dx8, 0, 'charge_current_A', 40));
+});
+
 test('a DX12 with another header version is never written as a DX12', () => {
   const bytes = syntheticDx12Bak();
   bytes[2] = 0x56;

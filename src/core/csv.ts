@@ -5,7 +5,7 @@
 // so an unedited CSV produces a byte-identical .bak. raw_hex is informational and is
 // never written back; every byte not covered by a field or the name is left untouched.
 
-import { FIELDS, fieldFor, isExported, parseFieldInput, staleVoltage } from './fields.ts';
+import { FIELDS, fieldFor, importOrder, isExported, parseFieldInput, staleVoltage } from './fields.ts';
 import { batteryType, getDisplayName, isSameName, getField, hasMemory, listRecords, setField, setName, recordOffset, RECORD_SIZE, type Bak } from './bak.ts';
 
 // ";" and tab split cells too in some spreadsheets, so a cell holding one is quoted.
@@ -100,7 +100,7 @@ export function applyCsv(bak: Bak, csvText: string): Change[] {
       }
     }
 
-    for (const f of FIELDS) {
+    for (const f of importOrder(FIELDS)) {
       const idx = col(f.key);
       if (idx < 0 || row[idx] === undefined || row[idx] === '') continue;
       if (staleVoltage(f, batteryType(bak, slot), oldExport ? 1 : Number(version))) continue;

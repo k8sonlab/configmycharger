@@ -73,7 +73,8 @@ export function applyJson(bak: Bak, text: string): Change[] {
     }
     const settings = m['settings'] ?? {};
     if (!isObject(settings)) throw new Error(`Slot ${slot}: settings must be an object`);
-    for (const [key, value] of Object.entries(settings)) {
+    const entries = Object.entries(settings).sort(([a], [b]) => Number(b === 'channel_mode') - Number(a === 'channel_mode'));
+    for (const [key, value] of entries) {
       const f = FIELD_BY_KEY.get(key);
       if (!f) throw new Error(`Slot ${slot}: unknown setting "${key}"`);
       if (staleVoltage(f, batteryType(bak, slot), version)) continue; // that was the LiPo value

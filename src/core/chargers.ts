@@ -14,6 +14,7 @@ export interface Charger {
   viewOnly: boolean; // recognised, but nothing is written
   retype?: readonly BatteryType[]; // types a memory can be changed between; absent where that is not supported
   untried?: boolean; // editable, but no edited file has been restored on this charger yet: say so
+  syncCurrentA?: number; // most charge and discharge current of a memory that uses both channels together
   system?: readonly SystemField[]; // charger-wide settings; absent where their place is not known
   // Over USB: the device ID in register 0, and the firmware (1109 = 1.19) that writing was tried with on a real
   // charger; any other is view only. Absent until a real one was read.
@@ -45,7 +46,7 @@ function cells(most: number): { max: number; options: FieldOption[] } {
 
 // The DX12 writes its backups as the DX8 does: in one backup (firmware 1.19) the built-in memories are byte for
 // byte the DX8's defaults. Limits from the DX12 manual V1.0.3 where they differ from the DX8 table. Currents
-// stay at 30 A: the manual's 50 A is for synchronous mode only, which a limit per setting cannot say.
+// go to 30 A, and to the manual's 50 A in synchronous channel mode only.
 const DX12_PB_CELLS: FieldOption[] = [
   FIELD_BY_KEY.get('cells')!.typeRules!.Pb!.options![0]!,
   ...Array.from({ length: 20 }, (_, n) => ({ value: n + 1, label: `${2 * (n + 1)} V (${n + 1}S)`, alias: `${n + 1}S` })),
@@ -55,6 +56,7 @@ export const DX12: Charger = {
   id: 'DX12', name: 'DX12',
   match: { header: [0x0e, 0x76, 0x55, 0x04, 0xe8, 0x03] },
   system: DX12_SYSTEM,
+  syncCurrentA: 50,
   usb: { id: 0xa7, write: [1109], stop: [1109], start: [1109], startBy: 'slot', readRunning: [1109] },
   fields: {
     cells: { ...cells(12), types: { Pb: { min: 0, max: 20, options: DX12_PB_CELLS } } },
