@@ -1,0 +1,170 @@
+// The USB side of the site, against the FakeCharger of the core tests: the page's own WebHID code, live view and writing.
+
+import { after, before, describe, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { RECORDS_OFFSET, RECORD_SIZE, getField, parseBak } from '../src/core/bak.ts';
+import { FIELD_BY_KEY } from '../src/core/fields.ts';
+import { importSnapshot, snapshotToBak } from '../src/core/usb.ts';
+import { FakeCharger } from '../tests/fake-charger.ts';
+import { SITE, downloaded, end, plugIn, startBrowser, stopBrowser, upload, visit, type Visit } from './harness.ts';
+
+before(startBrowser);
+after(stopBrowser);
+
+async function connect(fake = new FakeCharger()): Promise<Visit & { fake: FakeCharger; unplug: () => Promise<void> }> {
+  const v = await visit();
+  const usb = await plugIn(v.page, fake);
+  await v.page.goto(`${SITE}/editor.html`);
+  await v.page.click('#connect');
+  return { ...v, ...usb };
+}
+
+/** Connects, reads the memories and opens the one that is not built in. */
+async function read(fake = new FakeCharger()) {
+  const v = await connect(fake);
+  await v.page.click('#read-memories');
+  await v.page.locator('.memories button.pick', { has: v.page.getByText('LiPo_test', { exact: true }) }).click();
+  return v;
+}
+
+const capacity = (fake: FakeCharger) => getField(parseBak(fake.bak), 1, FIELD_BY_KEY.get('capacity_mAh')!);
+const record = (fake: FakeCharger) => fake.bak.slice(RECORDS_OFFSET + RECORD_SIZE, RECORDS_OFFSET + 2 * RECORD_SIZE);
+const storeOrders = (fake: FakeCharger) => fake.writes.filter(([address]) => address === 0x8004);
+
+async function changeAndReview(v: Awaited<ReturnType<typeof read>>): Promise<void> {
+  await v.page.fill('#f-capacity_mAh', '2200');
+  await v.page.press('#f-capacity_mAh', 'Tab');
+  await v.page.click('#review');
+}
+
+describe('USB in the browser', () => {
+  test('connecting only reads live values, and writes nothing to the charger', async () => {
+    const fake = new FakeCharger();
+    const v = await connect(fake);
+    await v.page.locator('#link-state', { hasText: 'Connected' }).waitFor();
+    assert.match(await v.page.textContent('#app') ?? '', /DX8, firmware 1\.19/);
+    assert.deepEqual(fake.writes, []);
+    assert.equal(new URL(v.page.url()).hash, '#dx8/live');
+    await end(v);
+  });
+
+  test('the memories are read on a click, and only the selection is written', async () => {
+    const v = await read();
+    assert.equal(await v.page.textContent('#device'), 'DX8');
+    assert.equal(await v.page.locator('.memories li').count(), 3);
+    assert.ok(v.fake.writes.every(([address]) => address === 0x8001));
+    assert.equal(await v.page.locator('#live-tab').count(), 1);
+    await end(v);
+  });
+
+  test('an edit is written after it was confirmed, and can be undone', async () => {
+    const v = await read();
+    const before = record(v.fake);
+    await changeAndReview(v);
+    assert.equal(await v.page.locator('#write').isDisabled(), true);
+    assert.equal(storeOrders(v.fake).length, 0);
+    await v.page.check('#ack');
+    const backup = await downloaded(v.page, () => v.page.click('#write'));
+    await v.page.locator('#dialog-title', { hasText: 'Written to the charger' }).waitFor();
+    assert.equal(capacity(v.fake), 2200);
+    // The backup offered before the first write holds what the charger had.
+    const old = snapshotToBak(importSnapshot(new TextDecoder().decode(backup.bytes)));
+    assert.equal(getField(old, 1, FIELD_BY_KEY.get('capacity_mAh')!), 5600);
+
+    await v.page.getByRole('button', { name: 'Done' }).click();
+    await v.page.click('#menu-button');
+    await v.page.click('#undo-write');
+    await v.page.click('#undo-now');
+    await v.page.locator('#dialog-title', { hasText: 'The old version is back' }).waitFor();
+    assert.deepEqual(record(v.fake), before);
+    await end(v);
+  });
+
+  test('a write the charger does not store is reported', async () => {
+    const fake = new FakeCharger();
+    fake.onOrder = 'ignore';
+    const v = await read(fake);
+    await changeAndReview(v);
+    await v.page.uncheck('#backup-first');
+    await v.page.check('#ack');
+    await v.page.click('#write');
+    await v.page.locator('#dialog-title', { hasText: 'The write was stopped' }).waitFor();
+    assert.match(await v.page.textContent('#dialog [role="alert"]') ?? '', /LiPo_test/);
+    assert.equal(capacity(fake), 5600);
+    await end(v);
+  });
+
+  test('the live values follow the charger, and Stop stops the channel', async () => {
+    const fake = new FakeCharger();
+    fake.input.set(0x137, 7); // CH-1 is charging
+    fake.input.set(0x104, 45);
+    const v = await connect(fake);
+    await v.page.locator('#state-1', { hasText: /charg/i }).waitFor();
+    await v.page.click('#stop-1');
+    await v.page.locator('#state-1', { hasNotText: /charg|stopping/i }).waitFor();
+    assert.ok(storeOrders(fake).some(([, order]) => order === 0));
+    assert.equal(fake.input.get(0x137), 1);
+    await end(v);
+  });
+
+  test('unplugging keeps what was read, and nothing more can be written', async () => {
+    const v = await read();
+    await v.unplug();
+    await v.page.locator('#notice', { hasText: 'disconnected' }).waitFor();
+    assert.equal(await v.page.locator('.memories li').count(), 3);
+    assert.equal(await v.page.locator('#f-capacity_mAh').isDisabled(), true);
+    assert.equal(await v.page.locator('#live-tab').count(), 0);
+    await end(v);
+  });
+
+  test('a USB backup is saved and opens again, view only', async () => {
+    const v = await read();
+    await v.page.click('#menu-button');
+    const backup = await downloaded(v.page, () => v.page.click('#save-usb'));
+    assert.match(backup.name, /^DX8-usb-backup-.*\.json$/);
+    await v.page.click('#menu-button');
+    await v.page.click('#close');
+    await v.page.setInputFiles('#file', upload(backup.name, backup.bytes));
+    await v.page.locator('#notice', { hasText: 'View only: this is a USB backup' }).waitFor();
+    assert.equal(await v.page.locator('.memories li').count(), 3);
+    await end(v);
+  });
+
+  test('a firmware that writing was not tried on is view only', async () => {
+    const fake = new FakeCharger();
+    fake.input.set(7, 1108);
+    const v = await read(fake);
+    assert.match(await v.page.textContent('#notice') ?? '', /View only/);
+    assert.equal(await v.page.locator('#f-capacity_mAh').isDisabled(), true);
+    assert.equal(await v.page.locator('#review').isHidden(), true);
+    await end(v);
+  });
+
+  test('a browser without WebHID says so', async () => {
+    const v = await visit();
+    await v.page.addInitScript(() => { delete (Navigator.prototype as unknown as { hid?: unknown }).hid; });
+    await v.page.goto(`${SITE}/editor.html`);
+    assert.equal(await v.page.locator('#connect').isDisabled(), true);
+    assert.match(await v.page.textContent('#usb-status') ?? '', /Needs Chrome or Edge/);
+    await v.page.goto(`${SITE}/capture.html`);
+    assert.equal(await v.page.locator('#connect').isDisabled(), true);
+    await end(v);
+  });
+
+  test('the capture page saves what the charger answers, without its serial number', async () => {
+    const v = await visit();
+    const { fake } = await plugIn(v.page);
+    fake.bak.set(Buffer.from('1234567890'), 0x10);
+    await v.page.goto(`${SITE}/capture.html`);
+    await v.page.click('#connect');
+    await v.page.locator('#status', { hasText: 'Done. Save the file' }).waitFor();
+    assert.equal(await v.page.locator('#names li').count(), 3);
+    const file = await downloaded(v.page, () => v.page.click('#save'));
+    assert.match(file.name, /^icharger-capture-\d+-.*\.json$/);
+    const text = new TextDecoder().decode(file.bytes);
+    assert.equal(JSON.parse(text).memories.length, 3);
+    assert.doesNotMatch(text, /1234567890|31323334353637383930/);
+    assert.ok(fake.writes.every(([address]) => address === 0x8001), 'only the selection is written');
+    await end(v);
+  });
+});

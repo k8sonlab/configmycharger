@@ -1,0 +1,161 @@
+import { after, before, describe, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { SITE, end, startBrowser, stopBrowser, visit } from './harness.ts';
+
+/** Every page of web/, so that a new one is checked without being listed here. */
+const PAGES = readdirSync(new URL('../web', import.meta.url)).filter((f) => f.endsWith('.html')).sort();
+const WITH_SITE_HEADER = ['index.html', 'help.html', 'manual.html', 'icharger2mqtt.html', 'downloads.html'];
+
+before(startBrowser);
+after(stopBrowser);
+
+describe('every page', () => {
+  for (const name of PAGES) {
+    test(`${name} loads cleanly, fits a phone and a computer, and its links lead somewhere`, async () => {
+      const v = await visit();
+      const { page } = v;
+      await page.goto(`${SITE}/${name}`);
+      assert.match(await page.title(), /\S/);
+      assert.doesNotMatch(await page.content(), /%[A-Z]+%/, 'a placeholder was not filled in');
+      const found = await page.evaluate(() => ({
+        lang: document.documentElement.lang,
+        h1: [...document.querySelectorAll('h1')].filter((h) => h.checkVisibility()).length,
+        ids: [...document.querySelectorAll('[id]')].map((e) => e.id),
+        noAlt: [...document.images].filter((i) => !i.hasAttribute('alt')).map((i) => i.src),
+        broken: [...document.images].filter((i) => i.complete && !i.naturalWidth).map((i) => i.src),
+        links: [...document.querySelectorAll<HTMLAnchorElement>('a[href]')].map((a) => a.href),
+        newTabs: [...document.querySelectorAll('a[target="_blank"]')].filter((a) => !/noopener|noreferrer/.test(a.getAttribute('rel') ?? '')).map((a) => a.outerHTML),
+        csp: document.querySelector('meta[http-equiv="Content-Security-Policy"]')?.getAttribute('content') ?? '',
+        footer: document.querySelector('footer')?.textContent ?? '',
+      }));
+      assert.equal(found.lang, 'en');
+      assert.equal(found.h1, 1, 'one main heading');
+      assert.deepEqual(found.ids.filter((id, i) => found.ids.indexOf(id) !== i), [], 'ids used twice');
+      assert.deepEqual(found.noAlt, []);
+      assert.match(found.csp, /default-src 'none'.*connect-src 'none'; form-action 'none'/);
+      assert.match(found.footer, /[Nn]ot affiliated/);
+      assert.match(found.footer, /AGPL-3\.0/);
+      assert.deepEqual(found.newTabs, [], 'a link to a new tab can reach back to this one');
+
+      // Images further down load only when scrolled to, so ask for all of them.
+      await page.evaluate(() => Promise.all([...document.images].map((i) => { i.loading = 'eager'; return i.decode(); })));
+      assert.deepEqual(found.broken, []);
+
+      for (const width of [360, 1280]) {
+        await page.setViewportSize({ width, height: 800 });
+        const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+        assert.equal(over, 0, `scrolls sideways at ${width} px`);
+      }
+
+      for (const href of new Set(found.links)) {
+        const url = new URL(href);
+        if (url.origin !== SITE) {
+          assert.equal(url.protocol, 'https:', href);
+          continue;
+        }
+        const file = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
+        assert.ok(PAGES.includes(file), `${href} is no page of the site`);
+        if (url.hash) {
+          const html = readFileSync(fileURLToPath(new URL(`../dist/${file}`, import.meta.url)), 'utf8');
+          assert.ok(html.includes(`id="${url.hash.slice(1)}"`), `${href} has no such section`);
+        }
+      }
+      await end(v);
+    });
+  }
+
+  test('the plain pages share the menu, which marks the page shown', async () => {
+    const v = await visit();
+    for (const name of WITH_SITE_HEADER) {
+      await v.page.goto(`${SITE}/${name}`);
+      const current = v.page.locator('nav.site a[aria-current="page"]');
+      assert.equal(await current.count(), 1, name);
+      assert.equal(await current.evaluate((a: HTMLAnchorElement) => new URL(a.href).pathname), name === 'index.html' ? '/' : `/${name}`);
+    }
+    await end(v);
+  });
+
+  test('the manual lists the settings the editor knows', async () => {
+    const v = await visit();
+    await v.page.goto(`${SITE}/manual.html`);
+    for (const id of ['voltages', 'memory', 'setup']) assert.ok(await v.page.locator(`#${id} table`).count() > 0, id);
+    await end(v);
+  });
+
+  test('the theme is kept from page to page', async () => {
+    const v = await visit();
+    const theme = () => v.page.evaluate(() => document.documentElement.dataset.theme ?? null);
+    await v.page.goto(`${SITE}/`);
+    assert.equal(await theme(), null);
+    await v.page.selectOption('#theme', 'dark');
+    assert.equal(await theme(), 'dark');
+    for (const name of ['help.html', 'editor.html']) {
+      await v.page.goto(`${SITE}/${name}`);
+      assert.equal(await v.page.inputValue('#theme'), 'dark', name);
+      assert.equal(await theme(), 'dark', name);
+    }
+    await v.page.click('#menu-button');
+    await v.page.selectOption('#theme', 'auto');
+    assert.equal(await theme(), null);
+    await end(v);
+  });
+
+  test('bookmarks of the editor at its old address still open it', async () => {
+    const v = await visit();
+    for (const [from, to] of [['/#dx8/memories', '/editor.html'], ['/#setup', '/editor.html'], ['/?amps', '/editor.html?amps']] as const) {
+      await v.page.goto('about:blank');
+      await v.page.goto(SITE + from);
+      await v.page.waitForURL((url) => url.href.startsWith(SITE + to));
+      await v.page.locator('#file').waitFor({ state: 'attached' });
+    }
+    await v.page.goto(`${SITE}/#voltages`);
+    assert.equal(new URL(v.page.url()).pathname, '/', 'another anchor stays on the home page');
+    await end(v);
+  });
+
+  test('the editor and the capture page stay empty inside a frame', async () => {
+    const v = await visit();
+    const other = 'https://other.example/';
+    let framed = '';
+    await v.context.route(`${other}**`, (route) => route.fulfill({ contentType: 'text/html', body: `<!DOCTYPE html><iframe src="${framed}"></iframe>` }));
+    for (const name of ['editor.html', 'capture.html']) {
+      framed = `${SITE}/${name}`;
+      await v.page.goto(other);
+      const inner = v.page.frames().find((f) => f !== v.page.mainFrame())!;
+      await inner.waitForURL(framed);
+      await inner.waitForFunction(() => document.body?.childElementCount === 0);
+    }
+    assert.ok(v.problems.every((p) => p.includes('does not work inside a frame')), v.problems.join('\n'));
+    v.problems.length = 0;
+    await end(v);
+  });
+});
+
+describe('visit counter', () => {
+  test('counts each view once, with only its name and the site the visitor came from', async () => {
+    const v = await visit();
+    await v.page.goto(`${SITE}/help.html?q=private#usb`, { referer: 'https://forum.example/thread/42?user=someone' });
+    await v.page.waitForLoadState('networkidle');
+    assert.deepEqual(v.counted.map((q) => [...q.keys()].sort()), [['p', 'r', 'rnd']]);
+    assert.equal(v.counted[0]!.get('p'), '/help');
+    assert.equal(v.counted[0]!.get('r'), 'https://forum.example');
+
+    v.counted.length = 0;
+    for (const name of ['', 'manual.html', 'icharger2mqtt.html', 'downloads.html']) {
+      await v.page.goto(`${SITE}/${name}`);
+      await v.page.waitForLoadState('networkidle');
+    }
+    assert.deepEqual(v.counted.map((q) => q.get('p')), ['/home', '/manual', '/icharger2mqtt', '/downloads']);
+    await end(v);
+  });
+
+  test('is not sent from the capture page', async () => {
+    const v = await visit();
+    await v.page.goto(`${SITE}/capture.html`);
+    await v.page.waitForLoadState('networkidle');
+    assert.deepEqual(v.counted, []);
+    await end(v);
+  });
+});

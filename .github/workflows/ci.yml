@@ -27,3 +27,15 @@ jobs:
         run: npm run docs:fields && git diff --exit-code docs/fields.csv
       - run: npm run build
       - run: docker build -f icharger2mqtt/Dockerfile .
+
+  site:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:site
