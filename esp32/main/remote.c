@@ -51,16 +51,23 @@ static remote_end_t drop(int *id) {
   return end;
 }
 
-const char *remote_sign_in(remote_end_t end, int id, bool on, const char *given, bool (*alive)(int id)) {
+const char *remote_sign_in(remote_end_t end, int id, const bool *on, const char *given, bool (*alive)(int id)) {
+  if (!app_charger_plugged()) return "No charger is plugged into the bridge";
+  take();
+  // The password and the switch are read with the lock held: a change of either signs out after it was stored, which
+  // then either finds this session or comes before the new values are compared here.
   char expected[80];
   snprintf(expected, sizeof expected, "admin:%s", config.admin_password);
-  if (!on || !config.admin_password[0]) return "Website control is off. Switch it on on the bridge's setup page";
+  if (!*on || !config.admin_password[0]) {
+    give();
+    return on == &config.bluetooth ? "Bluetooth is off. Switch it on on the bridge's setup page"
+      : "Website control over network is off. Switch it on on the bridge's setup page";
+  }
   if (strcmp(given, expected)) {
+    give();
     vTaskDelay(pdMS_TO_TICKS(1000)); // slows down guessing
     return "Wrong user or password";
   }
-  if (!app_charger_plugged()) return "No charger is plugged into the bridge";
-  take();
   // Asked with the lock held: a connection that closes now is dropped by its remote_closed() right after.
   if (alive && !alive(id)) {
     give();

@@ -5,7 +5,7 @@ Without a board, the same bridge runs as a [Docker container on Linux](../bridge
 Reads an iCharger over USB and publishes what it reads to your MQTT server: live values, states, alerts, the
 charger setup and the memories. By itself the only thing it writes is which memory is selected, which is needed to read
 one. It can also take a few [commands](#commands) over MQTT, which are off until you switch them on, and MQTT cannot
-start a charge or change a setting. The web editor can, once you switch on [website control](#website-control).
+start a charge or change a setting. The web editor can, once you switch on [website control over network](#website-control-over-network) or [Bluetooth](#bluetooth).
 
 **Experimental.** Tried on an ESP32-S3 board with an idle DX12 (firmware 1.19): Wi-Fi, MQTT, live values, the charger
 setup and the memories worked. Not tried: a running charge or discharge, a DX8, a balance lead and a server with TLS.
@@ -104,7 +104,7 @@ and, if they were lost, put them back with `write_flash 0x9000 settings.bin`. Th
 On a board that has the two slots already, `write_flash 0x10000 icharger-bridge-s3-usb.bin` updates it over USB. Do not
 write the update file there.
 
-## Website control
+## Website control over network
 From firmware 0.4, the web editor can use the charger through the bridge, by its IP address: everything it does over USB,
 starting a charge and writing memories and the charger setup included. Switch on "Let the website use the charger over
 your network" on the setup page (off at first), then press **Connect over network** on the editor with the address, user
@@ -124,7 +124,7 @@ registers the editor uses (`chg_relay()` in `main/core/charger.c`). The protocol
 
 ## Bluetooth
 From firmware 0.6 the web editor can also use the charger through the bridge over Bluetooth Low Energy, with no network
-at all. On the setup page, open **Bluetooth**, switch it on, give a PIN of six digits and restart. On the editor, press
+at all. It does not need website control over network. On the setup page, open **Bluetooth**, switch it on, give a PIN of six digits and restart. The **Bluetooth name** is what the phone lists; left empty, it is the device name. On the editor, press
 **Connect over Bluetooth** and give the page's password; the phone or computer asks for the PIN the first time.
 **Not tried on a board yet**, so the button only shows once <https://configmycharger.app/manage.html?bluetooth> has been
 opened in that browser.

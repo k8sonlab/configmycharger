@@ -5,10 +5,13 @@
 // was paired with the PIN, so the link is encrypted before anything is sent.
 //   ...0002 (write, notify): sign-in. The browser writes "admin:PASSWORD", the user and password of the setup page. The
 //     answer is the text "ok", or why not, after which the bridge disconnects.
+//   The browser first writes one byte to ...0003, which is ignored, so that the password is not sent before the link
+//   is encrypted.
 //   ...0003 (write, notify): two bytes that number the request, and the 64 bytes of a report. The answer has the same
 //     number and the charger's 64 bytes, or nothing after the number when there is no answer.
-// Advertised under the device name. One browser at a time: a new sign-in takes over, also from the network.
+// Advertised under its Bluetooth name, or the device name. One browser at a time: a new sign-in takes over, also from the network.
 #include "ble.h"
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include "esp_log.h"
@@ -27,6 +30,7 @@
 #include "charger.h"
 #include "config.h"
 #include "remote.h"
+#include "update.h"
 
 void ble_store_config_init(void); // NimBLE's storage of the paired devices has no header for this
 
@@ -42,7 +46,14 @@ static const char *TAG = "ble";
 static uint16_t sign_in_handle, report_handle;
 static uint8_t address_type;
 static bool running;
+static char problem[64] = "Still starting"; // why it cannot be found; empty while it can
+
+static void failed(const char *what, int code) {
+  snprintf(problem, sizeof problem, "%s (error %d)", what, code);
+  ESP_LOGE(TAG, "%s", problem);
+}
 static int pin_tries; // since the last pairing that worked
+static char pairing[96]; // how the last one went, for the setup page
 static esp_timer_handle_t advertise_again, waiting_check;
 // The open connections. A session is known by `id`, which is not used again as the radio's handles are, so that nothing
 // meant for a connection that left reaches the one after it.
@@ -134,6 +145,16 @@ void ble_forget(void) {
   ble_store_clear();
 }
 
+// The name in the Bluetooth list: the one set for it, or the device name. The editor finds the bridge by its service.
+const char *ble_name(void) { return config.ble_name[0] ? config.ble_name : config.name; }
+
+void ble_rename(void) {
+  if (!running) return;
+  ble_svc_gap_device_name_set(ble_name());
+  ble_gap_adv_stop();
+  advertise(); // not while guessing is blocked
+}
+
 /** False if it did not go out. */
 static bool notify(int id, uint16_t handle, const void *data, size_t length) {
   link_t link = find(true, id);
@@ -157,9 +178,11 @@ static void work(void *unused) {
     if (!link.open) continue; // it left while this waited
     if (m.sign_in) {
       m.data[m.length] = 0;
+      // A paired browser reached the bridge, so a new version is fit to stay, also where there is no Wi-Fi.
+      update_confirm();
       // A report has to fit into one notification. Browsers ask for a large enough size by themselves.
       const char *why = ble_att_mtu(link.connection) < MESSAGE + 3 ? "MTU too small"
-        : remote_sign_in(end, m.id, config.bluetooth, (const char *)m.data, alive);
+        : remote_sign_in(end, m.id, &config.bluetooth, (const char *)m.data, alive);
       if (why) turn_away(m.id, why);
       else if (!notify(m.id, sign_in_handle, "ok", 2)) end(m.id);
       continue;
@@ -213,6 +236,23 @@ static void check_waiting(void *unused) {
 static void again(void *unused) { advertise(); }
 static bool blocked(void) { return esp_timer_is_active(advertise_again); }
 
+const char *ble_pairing(void) { return pairing[0] ? pairing : NULL; }
+
+/** NimBLE's status of a pairing: 0x400 or 0x500 with the Security Manager's reason, by the bridge or by the device. */
+static void pairing_failed(int status) {
+  int side = status & 0xff00, reason = status & 0xff;
+  const char *what = side != 0x400 && side != 0x500 ? "broken off"
+    : reason == 0x04 || reason == 0x0b ? "the PIN did not match"
+    : reason == 0x01 ? "no PIN was entered" : "refused";
+  snprintf(pairing, sizeof pairing, "failed, %s (error 0x%x, by the %s)", what, status, side == 0x500 ? "device" : "bridge");
+  ESP_LOGW(TAG, "Pairing %s", pairing);
+}
+
+const char *ble_problem(void) {
+  if (running && blocked()) return "Hidden for a while after wrong PINs. A restart ends the wait";
+  return problem[0] ? problem : NULL;
+}
+
 /**
  * A try tells a guesser something about a fixed PIN, also one that is broken off. So tries count when they start, and
  * when the third or a later one in a row has failed, the bridge is not to be found for a while, longer each time.
@@ -247,6 +287,7 @@ static int on_gap(struct ble_gap_event *event, void *unused) {
     case BLE_GAP_EVENT_DISCONNECT:
       link = find(false, event->disconnect.conn.conn_handle);
       if (link.open) {
+        if (link.tried) snprintf(pairing, sizeof pairing, "failed, the device disconnected (reason 0x%x)", event->disconnect.reason);
         failed_try(&link);
         gone(link.id);
         remote_closed(end, link.id);
@@ -264,16 +305,20 @@ static int on_gap(struct ble_gap_event *event, void *unused) {
         pin_tries++;
         link.tried = true;
         keep(&link);
-        ble_sm_inject_io(event->passkey.conn_handle, &io);
+        int err = ble_sm_inject_io(event->passkey.conn_handle, &io);
+        snprintf(pairing, sizeof pairing, "waiting for the PIN");
+        if (err) failed("Could not give the PIN", err);
       } else ble_gap_terminate(event->passkey.conn_handle, BLE_ERR_REM_USER_CONN_TERM);
       break;
     case BLE_GAP_EVENT_ENC_CHANGE:
       link = find(false, event->enc_change.conn_handle);
       if (event->enc_change.status) {
+        pairing_failed(event->enc_change.status);
         if (link.open) failed_try(&link);
         ble_gap_terminate(event->enc_change.conn_handle, BLE_ERR_REM_USER_CONN_TERM);
       } else if (!ble_gap_conn_find(event->enc_change.conn_handle, &desc) && desc.sec_state.authenticated) {
         pin_tries = 0;
+        snprintf(pairing, sizeof pairing, "worked");
         link.tried = false;
         if (link.open) keep(&link);
       }
@@ -289,18 +334,22 @@ static int on_gap(struct ble_gap_event *event, void *unused) {
 static void advertise(void) {
   if (blocked() || ble_gap_adv_active()) return;
   struct ble_hs_adv_fields fields = { .flags = BLE_HS_ADV_F_DISC_GEN | BLE_HS_ADV_F_BREDR_UNSUP, .uuids128 = &SERVICE, .num_uuids128 = 1, .uuids128_is_complete = 1 };
-  struct ble_hs_adv_fields answer = { .name = (const uint8_t *)config.name, .name_len = strnlen(config.name, 29), .name_is_complete = strlen(config.name) <= 29 };
+  struct ble_hs_adv_fields answer = { .name = (const uint8_t *)ble_name(), .name_len = strnlen(ble_name(), 29), .name_is_complete = strlen(ble_name()) <= 29 };
   struct ble_gap_adv_params params = { .conn_mode = BLE_GAP_CONN_MODE_UND, .disc_mode = BLE_GAP_DISC_MODE_GEN };
-  ble_gap_adv_set_fields(&fields);
-  ble_gap_adv_rsp_set_fields(&answer);
-  int err = ble_gap_adv_start(address_type, NULL, BLE_HS_FOREVER, &params, on_gap, NULL);
-  // With both connections taken there is nothing to advertise for.
-  if (err && err != BLE_HS_ENOMEM) ESP_LOGW(TAG, "Could not advertise: %d", err);
+  int err = ble_gap_adv_set_fields(&fields);
+  if (!err) err = ble_gap_adv_rsp_set_fields(&answer);
+  if (!err) err = ble_gap_adv_start(address_type, NULL, BLE_HS_FOREVER, &params, on_gap, NULL);
+  // With both connections taken it cannot be found until one ends, which starts the advertising again.
+  if (err == BLE_HS_ENOMEM) snprintf(problem, sizeof problem, "Not visible: both connections are taken");
+  else if (err) failed("Could not advertise", err);
+  else problem[0] = 0;
 }
 
 static void synced(void) {
-  if (ble_hs_util_ensure_addr(0) || ble_hs_id_infer_auto(0, &address_type)) return;
-  advertise();
+  int err = ble_hs_util_ensure_addr(0);
+  if (!err) err = ble_hs_id_infer_auto(0, &address_type);
+  if (err) failed("No Bluetooth address", err);
+  else advertise();
 }
 
 static void host(void *unused) {
@@ -309,8 +358,9 @@ static void host(void *unused) {
 }
 
 void ble_start(void) {
-  if (nimble_port_init() != ESP_OK) {
-    ESP_LOGE(TAG, "Bluetooth did not start");
+  esp_err_t started = nimble_port_init();
+  if (started != ESP_OK) {
+    failed("Did not start", started);
     return;
   }
   ble_hs_cfg.sync_cb = synced;
@@ -326,14 +376,14 @@ void ble_start(void) {
   ble_svc_gatt_init();
   ESP_ERROR_CHECK(ble_gatts_count_cfg(SERVICES));
   ESP_ERROR_CHECK(ble_gatts_add_svcs(SERVICES));
-  ble_svc_gap_device_name_set(config.name);
+  ble_svc_gap_device_name_set(ble_name());
   ble_store_config_init();
   const esp_timer_create_args_t a = { .callback = again, .name = "ble_advertise" }, w = { .callback = check_waiting, .name = "ble_sign_in" };
   ESP_ERROR_CHECK(esp_timer_create(&a, &advertise_again));
   ESP_ERROR_CHECK(esp_timer_create(&w, &waiting_check));
   ESP_ERROR_CHECK(esp_timer_start_periodic(waiting_check, 10 * 1000000ULL));
   messages = xQueueCreate(4, sizeof(message_t));
-  xTaskCreate(work, "ble_work", 4096, NULL, 5, NULL);
+  xTaskCreate(work, "ble_work", 6144, NULL, 5, NULL);
   running = true;
   nimble_port_freertos_init(host);
 }

@@ -193,7 +193,14 @@ static esp_err_t page(httpd_req_t *req) {
   status(req, "Wi-Fi", wifi_connected() ? "connected" : "not connected", wifi_connected());
   status(req, "MQTT", !config.mqtt ? "off" : mqtt_connected() ? "connected" : "not connected", config.mqtt && mqtt_connected());
   status(req, "Website", !config.remote ? "off" : api_in_use() ? "connected" : "not connected", api_in_use());
-  status(req, "Bluetooth", !config.bluetooth ? "off" : !ble_running() ? "after a restart" : ble_in_use() ? "connected" : "not connected", ble_in_use());
+  // Switched on but not started yet, or what stands in the way of being found.
+  const char *hidden = !config.bluetooth ? NULL : !started_bluetooth ? "after a restart" : ble_problem();
+  char listed[64];
+  snprintf(listed, sizeof listed, "visible as %s", ble_name());
+  bool used = config.bluetooth && ble_in_use(); // told even when nothing more can connect
+  status(req, "Bluetooth", !config.bluetooth ? "off" : used ? "connected" : hidden ? hidden : listed, config.bluetooth && (used || !hidden));
+  const char *paired = config.bluetooth ? ble_pairing() : NULL;
+  if (paired) status(req, "Last pairing", paired, !strcmp(paired, "worked"));
   bool timed = time_synced(); // read once: the answer may arrive meanwhile
   status(req, "Time", timed ? "synced" : "not synced", timed);
   status(req, "Charger", app_charger_text(), strcmp(app_charger_text(), "none") && strcmp(app_charger_text(), "not answering"));
@@ -233,7 +240,8 @@ static esp_err_t page(httpd_req_t *req) {
   escaped(req, config.mqtt_ca);
   chunk(req, "</textarea></label>");
   chunk(req, GROUP_END);
-  group(req, "Website control", false);
+  group(req, "Website control over network", false);
+  chunk(req, "<p class=note>Bluetooth does not need this: it has its own switch, under Bluetooth.</p>");
   chunk(req, "<label class=check><input type=checkbox name=remote value=1");
   if (config.remote) chunk(req, " checked");
   chunk(req, "><span>Let the website use the charger over your network, with this page's password</span></label>"
@@ -245,11 +253,13 @@ static esp_err_t page(httpd_req_t *req) {
   chunk(req, "<label class=check><input type=checkbox name=ble value=1");
   if (config.bluetooth) chunk(req, " checked");
   chunk(req, "><span>Let the website use the charger over Bluetooth, with a PIN and this page's password</span></label>");
+  input(req, "Bluetooth name, as your phone lists it", "bname", "text", config.ble_name, config.name);
   input(req, "Bluetooth PIN, six digits", "bpin", "password", "", config.ble_pin[0] ? "unchanged" : "");
   chunk(req, "<p class=care>Whoever has the PIN and the password, within radio range, can then start and stop channels and "
     "change memories and the charger setup. If Bluetooth drops during a charge, the website cannot stop it: the charger goes "
     "on by its own settings.</p>"
-    "<p class=note>On the editor, press Connect over Bluetooth. Your phone or computer asks for the PIN the first time. "
+    "<p class=note>This does not need website control over network. Pair from the editor: open configmycharger.app/manage.html?bluetooth "
+    "and press Connect over Bluetooth. Your phone or computer asks for the PIN the first time. "
     "Changing the PIN forgets the paired devices.</p>");
   chunk(req, GROUP_END);
   group(req, "Charger and time", false);
@@ -389,6 +399,9 @@ static esp_err_t save(httpd_req_t *req) {
     else if (secret[0]) strcpy(next->ble_pin, secret);
   }
   next->bluetooth = form_value(body, "ble", number, sizeof number);
+  // Empty is allowed: the device name is used then. Without the field, as in an older backup, the name stays.
+  if ((strstr(body, "bname=") == body || strstr(body, "&bname=")) && !form_value(body, "bname", next->ble_name, sizeof next->ble_name))
+    problem = "The Bluetooth name: up to 29 characters";
   // Without the field, as in a backup from before there was a name, it stays.
   if (strstr(body, "name=") == body || strstr(body, "&name=")) TEXT("name", name)
   // A password is not carried over to another network, or kept without a user.
@@ -415,12 +428,14 @@ static esp_err_t save(httpd_req_t *req) {
   if (!problem) {
     bool password = strcmp(next->admin_password, config.admin_password);
     bool pin = strcmp(next->ble_pin, config.ble_pin);
+    bool renamed = strcmp(next->ble_name, config.ble_name) || strcmp(next->name, config.name);
     bool sign_out = !next->remote || password;
     bool ble_out = !next->bluetooth || password || pin;
     app_apply(next);
     if (sign_out) api_sign_out();
     if (ble_out) ble_sign_out();
     if (pin) ble_forget();
+    if (renamed) ble_rename();
     if (!config_save()) problem = "Could not store the settings";
   }
   free(body);
@@ -477,6 +492,7 @@ static esp_err_t backup(httpd_req_t *req) {
   if (config.remote) pair(req, "remote", "1");
   if (config.bluetooth) pair(req, "ble", "1");
   pair(req, "bpin", config.ble_pin);
+  pair(req, "bname", config.ble_name);
   char seconds[8];
   snprintf(seconds, sizeof seconds, "%d", config.poll_seconds);
   pair(req, "poll", seconds);

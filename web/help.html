@@ -109,13 +109,14 @@
     <h2>Connect over Bluetooth (ESP32 bridge)</h2>
     <p>The same as over your network, but with no network at all, such as at the flying field. It needs bridge firmware 0.6 and has not been tried on a board yet. Until it has, the button only shows once you have opened <a href="./manage.html?bluetooth">the editor with Bluetooth</a>; the browser then keeps it.</p>
     <ol>
-      <li>Once, at home: open the bridge&rsquo;s setup page, open <strong>Bluetooth</strong>, switch on <strong>Let the website use the charger over Bluetooth</strong>, give a PIN of six digits, save, and restart the bridge. It is off at first.</li>
+      <li>Once, at home: open the bridge&rsquo;s setup page, open <strong>Bluetooth</strong>, switch on <strong>Let the website use the charger over Bluetooth</strong> (website control over network is not needed), give a PIN of six digits and, if you like, a Bluetooth name for the browser&rsquo;s list, save, and restart the bridge. It is off at first.</li>
       <li>Also once, with a connection: open the editor on the phone or computer you will take with you, and <a href="#app">install it as an app</a> if you like. It then opens without internet.</li>
       <li>Near the bridge, under <strong>Live over Bluetooth</strong>, give the password of the setup page and press <strong>Connect over Bluetooth</strong>. Pick the bridge in the browser&rsquo;s list.</li>
       <li>The first time, the device asks for the PIN.</li>
     </ol>
+    <p>Look for the bridge in the list the editor opens, not in the device&rsquo;s Bluetooth settings. If it is not there, check that the setup page shows <strong>Bluetooth: visible as</strong> and a name, and that the browser may use Bluetooth (on Android it may also need location switched on).</p>
     <p>It needs Chrome or Edge on Android, Windows, macOS or ChromeOS. It does not work on an iPhone or iPad. One browser is connected at a time, over Bluetooth or the network: a new sign-in takes over.</p>
-    <p>After three pairings in a row without success, the bridge is not to be found for a while, longer each time. Restarting it ends the wait. After a new PIN, remove the bridge from your device&rsquo;s Bluetooth settings and connect again.</p>
+    <p>After three pairings in a row without success, the bridge is not to be found for a while, longer each time. Restarting it ends the wait. If pairing fails, the setup page says how under <strong>Last pairing</strong>. After a new PIN, remove the bridge from your device&rsquo;s Bluetooth settings and connect again.</p>
     <p class="care">Choose a PIN and a password that are not easy to guess. If Bluetooth drops while a channel runs, for instance because you walk away, the page cannot stop it: the charger goes on by its own settings. Stay at the charger.</p>
   </section>
 
