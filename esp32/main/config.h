@@ -2,7 +2,10 @@
 #pragma once
 #include <stdbool.h>
 
+#define DEFAULT_NAME "icharger-bridge"
+
 typedef struct {
+  char name[33];            // what the bridge calls itself to the DHCP server
   char wifi_ssid[33], wifi_password[65];
   char mqtt_uri[129], mqtt_user[65], mqtt_password[65];
   char mqtt_prefix[65];

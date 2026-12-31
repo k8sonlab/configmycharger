@@ -91,6 +91,7 @@ static esp_err_t page(httpd_req_t *req) {
   chunk(req, "</p><form method=post action=/read><button>Read memories now</button></form>"
     "<p>Both channels must be ready. Leave the charger's screen alone while it reads.</p>"
     "<h2>Settings</h2><form method=post action=/save>");
+  input(req, "Device name, as your router lists it", "name", "text", config.name, DEFAULT_NAME);
   input(req, "Wi-Fi name (2.4 GHz)", "ssid", "text", config.wifi_ssid, "");
   input(req, "Wi-Fi password", "wpass", "password", "", config.wifi_password[0] ? "unchanged" : "");
   chunk(req, "<label>Send to MQTT <select name=mqtt><option value=on>On</option><option value=off");
@@ -146,6 +147,15 @@ static void decode(char *s) {
     } else *to++ = *s;
   }
   *to = 0;
+}
+
+/** A host name: letters, digits and hyphens, with no hyphen at either end. */
+static bool host_name(const char *s) {
+  size_t n = strlen(s);
+  if (!n || s[0] == '-' || s[n - 1] == '-') return false;
+  for (; *s; s++)
+    if (!isalnum((unsigned char)*s) && *s != '-') return false;
+  return true;
 }
 
 /** The decoded value of one form field. False when it is missing or too long for `out`. */
@@ -204,6 +214,8 @@ static esp_err_t save(httpd_req_t *req) {
   SECRET("wpass", wifi_password)
   SECRET("mpass", mqtt_password)
   SECRET("admin", admin_password)
+  // Without the field, as in a backup from before there was a name, it stays.
+  if (strstr(body, "name=") == body || strstr(body, "&name=")) TEXT("name", name)
   // A password is not carried over to another network, or kept without a user.
   form_value(body, "wpass", secret, sizeof secret);
   if (!secret[0] && strcmp(next->wifi_ssid, config.wifi_ssid)) next->wifi_password[0] = 0;
@@ -215,6 +227,8 @@ static esp_err_t save(httpd_req_t *req) {
   next->mqtt = !form_value(body, "mqtt", number, sizeof number) || strcmp(number, "off");
   size_t prefix = strlen(next->mqtt_prefix);
   if (!next->ntp_server[0]) strcpy(next->ntp_server, "pool.ntp.org");
+  if (!next->name[0]) strcpy(next->name, DEFAULT_NAME);
+  if (!problem && !host_name(next->name)) problem = "The device name: up to 32 letters, digits or -, not starting or ending with -";
   if (!problem && !next->wifi_ssid[0]) problem = "Give the Wi-Fi name";
   if (!problem && next->mqtt && strncmp(next->mqtt_uri, "mqtt://", 7) && strncmp(next->mqtt_uri, "mqtts://", 8)) problem = "The server starts with mqtt:// or mqtts://";
   if (!problem && (!prefix || next->mqtt_prefix[prefix - 1] == '/' || strpbrk(next->mqtt_prefix, "+#"))) problem = "The prefix may not be empty, end in / or hold + or #";
@@ -252,6 +266,7 @@ static esp_err_t backup(httpd_req_t *req) {
   httpd_resp_set_type(req, "text/plain; charset=utf-8");
   httpd_resp_set_hdr(req, "Content-Disposition", "attachment; filename=icharger-bridge-backup.txt");
   httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+  pair(req, "name", config.name);
   pair(req, "ssid", config.wifi_ssid);
   pair(req, "wpass", config.wifi_password);
   pair(req, "mqtt", config.mqtt ? "on" : "off");
