@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>icharger2mqtt - %SITE%</title>
-<meta name="description" content="Get your iCharger into MQTT with an ESP32 bridge or a Docker container, and get Telegram messages from it.">
+<title>Bridge - %SITE%</title>
+<meta name="description" content="%BRIDGE%: an ESP32 board that sends your iCharger&rsquo;s readings to MQTT and lets the editor reach it over your network. On Linux, icharger2mqtt.">
 <meta name="referrer" content="no-referrer">
 <link rel="icon" href="./icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="./style.css">
@@ -13,28 +13,21 @@
 %HEADER%
 <main class="page">
   <section>
-    <h1>icharger2mqtt</h1>
-    <p class="lead"><strong>Your charger on MQTT.</strong> Get what it is doing into your own MQTT server, for dashboards, alerts and home automation. The <a href="#download">ESP32 bridge</a> is ready to flash.</p>
+    <h1>%BRIDGE%</h1>
+    <p class="lead"><strong>%BRIDGE%</strong> is a small ESP32 board on the charger&rsquo;s USB port. It sends what it is doing to your own MQTT server, for dashboards, alerts and home automation, and lets the editor use it without a cable. It is <a href="#download">ready to flash</a>.</p>
   </section>
 
   <div class="cards">
     <div class="card"><h3><a href="#esp32">ESP32 bridge</a></h3><p>A small board on the charger&rsquo;s USB port.</p><p><span class="state trial">Experimental</span></p></div>
-    <div class="card"><h3><a href="#docker">Docker container</a></h3><p>The same, on a Linux computer or server with the charger on its USB port.</p><p><span class="state trial">Experimental</span></p></div>
-    <div class="card"><h3><a href="#commands">MQTT commands</a></h3><p>Stop or clear a channel from your server. In the ESP32 bridge, off until you switch them on.</p><p><span class="state trial">Not tried on a board</span></p></div>
+    <div class="card"><h3><a href="#docker">icharger2mqtt for Linux</a></h3><p>A Docker container that sends the same to MQTT, with the charger on the computer&rsquo;s USB port.</p><p><span class="state trial">Experimental</span></p></div>
+    <div class="card"><h3><a href="#commands">MQTT commands</a></h3><p>Stop or clear a channel from your server. Off until you switch them on.</p><p><span class="state trial">Not tried on a board</span></p></div>
     <div class="card"><h3><a href="#telegram">Telegram messages</a></h3><p>Be told when a run starts, stops or finishes, through Node-RED.</p></div>
     <div class="card"><h3>App</h3><p>Follow your charger from a phone.</p><p><span class="state none">Planned</span></p></div>
     <div class="card"><h3>Printed case</h3><p>STL files for the ESP32 board, on <a href="./downloads.html">Downloads</a>.</p><p><span class="state none">Coming soon</span></p></div>
   </div>
 
-  <section id="docker">
-    <h2>Docker container</h2>
-    <p>The same bridge without the board, on a Linux computer such as a Raspberry Pi with the charger on its USB port. Docker on macOS or Windows cannot pass the charger into a container.</p>
-    <p class="care">Experimental. It has not been tried with a real charger.</p>
-    <p>There is no ready-made image yet. Get the source, then follow the <a href="https://github.com/k8sonlab/icharger-dx-editor/tree/main/icharger2mqtt" rel="noreferrer">container&rsquo;s instructions</a> to set your MQTT server and start it with <code>docker compose up -d --build</code>. It publishes the same topics as the ESP32 bridge, listed below.</p>
-  </section>
-
   <section id="esp32">
-    <h2>ESP32 bridge: your charger on MQTT</h2>
+    <h2>The ESP32 bridge</h2>
     <p>An ESP32-S3 reads the charger over USB and publishes live values, states, alerts, the charger setup and the memories. From firmware 0.4 the editor can also use the charger through it, <a href="./help.html#network">over your network</a>.</p>
     <p class="care">Experimental. Stay at the charger: do not rely on messages to keep a charge safe.</p>
     <figure>
@@ -114,7 +107,7 @@
 
   <section id="commands">
     <h2>MQTT commands</h2>
-    <p>The ESP32 bridge can take commands once you switch on <strong>Take commands from MQTT</strong> on its setup page. The Docker container takes none yet. Publish to <code>icharger/cmd/&hellip;</code> (your own prefix):</p>
+    <p>The ESP32 bridge can take commands once you switch on <strong>Take commands from MQTT</strong> on its setup page. icharger2mqtt takes the same ones with <code>COMMANDS=1</code>. Publish to <code>icharger/cmd/&hellip;</code> (your own prefix):</p>
     <table>
       <thead><tr><th scope="col">Topic</th><th scope="col">Payload</th><th scope="col">What it does</th></tr></thead>
       <tbody>
@@ -126,11 +119,6 @@
       </tbody>
     </table>
     <p class="care">Not tried on a board yet. Try stop with a small pack and stay at the charger. Anyone who can publish to your MQTT server can send these, so give it a user and a password. Do not set the retain flag.</p>
-  </section>
-
-  <section id="next">
-    <h2>Coming next</h2>
-    <p>Controlling the charger from this web app over your network, using the bridge&rsquo;s IP address. This is planned and not built yet.</p>
   </section>
 
   <section id="data">
@@ -172,6 +160,13 @@ icharger/events     {"type":"memories_read","time":1798661746101}</pre></div>
     <p><a class="button" href="./telegram-function.js" download>Download the function</a></p>
     <div class="wide"><pre><code>%TELEGRAM%</code></pre></div>
     <p>If the bridge itself loses power or Wi-Fi it can send no event. The MQTT server then sets <code>icharger/status</code> to <code>offline</code>, which you can watch with a second <strong>mqtt in</strong> node.</p>
+  </section>
+
+  <section id="docker">
+    <h2>icharger2mqtt for Linux</h2>
+    <p>The MQTT part without the board, as a Docker container, on a Linux computer such as a Raspberry Pi with the charger on its USB port. Docker on macOS or Windows cannot pass the charger into a container.</p>
+    <p class="care">Experimental. It has not been tried with a real charger.</p>
+    <p>There is no ready-made image yet. Get the source, then follow the <a href="https://github.com/k8sonlab/icharger-dx-editor/tree/main/icharger2mqtt" rel="noreferrer">container&rsquo;s instructions</a> to set your MQTT server and start it with <code>docker compose up -d --build</code>. It publishes the same topics as the ESP32 bridge, listed above. The editor cannot use the charger through it.</p>
   </section>
 </main>
 %FOOTER%
