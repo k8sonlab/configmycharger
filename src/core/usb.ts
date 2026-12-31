@@ -661,11 +661,12 @@ export class UsbCharger {
         if (output) {
           const c = await this.channel(channel);
           if (isReady(c) || isOpen(c) || hasFinished(c) || hasFailed(c) || c.currentA === 0) throw new Error(`Channel ${channel} gives no output`);
-          if ((await this.channel(3 - channel)).run !== 13) throw new Error(`Channel ${3 - channel} is not discharging`);
           sign = Math.sign(c.currentA);
           running = c.run;
         }
         const stillRunning = async () => {
+          // An output only has a limit to change while the other channel discharges into it.
+          if (output && (await this.channel(3 - channel)).run !== 13) throw new Error(`Channel ${3 - channel} is not discharging`);
           const c = await this.channel(channel);
           if (c.run !== running || amperes(c) <= 0 || isAsking(c)) throw new Error(`Channel ${channel} is not ${output ? 'giving its output' : discharge ? 'discharging' : 'charging'}`);
           const wrong = wrongWith(c);

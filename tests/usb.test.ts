@@ -1228,6 +1228,14 @@ test('USB amps: a regen output is refused without the discharge, above the memor
   assert.equal(fake.modified, 0);
 });
 
+test('USB amps: a regen discharge that ends while the limits are written gets no order', async () => {
+  const { fake, change } = await regen();
+  const send = fake.send.bind(fake);
+  fake.send = async (q) => { await send(q); if (fake.limits[0] === 20) fake.input.set(0x137, 40); };
+  await assert.rejects(change(), /Channel 1 is not discharging/);
+  assert.deepEqual([fake.limits, fake.modified], [[50, 13500], 0]);
+});
+
 test('USB amps: a regen output that turns round or passes its voltage is stopped', async () => {
   for (const [at, value, message] of [[0x204, 0x10000 - 45, /turned round/], [0x204, 0x10000 - 5, /turned round, to -0\.05 A/], [0x206, 15000, /voltage is 15\.00 V/]] as const) {
     const { fake, change } = await regen();
