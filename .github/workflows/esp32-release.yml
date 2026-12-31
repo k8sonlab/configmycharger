@@ -1,0 +1,87 @@
+# The ESP32 bridge is released on its own, apart from the site. When PROJECT_VER in esp32/CMakeLists.txt on main
+# has no release yet, the firmware is built and published as the pre-release esp32-v<version>. The same files are
+# put, under names without a version, on the release esp32-latest, which the site's download buttons point to.
+# Changes to the README or the tests under esp32/ do not start it. It can also be run by hand on main.
+# A pull request that touches the firmware only builds it.
+name: ESP32 release
+
+on:
+  push:
+    branches: [main]
+    paths: ['esp32/**', '!esp32/README.md', '!esp32/test/**', '.github/workflows/esp32-release.yml']
+  pull_request:
+    paths: ['esp32/**', '!esp32/README.md', '!esp32/test/**', '.github/workflows/esp32-release.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  firmware:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # create the releases
+    # One at a time on main, so an older build cannot replace a newer one on esp32-latest.
+    concurrency:
+      group: esp32-release-${{ github.ref }}
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      PUBLISH: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Read the version
+        id: v
+        run: |
+          version=$(sed -n 's/^set(PROJECT_VER "\([0-9][0-9.]*\)").*/\1/p' esp32/CMakeLists.txt)
+          [ -n "$version" ] || { echo "::error::No PROJECT_VER in esp32/CMakeLists.txt"; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          build=yes
+          if gh release view "esp32-v$version" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            if [ "$PUBLISH" = true ]; then
+              echo "::notice::esp32-v$version is released already. Raise PROJECT_VER to release the firmware."
+              build=
+            else
+              echo "::warning::esp32-v$version is released already, so merging this releases no firmware. Raise PROJECT_VER."
+            fi
+          fi
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+      - name: Build the firmware
+        if: steps.v.outputs.build != ''
+        env:
+          VERSION: ${{ steps.v.outputs.version }}
+        run: |
+          docker run --rm -v "$PWD:/repo" -w /repo/esp32 espressif/idf:release-v5.5 bash -ec '
+            source "$IDF_PATH/export.sh" >/dev/null
+            idf.py set-target esp32s3
+            idf.py build
+            idf.py merge-bin -o full.bin'
+          mkdir out
+          cp esp32/build/full.bin "out/icharger-bridge-esp32s3-$VERSION-full.bin"
+          cp esp32/build/icharger_bridge.bin "out/icharger-bridge-esp32s3-$VERSION-update.bin"
+      - name: Publish
+        if: steps.v.outputs.build != '' && env.PUBLISH == 'true'
+        env:
+          VERSION: ${{ steps.v.outputs.version }}
+        run: |
+          cat > notes.md <<NOTES
+          ESP32-S3 bridge $VERSION: it reads an iCharger DX8 or DX12 over USB and publishes to MQTT. **Experimental.**
+
+          | File | For | How |
+          |---|---|---|
+          | \`-full.bin\` | a new board | write over USB at \`0x0\`; it overwrites any settings |
+          | \`-update.bin\` | a bridge with **Update** on its setup page | send it from that page; the settings stay |
+
+          Wiring, setup, topics and commands: \`esp32/README.md\` at this tag.
+          NOTES
+          # The files under names that stay the same, for the site's buttons.
+          mkdir newest
+          cp out/*-full.bin newest/icharger-bridge-esp32s3-full.bin
+          cp out/*-update.bin newest/icharger-bridge-esp32s3-update.bin
+          title="ESP32 bridge, newest files ($VERSION)"
+          gh release view esp32-latest >/dev/null 2>&1 ||
+            gh release create esp32-latest --target "$GITHUB_SHA" --prerelease --latest=false --title "$title" --notes-file notes.md
+          gh release upload esp32-latest newest/* --clobber
+          gh release edit esp32-latest --title "$title" --notes-file notes.md
+          # Last, because this release is what says that the version is done.
+          gh release create "esp32-v$VERSION" out/* --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title "ESP32 bridge $VERSION" --notes-file notes.md
