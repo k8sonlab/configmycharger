@@ -32,7 +32,7 @@
     <p class="care">Experimental. Stay at the charger: do not rely on messages to keep a charge safe.</p>
     <figure>
       <img src="./img/esp32-bridge.jpg" width="1200" height="993" alt="An open white printed case holding a blue voltage converter on the left and an ESP32-S3 Super Mini board on the right, joined by two white wires">
-      <figcaption>A built bridge: the supply comes in on the red and black wires, a small converter turns it into 5 V for the board.</figcaption>
+      <figcaption>A built bridge: the supply comes in on the red and black wires, a small converter turns it into 5 V for the board. Do not take that supply from the charger&rsquo;s own without an isolated converter: see <a href="#power">Power</a>.</figcaption>
     </figure>
     <p>Tried on a real board with a DX12 (firmware 1.19): Wi-Fi, MQTT, live values, reading the memories, a discharge starting, stopping and finishing, unplugging the charger, and updating from the setup page. Not tried: a charge, a balance lead, a DX8 and MQTT commands.</p>
   </section>
@@ -60,12 +60,20 @@
       <li>The charger&rsquo;s USB cable, with a USB-C OTG adapter if it ends in USB-A.</li>
       <li>A DX8 or DX12. Another model only gives live values.</li>
     </ul>
-    <p>Without a converter, any 5 V supply of 500 mA or more will do.</p>
+    <p>Without a converter, any 5 V supply of its own of 500 mA or more will do, such as a USB power bank or a phone charger.</p>
   </section>
 
   <section>
     <h2>Wiring</h2>
     <p>The board&rsquo;s USB-C port goes to the charger. Power the board through its <strong>5V</strong> and <strong>GND</strong> pins. On the usual Super Mini this also gives the charger its 5 V; boards differ, so measure it if the charger does not show up.</p>
+    <h3 id="power">Power: keep it apart from the charger&rsquo;s supply</h3>
+    <p class="care">Do not power the bridge from the charger&rsquo;s input supply through a step-down converter alone, and never from a battery on a channel. The Mini560 Pro is not isolated, so the USB cable then joins the charger&rsquo;s ground to the supply a second time. In our test, a regenerative discharge from one channel to the other fell to almost no current with the bridge connected, and held with the bridge on a separate battery.</p>
+    <p>Use one of these:</p>
+    <ul>
+      <li>A supply of its own for the bridge: a battery that is not on the charger, a USB power bank or a phone charger.</li>
+      <li>An <strong>isolated</strong> 5 V to 5 V converter, rated 5 W, between the step-down converter and the board. This has not been tried yet.</li>
+    </ul>
+    <p>A diode does not help, because the two grounds stay connected.</p>
     <p class="care">Never connect the 5 V supply and a computer at the same time. They would feed each other.</p>
     <p class="care">With a converter, measure that its output is 5 V before the board is connected. In the photo both wires to the board are white, so check which is + and which is &minus; before you power up.</p>
   </section>
