@@ -38,6 +38,7 @@ describe('every page', () => {
       assert.match(found.csp, name === 'editor.html' ? /default-src 'none'.*connect-src ws:; form-action 'none'/ : /default-src 'none'.*connect-src 'none'; form-action 'none'/);
       assert.match(found.footer, /[Nn]ot affiliated/);
       assert.match(found.footer, /AGPL-3\.0/);
+      assert.match(found.footer, /Version \d+\.\d+\.\d+/);
       assert.deepEqual(found.newTabs, [], 'a link to a new tab can reach back to this one');
 
       // Images further down load only when scrolled to, so ask for all of them.
