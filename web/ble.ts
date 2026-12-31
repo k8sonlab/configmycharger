@@ -11,7 +11,7 @@ export const SERVICE = '6b1c0001-6f0a-4b5e-9a3d-1c2e7f8a9b10';
 export const SIGN_IN = '6b1c0002-6f0a-4b5e-9a3d-1c2e7f8a9b10';
 export const REPORT = '6b1c0003-6f0a-4b5e-9a3d-1c2e7f8a9b10';
 const SIGN_IN_MS = 90_000; // the person first types the PIN
-const RETRY_MS = 1500;
+const RETRY_MS = 5000; // long enough not to talk over the question for the PIN
 
 // Web Bluetooth is not in TypeScript's own DOM types. Only what is used here.
 interface Characteristic extends EventTarget {

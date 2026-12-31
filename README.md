@@ -73,7 +73,7 @@ with a balance lead, other lithium types, and reading memories during a charge o
 ## MQTT
 To follow a charger from home automation or monitoring, an [ESP32-S3 board](esp32/README.md) or a
 [Docker container on Linux](bridge-linux/README.md) reads it over USB and publishes to your MQTT server.
-Through the ESP32 bridge the editor can also use the charger [over your network](esp32/README.md#website-control) or, without one, [over Bluetooth](esp32/README.md#bluetooth).
+Through the ESP32 bridge the editor can also use the charger [over your network](esp32/README.md#website-control-over-network) or, without one, [over Bluetooth](esp32/README.md#bluetooth).
 
 ## Releases
 Merging a pull request into `main` releases according to its title:

@@ -975,7 +975,7 @@ function networkWay(): HTMLElement {
     void connectNetwork(address.value, user.value, password.value).finally(() => { button.disabled = false; });
   } },
     el('h2', {}, 'Live over your network'),
-    el('p', {}, 'The same as USB, through an ESP32 bridge with website control switched on.'),
+    el('p', {}, 'The same as USB, through an ESP32 bridge with website control over network switched on.'),
     el('div', { class: 'fields' }, field(address, 'Bridge IP address'), field(user, 'User'), field(password, 'Password'), button),
     el('p', { id: 'net-status', class: 'hint', role: 'status' }, 'Chrome or Edge, on the same network as the bridge. Needs bridge firmware 0.4.'));
 }

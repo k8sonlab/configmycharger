@@ -60,7 +60,8 @@ const char *remote_sign_in(remote_end_t end, int id, const bool *on, const char 
   snprintf(expected, sizeof expected, "admin:%s", config.admin_password);
   if (!*on || !config.admin_password[0]) {
     give();
-    return "Website control is off. Switch it on on the bridge's setup page";
+    return on == &config.bluetooth ? "Bluetooth is off. Switch it on on the bridge's setup page"
+      : "Website control over network is off. Switch it on on the bridge's setup page";
   }
   if (strcmp(given, expected)) {
     give();
