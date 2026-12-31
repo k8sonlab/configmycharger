@@ -175,11 +175,11 @@ export interface StartRequest {
 
 export interface ModifyRequest {
   channel: number; // 1 or 2
-  program: 'charge' | 'discharge';
+  program: 'charge' | 'discharge' | 'output'; // output: takes the energy of a regenerative discharge on the other one
   from: number; // the current limit in A that the charger should hold now
   to: number;
   maxA: number; // the current saved in the memory
-  fromMV: number; // the voltage of each cell that the charger should hold now: to charge to, or to discharge to
+  fromMV: number; // the voltage the charger should hold now, of each cell (to charge or discharge to) or of the output
   toMV: number; // the same as fromMV for a charge, whose voltage is not changed from here
   floorMV: number; // toMV may not be below this
   ceilingMV: number; // or above this
@@ -625,7 +625,8 @@ export class UsbCharger {
   }
 
   /**
-   * Changes the current of a running charge or discharge, never above `maxA`, and the voltage a discharge ends at.
+   * Changes the current of a running charge, discharge or regenerative output, never above `maxA`, and the voltage a
+   * discharge ends at or an output is limited to.
    * Junsi's document names order 2 and its two registers but not their units, so nothing is changed unless the charger
    * reports the current limit and the voltage that are expected. `followed`: the measured current is at the new value.
    * A StartError means that the order was given and then something was wrong, so the channel was stopped.
@@ -634,23 +635,37 @@ export class UsbCharger {
     if (channel !== 1 && channel !== 2) throw new Error(`There is no channel ${channel}`);
     if (!(to >= 0.05 && to <= maxA)) throw new Error(`The current must be from 0.05 to ${maxA} A`);
     const discharge = program === 'discharge';
-    if (!discharge && toMV !== fromMV) throw new Error('The voltage of a charge is not changed from here');
-    if (discharge && !(Number.isInteger(toMV) && toMV >= floorMV && toMV <= ceilingMV)) throw new Error(`Each cell must be discharged to ${floorMV / 1000} to ${ceilingMV / 1000} V`);
-    const running = discharge ? 13 : 7;
+    if (program === 'charge' && toMV !== fromMV) throw new Error('The voltage of a charge is not changed from here');
+    const output = program === 'output';
+    if ((discharge || output) && !(Number.isInteger(toMV) && toMV >= floorMV && toMV <= ceilingMV)) {
+      throw new Error(`${output ? 'The voltage limit must be' : 'Each cell must be discharged to'} ${floorMV / 1000} to ${ceilingMV / 1000} V`);
+    }
     const stops = this.stops[channel]!;
     const stopping = () => this.stops[channel] !== stops;
     // Both directions of a change stay below the higher of the two.
     const higher = Math.max(from, to);
-    const limits: Limits = { chargeA: discharge ? 0 : higher, dischargeA: discharge ? higher : 0, maxV };
-    const wrongWith = (c: ChannelStatus) => beyond(limits, c) ?? (c.outputV < minV ? `the voltage is down to ${c.outputV.toFixed(2)} V` : null);
-    const amperes = (c: ChannelStatus) => (discharge ? -c.currentA : c.currentA);
+    // Which way the current of an output reads was not seen, so it is taken as it is when the change begins.
+    let sign = discharge ? -1 : 1;
+    let running = discharge ? 13 : 7; // the status of the run; for an output, the one it has when the change begins
+    const amperes = (c: ChannelStatus) => sign * c.currentA;
+    const wrongWith = (c: ChannelStatus) => {
+      const limits: Limits = { chargeA: sign > 0 ? higher : 0, dischargeA: sign < 0 ? higher : 0, maxV };
+      return beyond(limits, c) ?? (c.outputV < minV ? `the voltage is down to ${c.outputV.toFixed(2)} V` : null);
+    };
     let ordered = false;
     try {
       await this.alone(async () => {
         if (!this.mayUse(canStart, await this.info())) throw new Error('Changing the current is not supported for this charger or its firmware yet');
+        if (output) {
+          const c = await this.channel(channel);
+          if (isReady(c) || isOpen(c) || hasFinished(c) || hasFailed(c) || c.currentA === 0) throw new Error(`Channel ${channel} gives no output`);
+          if ((await this.channel(3 - channel)).run !== 13) throw new Error(`Channel ${3 - channel} is not discharging`);
+          sign = Math.sign(c.currentA);
+          running = c.run;
+        }
         const stillRunning = async () => {
           const c = await this.channel(channel);
-          if (c.run !== running || amperes(c) <= 0 || isAsking(c)) throw new Error(`Channel ${channel} is not ${discharge ? 'discharging' : 'charging'}`);
+          if (c.run !== running || amperes(c) <= 0 || isAsking(c)) throw new Error(`Channel ${channel} is not ${output ? 'giving its output' : discharge ? 'discharging' : 'charging'}`);
           const wrong = wrongWith(c);
           if (wrong) throw new Error(`Nothing was changed, but ${wrong}. Check the charger`);
         };

@@ -1197,3 +1197,42 @@ test('live: every status with a name is known, others are not', () => {
     if (run > 1) assert.equal(isKnownStatus(run), named || run === 40, `status ${run}`); // 40 is told apart by follow()
   }
 });
+
+/** CH-1 discharges into CH-2, which gives 0.45 A at a limit of 13.5 V with a status of its own. */
+async function regen(limits = [50, 13500]) {
+  const { fake, usb } = await startable(() => {}, 10, false);
+  fake.input.set(0x104, 0x10000 - 100); fake.input.set(0x137, 13);
+  fake.input.set(0x204, 45); fake.input.set(0x206, 12000); fake.input.set(0x237, 38);
+  fake.limits = limits;
+  fake.writes.length = 0;
+  const change = (over: Partial<ModifyRequest> = {}) => usb.changeLimits({ channel: 2, program: 'output', from: 0.5, to: 0.2, maxA: 0.5, fromMV: 13500, toMV: 12600, floorMV: 2000, ceilingMV: 13500, cells: 1, minV: 0, maxV: 14.27, ...over });
+  return { fake, usb, change };
+}
+
+test('USB amps: a regen output gets a new current and voltage limit', async () => {
+  const { fake, change } = await regen();
+  const r = await change();
+  assert.deepEqual([r.followed, r.status.currentA, r.status.run], [true, 0.2, 38]);
+  assert.deepEqual([fake.limits, fake.modified], [[20, 12600], 1]);
+});
+
+test('USB amps: a regen output is refused without the discharge, above the memory, or with other registers', async () => {
+  const { fake, change } = await regen();
+  await assert.rejects(change({ toMV: 14000 }), /2 to 13\.5 V/);
+  fake.input.set(0x137, 7);
+  await assert.rejects(change(), /Channel 1 is not discharging/);
+  assert.deepEqual(fake.writes, []);
+  fake.input.set(0x137, 13);
+  fake.limits = [50, 4200];
+  await assert.rejects(change(), /not understood/);
+  assert.equal(fake.modified, 0);
+});
+
+test('USB amps: a regen output that turns round or passes its voltage is stopped', async () => {
+  for (const [at, value, message] of [[0x204, 0x10000 - 45, /charges|discharg/], [0x206, 15000, /voltage is 15\.00 V/]] as const) {
+    const { fake, change } = await regen();
+    const send = fake.send.bind(fake);
+    fake.send = (q) => { if (fake.modified) fake.input.set(at, value); return send(q); };
+    await assert.rejects(change(), (e) => e instanceof StartError && message.test(e.message));
+  }
+});

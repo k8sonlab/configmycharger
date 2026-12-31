@@ -18,6 +18,7 @@ import { setUpMenu } from './menu.ts';
 import { countModel, countView, viewName, type View } from './count.ts';
 import { openCharger, usbSupported, type OpenLink } from './hid.ts';
 import { openBridge } from './net.ts';
+import { RUN_NAME, modifyPlan, type ModifyPlan, type RunKind } from '../src/core/modify.ts';
 import { logUsb, setUpUsbLog } from './usblog.ts';
 import { QUESTION, canClear, controlText, errorText, follow, hasFailed, isAsking, isKnownStatus, stateText, timeText, type Seen } from '../src/core/live.ts';
 import { addSample, recordingCsv, type Recording } from '../src/core/record.ts';
@@ -68,7 +69,7 @@ const starts = (usb: UsbInfo | UsbSnapshot) => usb === session?.usb && (canStart
 
 const readsRunning = (usb: UsbInfo) => canReadRunning(usb) || (TRIAL && canWrite(usb));
 
-// Changing the limits of a running program was not tried on a charger yet, so it shows only with ?amps in the address.
+// Changing the limits of a running channel was not tried on a charger yet, so it shows only with ?amps in the address.
 const TRY_AMPS = new URLSearchParams(location.search).has('amps');
 let writing = false; // a memory is being written: no live values, and no leaving the page unasked
 
@@ -79,11 +80,12 @@ let links = 0; // counts the connections, so that a graph shows where one was lo
 const hovered: (number | null)[] = [null, null];
 const graphShown = [true, true]; // the checkbox of each channel; a hidden graph is still recorded
 
-/** What a charge or discharge was started with, and its limits now. */
-interface Amps { program: 'charge' | 'discharge'; now: number; max: number; mv: number; floorMV: number; ceilingMV: number; cells: number; minV: number; maxV: number; note: string /* about the last change; the form is drawn anew with the page */ }
+/** The run whose limits can be changed: started from here, or named by the person. */
+interface Picked { slot: number; kind: RunKind; cells: number /* counted at a start from here, else 0 */; named: boolean /* by the person */ }
+interface Amps extends ModifyPlan { note: string /* about the last change; the form is drawn anew with the page */ }
 
 /** What the Live tab knows of a channel. `busy`: an order was given and its result is awaited. */
-interface LiveChannel { amps?: Amps | undefined /* of a run started here */; seen: Seen | null; busy: 'start' | 'stop' | 'clear' | 'amps' | null; problem: string; now: ChannelStatus | null; job: string /* what was started from here */; cells: string /* set in its memory */; reply: string /* to the last question */ }
+interface LiveChannel { picked?: Picked | undefined; amps?: Amps | undefined; seen: Seen | null; busy: 'start' | 'stop' | 'clear' | 'amps' | null; problem: string; now: ChannelStatus | null; job: string /* what was started from here */; cells: string /* set in its memory */; reply: string /* to the last question */ }
 interface Connection {
   usb: UsbCharger;
   network?: boolean; // through a bridge on the network, not a cable
@@ -416,6 +418,7 @@ function channelView(index: number): HTMLElement {
       starts(usb) && el('button', { type: 'button', id: `start-${n}`, disabled: true, 'aria-label': `Start channel ${n}`, onclick: () => choosePanel(index) }, 'Start\u2026'),
       el('button', { type: 'button', id: `stop-${n}`, class: 'stop', disabled: true, 'aria-label': `Stop channel ${n}`, onclick: () => void order(index, 'stop') }, 'Stop'),
       el('button', { type: 'button', id: `clear-${n}`, disabled: true, 'aria-label': `Clear the results of channel ${n}`, onclick: () => void order(index, 'clear') }, 'Clear results')),
+    TRY_AMPS && usb && starts(usb) && pickForm(index),
     TRY_AMPS && usb && starts(usb) && ampsForm(index),
     el('p', { class: 'hint bad', id: `problem-${n}`, role: 'alert' }),
     graphSwitch(index),
@@ -443,16 +446,51 @@ function cellTable(c: ChannelStatus, ran: boolean): HTMLElement {
     c.cellsMV.length > 1 && el('tfoot', {}, el('tr', {}, el('th', { scope: 'row' }, 'Difference'), el('td', { colspan: '3' }, `${spread(c.cellsMV)} mV`))));
 }
 
-/** A new current for a charge or discharge that was started from this page, and for a discharge a new end voltage. */
+const memoryName = (bak: Bak, x: number) => `${getDisplayName(bak, x).name || '(no name)'} (${batteryType(bak, x)}, ${formatChoice(bak, x, FIELD_BY_KEY.get('cells')!)}, ${formatChoice(bak, x, FIELD_BY_KEY.get('capacity_mAh')!)})`;
+
+/** For a run that was not started from this page: the person names it, as the charger does not tell. */
+function pickForm(index: number): HTMLElement {
+  const n = index + 1;
+  const memory = el('select', { id: `pick-memory-${n}` });
+  const kind = el('select', { id: `pick-kind-${n}` }, ...(Object.keys(RUN_NAME) as RunKind[]).map((k) => el('option', { value: k }, RUN_NAME[k])));
+  const form = el('form', { class: 'start-panel', id: `pick-${n}`, hidden: true },
+    el('p', { class: 'hint' }, `To change the current of this run, say what CH-${n} is running. For a regen output, pick the memory of the battery that is discharged.`),
+    el('label', { for: kind.id }, 'Running'), kind, el('label', { for: memory.id }, 'Memory'), memory,
+    el('div', { class: 'orders' }, el('button', { type: 'submit', id: `pick-go-${n}` }, 'Next')),
+    el('p', { class: 'hint bad', id: `pick-problem-${n}`, role: 'alert' }));
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const own = connection?.channels[index];
+    if (!session || !own?.now || own.busy || !memory.value) return;
+    const picked: Picked = { slot: Number(memory.value), kind: kind.value as RunKind, cells: 0, named: true };
+    const plan = modifyPlan(session.original, picked.slot, picked.kind, own.now);
+    const unwritten = RECORD_CHANGED(session, picked.slot) || slotInvalid(session, picked.slot);
+    byId(`pick-problem-${n}`).textContent = unwritten ? 'This memory has changes that are not written to the charger. Write or undo them first.'
+      : typeof plan === 'string' ? `${plan}.` : '';
+    if (unwritten || typeof plan === 'string') return;
+    own.picked = picked;
+    own.amps = { ...plan, note: '' };
+    showAmps(own, n, own.now);
+  });
+  return form;
+}
+
+/** A new current for a run, and for a discharge or a regen output a new voltage. */
 function ampsForm(index: number): HTMLElement {
   const n = index + 1;
   const input = el('input', { type: 'number', id: `amps-value-${n}`, min: '0.05', step: '0.01' });
   const form = el('form', { class: 'start-panel', id: `amps-${n}`, hidden: true },
     el('label', { for: input.id, id: `amps-label-${n}` }), input,
-    el('label', { for: `amps-volts-${n}`, id: `amps-volts-label-${n}`, hidden: true }, `Discharge CH-${n} to (V per cell)`),
+    el('label', { for: `amps-volts-${n}`, id: `amps-volts-label-${n}`, hidden: true }),
     el('input', { type: 'number', id: `amps-volts-${n}`, step: '0.001', hidden: true }),
     el('p', { class: 'hint', id: `amps-hint-${n}` }),
-    el('div', { class: 'orders' }, el('button', { type: 'submit', id: `amps-go-${n}` }, 'Change')),
+    el('div', { class: 'orders' }, el('button', { type: 'submit', id: `amps-go-${n}` }, 'Change'),
+      el('button', { type: 'button', id: `amps-other-${n}`, hidden: true, onclick: () => {
+        const own = connection?.channels[index];
+        if (!own?.now || own.busy) return;
+        own.picked = own.amps = undefined;
+        showAmps(own, n, own.now);
+      } }, 'Another memory or program')),
     el('p', { class: 'hint', id: `amps-note-${n}`, role: 'status' }));
   form.addEventListener('submit', (e) => {
     e.preventDefault();
@@ -462,24 +500,50 @@ function ampsForm(index: number): HTMLElement {
   return form;
 }
 
+/** The choices for a run that the page did not start: filled once for each run, with a guess from what is measured. */
+function showPick(own: LiveChannel, n: number, c: ChannelStatus): void {
+  const form = document.getElementById(`pick-${n}`);
+  const s = session;
+  if (!form || !s) return;
+  const was = form.hidden;
+  form.hidden = !!own.picked || own.busy !== null || own.seen?.state !== 'running' || c.currentA === 0 || hasFailed(c);
+  if (form.hidden || !was) return;
+  const memory = byId(`pick-memory-${n}`) as HTMLSelectElement;
+  memory.replaceChildren(...s.original.order.filter((x) => canBeStarted(s.original, x)).map((x) => el('option', { value: String(x) }, memoryName(s.original, x))));
+  const other = connection?.channels[2 - n]?.now;
+  (byId(`pick-kind-${n}`) as HTMLSelectElement).value = c.run === 7 ? 'charge' : c.run === 13 ? 'discharge' : other?.run === 13 ? 'output' : 'charge';
+  byId(`pick-problem-${n}`).textContent = '';
+}
+
 function showAmps(own: LiveChannel, n: number, c: ChannelStatus): void {
+  showPick(own, n, c);
   const form = document.getElementById(`amps-${n}`);
   if (!form) return;
+  // For a run started from here the limits are known once its current shows which way it goes.
+  if (!own.amps && own.picked && session && c.currentA !== 0 && own.seen?.state === 'running') {
+    const plan = modifyPlan(session.original, own.picked.slot, own.picked.kind, c, own.picked.cells);
+    if (typeof plan !== 'string') own.amps = { ...plan, note: '' };
+  }
   const amps = own.amps;
-  form.hidden = !amps || own.seen?.state !== 'running' || c.run !== (amps.program === 'charge' ? 7 : 13);
+  form.hidden = !amps || own.seen?.state !== 'running'
+    || (amps.direction === 'charge' ? c.run !== 7 : amps.direction === 'discharge' ? c.run !== 13 : c.currentA === 0);
   if (!amps || form.hidden) return;
-  const discharge = amps.program === 'discharge';
+  const { direction } = amps;
+  const volted = amps.floorMV < amps.ceilingMV;
+  const perCell = direction === 'output' ? '' : ' per cell';
   const amperes = byId(`amps-value-${n}`) as HTMLInputElement;
   const volts = byId(`amps-volts-${n}`) as HTMLInputElement;
-  byId(`amps-label-${n}`).textContent = `${discharge ? 'Discharge' : 'Charge'} current of CH-${n} (A)`;
+  byId(`amps-label-${n}`).textContent = `${direction === 'output' ? 'Output' : direction === 'charge' ? 'Charge' : 'Discharge'} current of CH-${n} (A)`;
   amperes.max = String(amps.max);
-  volts.hidden = byId(`amps-volts-label-${n}`).hidden = !discharge;
+  volts.hidden = byId(`amps-volts-label-${n}`).hidden = !volted;
+  byId(`amps-volts-label-${n}`).textContent = direction === 'output' ? `Output voltage limit of CH-${n} (V)` : `Discharge CH-${n} to (V per cell)`;
   volts.min = String(amps.floorMV / 1000);
   volts.max = String(amps.ceilingMV / 1000);
-  const now = discharge ? `Now up to ${amps.now} A, to ${amps.mv / 1000} V per cell.` : `Now limited to ${amps.now} A.`;
-  const bounds = discharge ? `At most ${amps.max} A and no lower than ${amps.floorMV / 1000} V, as saved in the memory.` : `At most ${amps.max} A, as saved in the memory.`;
-  byId(`amps-hint-${n}`).textContent = `${now} ${bounds} Leave a box empty to keep it. This was not tried on a charger yet, so try fewer amps first and stay at the charger.`;
-  (byId(`amps-go-${n}`) as HTMLButtonElement).disabled = own.busy !== null;
+  const now = volted ? `Now up to ${amps.now} A, ${direction === 'output' ? 'limited to' : 'to'} ${amps.mv / 1000} V${perCell}.` : `Now limited to ${amps.now} A.`;
+  const bound = !volted ? '' : direction === 'output' ? ` and no more than ${amps.ceilingMV / 1000} V` : ` and no lower than ${amps.floorMV / 1000} V`;
+  byId(`amps-hint-${n}`).textContent = `${now} At most ${amps.max} A${bound}, as saved in the memory.${volted ? ' Leave a box empty to keep it.' : ''} This was not tried on a charger yet, so try fewer amps first and stay at the charger.`;
+  byId(`amps-other-${n}`).hidden = !own.picked?.named;
+  (byId(`amps-go-${n}`) as HTMLButtonElement).disabled = (byId(`amps-other-${n}`) as HTMLButtonElement).disabled = own.busy !== null;
   byId(`amps-note-${n}`).textContent = amps.note;
 }
 
@@ -490,9 +554,9 @@ async function changeAmps(index: number, amperes: string, volts: string): Promis
   const n = index + 1;
   const amps = own.amps;
   const to = amperes ? Number(amperes) : amps.now;
-  const toMV = volts && amps.program === 'discharge' ? Math.round(Number(volts) * 1000) : amps.mv;
+  const toMV = volts && amps.floorMV < amps.ceilingMV ? Math.round(Number(volts) * 1000) : amps.mv;
   if (to === amps.now && toMV === amps.mv) return;
-  const what = `${to} A${toMV === amps.mv ? '' : ` and ${toMV / 1000} V per cell`}`;
+  const what = `${to} A${toMV === amps.mv ? '' : ` and ${toMV / 1000} V${amps.direction === 'output' ? '' : ' per cell'}`}`;
   own.busy = 'amps';
   own.problem = '';
   (byId(`amps-go-${n}`) as HTMLButtonElement).disabled = true;
@@ -503,7 +567,7 @@ async function changeAmps(index: number, amperes: string, volts: string): Promis
   };
   say(`Changing to ${what}\u2026`);
   try {
-    const { status, followed } = await mine.usb.changeLimits({ channel: n, program: amps.program, from: amps.now, to, maxA: amps.max, fromMV: amps.mv, toMV, floorMV: amps.floorMV, ceilingMV: amps.ceilingMV, cells: amps.cells, minV: amps.minV, maxV: amps.maxV });
+    const { status, followed } = await mine.usb.changeLimits({ channel: n, program: amps.direction, from: amps.now, to, maxA: amps.max, fromMV: amps.mv, toMV, floorMV: amps.floorMV, ceilingMV: amps.ceilingMV, cells: amps.cells, minV: amps.minV, maxV: amps.maxV });
     const onlyVolts = to === amps.now;
     amps.now = to;
     amps.mv = toMV;
@@ -513,7 +577,7 @@ async function changeAmps(index: number, amperes: string, volts: string): Promis
       own.busy = null;
       const drawn = `${Math.abs(status.currentA).toFixed(2)} A`;
       const short = to < Math.abs(status.currentA) ? 'It did not follow, so use Stop if it must not draw this.'
-        : amps.program === 'charge' ? 'It may still be rising, or the battery is nearly full.' : 'It may still be rising, or the battery is nearly down to the voltage.';
+        : amps.direction === 'charge' ? 'It may still be rising, or the battery is nearly full.' : amps.direction === 'discharge' ? 'It may still be rising, or the battery is nearly down to the voltage.' : 'It may still be rising.';
       say(onlyVolts ? `The charger took ${what}.` : followed ? `The charger followed: ${drawn}.` : `The charger took ${what}, but the current is ${drawn}. ${short}`);
       showAmps(own, n, status);
     }
@@ -526,7 +590,7 @@ async function changeAmps(index: number, amperes: string, volts: string): Promis
       : error.stopped ? `CH-${n} was stopped. ${error.message}.`
         : `CH-${n} may be running. Stop it with the button on the charger. ${error.message}.`;
     if (error instanceof StartError) {
-      own.amps = undefined;
+      own.picked = own.amps = undefined;
       if (error.stopped) own.seen = { state: 'stopped', since: Date.now(), at: Date.now() };
     }
     if (!mine.usb.usable) {
@@ -554,7 +618,7 @@ function showChannel(mine: Connection, index: number, c: ChannelStatus): void {
   recordings[index] = addSample(recordings[index]!, c, now, links);
   // Forgotten also while the Live tab is not shown: the next charge may be one that was started on the charger.
   // A charge that ended in an error still reads as running.
-  if (!own.busy && (hasFailed(c) || (own.seen.state !== 'running' && own.seen.state !== 'starting'))) own.amps = undefined;
+  if (!own.busy && (hasFailed(c) || (own.seen.state !== 'running' && own.seen.state !== 'starting'))) own.picked = own.amps = undefined;
   // "May be running" stays until the channel is seen to be ready, or to have stopped since; any other problem until it runs.
   const state = own.seen.state;
   if (!own.busy && (own.problem.includes(' may ') ? state === 'ready' || (state === 'stopped' && before !== 'stopped') : state === 'running')) own.problem = '';
@@ -729,8 +793,7 @@ function choosePanel(index: number, slot?: number, program: Program = 'charge'):
   const n = index + 1;
   if (!s?.usb) return;
   const slots = s.original.order.filter((x) => canBeStarted(s.original, x));
-  const name = (x: number) => `${getDisplayName(s.original, x).name || '(no name)'} (${batteryType(s.original, x)}, ${formatChoice(s.original, x, FIELD_BY_KEY.get('cells')!)}, ${formatChoice(s.original, x, FIELD_BY_KEY.get('capacity_mAh')!)})`;
-  const memory = el('select', { id: `start-memory-${n}` }, ...slots.map((x) => el('option', { value: String(x), selected: x === slot }, name(x))));
+  const memory = el('select', { id: `start-memory-${n}` }, ...slots.map((x) => el('option', { value: String(x), selected: x === slot }, memoryName(s.original, x))));
   const kind = el('select', { id: `start-program-${n}` }, ...(Object.keys(PROGRAM_NAME) as Program[]).map((p) => el('option', { value: p, selected: p === program }, PROGRAM_NAME[p])));
   const panel = byId(`start-panel-${n}`);
   panel.replaceChildren(
@@ -787,14 +850,8 @@ async function startNow(index: number, slot: number, program: Program, cells: nu
   own.problem = '';
   own.job = `${getDisplayName(s.original, slot).name || '(no name)'}: ${plan.rows.filter(([label]) => /^(Program|Charge to|Bring to|Discharge to)$/.test(label)).map(([label, value]) => (label === 'Program' ? value : `to ${value}`)).join(' ')}`;
   own.cells = plan.counted ? `${plan.cells}S` : plan.rows.find(([label]) => label === 'Cells')?.[1] ?? '';
-  own.amps = undefined;
-  const saved = (key: string) => getField(s.original, slot, FIELD_BY_KEY.get(key)!);
-  // A storage run can go either way, so it is left as it is.
-  const range = VOLTAGES.discharge[batteryType(s.original, slot) as BatteryType];
-  const amps: Amps | undefined = program === 'storage' || !range ? undefined : {
-    program, now: program === 'charge' ? plan.limits.chargeA : plan.limits.dischargeA, max: program === 'charge' ? plan.limits.chargeA : plan.limits.dischargeA,
-    mv: saved(program === 'charge' ? 'full_charge_mV' : 'discharge_cutoff_mV'), floorMV: saved('discharge_cutoff_mV'), ceilingMV: range.max,
-    cells: plan.cells, minV: program === 'charge' ? 0 : (plan.cells * (range.min - 100)) / 1000, maxV: plan.limits.maxV, note: '' };
+  own.picked = own.amps = undefined;
+  const picked: Picked = { slot, kind: program, cells: plan.cells, named: false };
   closePanel(n);
   const stop = byId(`stop-${n}`) as HTMLButtonElement;
   stop.disabled = false;
@@ -803,7 +860,7 @@ async function startNow(index: number, slot: number, program: Program, cells: nu
   let error: Error | null = null;
   try {
     await mine.usb.startChannel({ channel: n, slot, program, list: s.usb.order, memory: memoryBytes(s.original, slot), limits: plan.limits });
-    own.amps = amps;
+    own.picked = picked;
   } catch (e) {
     logUsb(`CH-${n} start: ${(e as Error).message}`);
     error = e as Error;
