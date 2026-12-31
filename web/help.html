@@ -59,6 +59,7 @@
       </tbody>
     </table>
     <p>Experimental means that no edited file has been restored on that charger yet. No DX6 backup has been seen at all. A file from a charger or firmware the editor does not know opens view only.</p>
+    <p>On a DX12, a memory whose <strong>Channel mode</strong> is Synchronous takes a charge and discharge current of up to 50 A, otherwise 30 A. Changing the mode back lowers a higher current to 30 A. A current above 30 A has not been tried on a DX12, from a file or over USB. Check it on the charger before you connect a battery.</p>
     <p>On a DX12 the regenerative discharge voltage limit goes from 2 to 50 V. The DX12 manual (V1.0.3) gives 36.5 V as the maximum, and a value above that has not been tried on a DX12, from a file or over USB. Check it on the charger before you discharge.</p>
     <p>Backup files work in any current browser. USB needs Chrome or Edge on a computer. It has not been tried on a phone, and it does not work on an iPhone. Without a cable, an ESP32 bridge can connect you <a href="#network">over your network</a>.</p>
     <p>The <strong>Beta</strong> button in the editor lists what has been tried on a real charger.</p>
@@ -114,7 +115,13 @@
     </ul>
     <p>With a balance lead, a table lists the voltage and resistance of each cell. A filled dot means that the charger reports the cell as balancing right now. This matched the screen of a DX12 with a 3S LiPo.</p>
     <p>While a channel charges or discharges, the tab draws graphs of its voltage, current, capacity and, with a balance lead, the difference between the cells. They start when this page first reads the run, so parts of a run before you connected are missing. After a dropped connection, connect again and the graph goes on, with a gap. The <strong>Live graph</strong> box on each channel shows or hides its graph, also during a run; a hidden graph goes on being recorded. <strong>Cell details</strong>, below the graph, opens one chart with the cells added on top of each other. Below it, a row of dots for each cell shows one dot a minute, large where the charger reported the cell as balancing. <strong>Save as CSV</strong> keeps the values: they are lost when you close or reload the page, and the next run on a channel replaces them. Logs that the charger saved to its SD card cannot be opened here yet.</p>
-    <p><strong>Change amps (being tried, not on the normal page yet).</strong> With <code>?amps</code> at the end of the address, a charge or discharge that you started from this page shows a box to change its current, and for a discharge the voltage it ends at. It goes no higher than the current saved in the memory, a discharge no lower than the voltage saved there, and nothing is changed unless the charger reports the limits that the page expects. It has not been tried on a charger, so start by lowering the current on a small pack.</p>
+    <p><strong>Change amps (being tried, not on the normal page yet).</strong> With <code>?amps</code> at the end of the address, a running channel shows a box to change its limits:</p>
+    <ul>
+      <li>A charge or storage: the current.</li>
+      <li>A discharge: the current and the voltage it ends at.</li>
+      <li>The channel that takes a regenerative discharge of the other one: the current and the voltage limit.</li>
+    </ul>
+    <p>Read the memories first. For a run that you did not start from this page, choose what is running and with which memory, as the charger does not tell. The memory&rsquo;s values are the limits: no more current than saved there, a discharge no lower than its voltage, a regenerative output no higher than its voltage limit. Nothing is changed unless the charger reports the values that the page expects, so a wrong choice, or a value that you already changed on the charger, is refused. This has not been tried on a charger, so start by lowering the current and stay at the charger.</p>
     <p class="care">Stay at the charger and never leave a battery unattended. Stop on this page works only while it is connected, by cable or over the network, so be ready to use the charger&rsquo;s own button.</p>
     <p>Starting and stopping has been tried with 1S LiPo batteries only, not with larger packs or a balance lead.</p>
   </section>

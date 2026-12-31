@@ -187,6 +187,26 @@ export function batteryType(bak: Bak, slot: number): string {
   return bak.charger.types[t] ?? `Type ${t}`;
 }
 
+export const CURRENTS: readonly string[] = ['charge_current_A', 'discharge_current_A'];
+
+/** The field as one memory has it: fieldFor(), and the higher current of a memory that uses both channels. */
+export function memoryField(bak: Bak, slot: number, def: FieldDef): FieldDef {
+  const own = fieldFor(def, batteryType(bak, slot), bak.charger);
+  const sync = bak.charger.syncCurrentA;
+  return sync && CURRENTS.includes(def.key) && getField(bak, slot, FIELD_BY_KEY.get('channel_mode')!) === 1 ? { ...own, max: sync } : own;
+}
+
+/** Lowers currents that only synchronous mode allows, for a memory that has left it. */
+export function fitCurrents(bak: Bak, slot: number): void {
+  if (!bak.charger.syncCurrentA) return;
+  for (const key of CURRENTS) {
+    const def = FIELD_BY_KEY.get(key)!;
+    if (!appliesTo(def, batteryType(bak, slot), bak.charger)) continue;
+    const { max } = memoryField(bak, slot, def);
+    if (getField(bak, slot, def) > max) setField(bak, slot, key, max);
+  }
+}
+
 export function setField(bak: Bak, slot: number, key: string, value: number): void {
   assertEditable(bak);
   assertSlot(bak, slot);
@@ -195,7 +215,7 @@ export function setField(bak: Bak, slot: number, key: string, value: number): vo
   if (!def.writable) throw new Error(`Field "${key}" is read-only (confidence: ${def.confidence})`);
   const type = batteryType(bak, slot);
   if (!appliesTo(def, type, bak.charger)) throw new Error(`Field "${key}" is not a setting of ${type} memories`);
-  const own = fieldFor(def, type, bak.charger);
+  const own = memoryField(bak, slot, def);
   if (own.unmapped) throw new Error(`Field "${key}": where ${type} memories keep it is not known yet`);
   const problem = valueProblem(own, value);
   if (problem) throw new Error(`Field "${key}": ${problem}`);
@@ -203,6 +223,7 @@ export function setField(bak: Bak, slot: number, key: string, value: number): vo
   let raw = Math.round(value / def.scale);
   if (def.bit !== undefined) raw = value ? bak.bytes[at]! | (1 << def.bit) : bak.bytes[at]! & ~(1 << def.bit);
   writeRaw(bak.bytes, at, def.kind, raw);
+  if (key === 'channel_mode' && value === 0) fitCurrents(bak, slot);
 }
 
 // Lithium types count cells alike, so a count carries over between them. The others count differently.

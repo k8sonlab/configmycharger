@@ -3,8 +3,8 @@
 // battery type and takes over only the settings this tool knows, checked against the target's limits.
 // Nothing else (header, global settings, unknown bytes) crosses over. Browser-safe, no Node-only APIs.
 
-import { FIELDS, FIELD_BY_KEY, appliesTo, fieldFor, formatValue, isActive, valueProblem } from './fields.ts';
-import { MAX_MEMORIES, addMemory, batteryType, getChoice, getDisplayName, getField, isBuiltIn, listRecords, moveInOrder, parseBak, setField, type Bak } from './bak.ts';
+import { FIELDS, FIELD_BY_KEY, appliesTo, fieldFor, importOrder, formatValue, isActive, valueProblem } from './fields.ts';
+import { MAX_MEMORIES, addMemory, batteryType, getChoice, getDisplayName, getField, isBuiltIn, listRecords, moveInOrder, parseBak, setField, type Bak, memoryField } from './bak.ts';
 import { isKnownCharger, layoutProblems, unexpectedChanges } from './review.ts';
 
 export interface Candidate {
@@ -52,9 +52,9 @@ function copyMemory(source: Bak, target: Bak, from: number): Candidate {
   try { to = addMemory(target, template, name); }
   catch (e) { found.problems.push((e as Error).message); return found; }
   moveInOrder(target, to, target.recordCount - 1);
-  for (const def of FIELDS) {
+  for (const def of importOrder(FIELDS)) {
     if (SKIPPED.has(def.key) || !appliesTo(def, type, source.charger) || !appliesTo(def, type, target.charger)) continue;
-    const own = fieldFor(def, type, target.charger);
+    const own = memoryField(target, to, def);
     if (own.unmapped || fieldFor(def, type, source.charger).unmapped) {
       found.notes.push(`${own.label} is the ${target.charger.name} template's`);
       continue;

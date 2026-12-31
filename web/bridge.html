@@ -98,6 +98,78 @@
     <p class="hint">The setup page is plain HTTP and the settings, passwords included, are stored unencrypted on the board.</p>
   </section>
 
+  <section id="page">
+    <h2>The setup page, line by line</h2>
+    <p>This describes firmware 0.5. On your network the page is at the address your router gives the bridge, user <code>admin</code> with the password you set. Reload it to see the latest state.</p>
+    <h3>Status</h3>
+    <div class="wide"><table>
+      <thead><tr><th scope="col">Line</th><th scope="col">What it says</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Wi-Fi</th><td>Whether the bridge is on your network</td></tr>
+        <tr><th scope="row">MQTT</th><td>Connected, not connected or off. When the server cannot be used, the reason is written below the list</td></tr>
+        <tr><th scope="row">Website</th><td>Whether the editor is connected over your network, or off</td></tr>
+        <tr><th scope="row">Time</th><td>Synced or not synced, with the reason below the list: no Wi-Fi, or the time server has not answered since the start or for over 3 hours. From 0.5</td></tr>
+        <tr><th scope="row">Charger</th><td>The model it found, <em>none</em> or <em>not answering</em></td></tr>
+        <tr><th scope="row">Version</th><td>The firmware the board runs</td></tr>
+      </tbody>
+    </table></div>
+    <p><strong>Read memories now</strong> reads the charger setup and the memories. Both channels must be ready, and you should leave the charger&rsquo;s screen alone while it reads.</p>
+    <h3>Settings</h3>
+    <p>The settings are in groups that open on a click. <strong>Save</strong> uses them at once, except the Wi-Fi name, its password and the device name, which wait for a restart.</p>
+    <div class="wide"><table>
+      <thead><tr><th scope="col">Group</th><th scope="col">What is in it</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">New charger model</th><td>Saves a <a href="#capture">capture file</a>. From 0.5</td></tr>
+        <tr><th scope="row">Network</th><td>Device name in your router&rsquo;s list (<code>icharger-bridge</code> unless changed), Wi-Fi name (2.4 GHz) and password</td></tr>
+        <tr><th scope="row">MQTT</th><td>Send to MQTT on or off, server (<code>mqtt://</code> or <code>mqtts://</code>), user, password, topic prefix and, for a private server, its CA certificate</td></tr>
+        <tr><th scope="row">Website control</th><td>Lets the editor use the charger <a href="./help.html#network">over your network</a>. Off at first</td></tr>
+        <tr><th scope="row">Charger and time</th><td>Time server (<code>pool.ntp.org</code> unless changed), seconds between live values (1 to 60), reading the memories when a charger is plugged in, and taking <a href="#commands">MQTT commands</a></td></tr>
+        <tr><th scope="row">This page</th><td>The page&rsquo;s password, 8 characters or more</td></tr>
+        <tr><th scope="row">Backup</th><td>Saves all settings to a file and restores them. The file holds your passwords in readable form</td></tr>
+        <tr><th scope="row">Update</th><td>Installs an update image. Shown once a password is set, on a board that has room for two versions</td></tr>
+      </tbody>
+    </table></div>
+    <p><strong>Restart the bridge</strong> is at the bottom of the page.</p>
+    <h3>The BOOT button</h3>
+    <p>A short press reads the memories. Holding it for five seconds erases all settings, and the bridge opens its own Wi-Fi again.</p>
+  </section>
+
+  <section id="update">
+    <h2>Update it</h2>
+    <ol>
+      <li>Download the <a href="#download">update image</a>.</li>
+      <li>On the setup page, open <strong>Update</strong>, choose the file and press <strong>Update and restart</strong>. Keep the bridge powered.</li>
+    </ol>
+    <p>The settings stay. An update is refused while a channel is running. If the new version does not get onto the Wi-Fi or have its page opened within three minutes, or crashes before that, the version before comes back.</p>
+  </section>
+
+  <section id="problems">
+    <h2>If something is wrong</h2>
+    <div class="wide"><table>
+      <thead><tr><th scope="col">What you see</th><th scope="col">What to try</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">The page is gone from your network</th><td>After a minute without your Wi-Fi the bridge opens <code>icharger-bridge-xxxx</code> again. Join it and open <code>http://192.168.4.1</code></td></tr>
+        <tr><th scope="row">Charger: none</th><td>Check the USB cable or OTG adapter, and measure 5 V on the board&rsquo;s USB-C side</td></tr>
+        <tr><th scope="row">Charger: not answering</th><td>Unplug the USB cable and plug it in again</td></tr>
+        <tr><th scope="row">Time: not synced</th><td>Check the Wi-Fi and the time server&rsquo;s name. On the bridge&rsquo;s own network there is no internet, so this is expected</td></tr>
+        <tr><th scope="row">MQTT: not connected</th><td>Read the reason under Status: a refused user or password, a name not found, no answer, or a certificate that does not match</td></tr>
+        <tr><th scope="row">Regenerative discharge falls to almost nothing</th><td>Give the bridge a supply of its own: see <a href="#power">Power</a></td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section>
+    <h2 id="capture">Help add a new charger model</h2>
+    <p>From ESP32 release 0.5 the board can also record what a charger answers, such as a 406 Duo or 4010 Duo, without a computer running the capture page. No Wi-Fi settings or MQTT server are needed.</p>
+    <ol>
+      <li>Flash the board, then disconnect all batteries and connect the charger, left on its main screen.</li>
+      <li>Join <code>icharger-bridge-xxxx</code> with your phone and open <code>http://192.168.4.1</code>.</li>
+      <li>Open <strong>New charger model</strong>, press <strong>Save a capture file</strong> and do not touch the charger until the file has arrived.</li>
+      <li>Send the file to whoever adds the model. It holds your memory names, but not the serial number.</li>
+    </ol>
+    <p class="hint">Not tried on a board or a Duo yet.</p>
+  </section>
+
   <section>
     <h2>What it publishes</h2>
     <table>
