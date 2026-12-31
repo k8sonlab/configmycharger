@@ -111,6 +111,7 @@ test('the DX12 takes its manual\'s limits', () => {
   assert.equal(limit('full_charge_mV', 'LiPo').max, 4350);
   assert.equal(limit('discharge_cutoff_mV', 'NiMH').max, 50000);
   assert.equal(limit('power_voltage_mV', 'Power').max, 50000);
+  assert.equal(limit('regen_voltage_limit_V', 'LiPo').max, 50);
   assert.equal(dx12.untried, undefined);
 });
 
@@ -161,6 +162,14 @@ test('a DX12 takes 50 A only in synchronous mode', () => {
   const dx8 = parseBak(syntheticBak());
   setField(dx8, 0, 'channel_mode', 1);
   assert.throws(() => setField(dx8, 0, 'charge_current_A', 40));
+});
+
+test('only the DX12 takes a regen voltage limit of 50 V', () => {
+  const bak = parseBak(syntheticDx12Bak());
+  setField(bak, 0, 'regen_voltage_limit_V', 50);
+  assert.deepEqual(unexpectedChanges(parseBak(syntheticDx12Bak()), bak), []);
+  assert.throws(() => setField(bak, 0, 'regen_voltage_limit_V', 50.1));
+  assert.throws(() => setField(parseBak(syntheticBak()), 0, 'regen_voltage_limit_V', 36.6));
 });
 
 test('a DX12 with another header version is never written as a DX12', () => {
