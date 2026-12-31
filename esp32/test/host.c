@@ -46,6 +46,7 @@ static void publish(void *ctx, const char *topic, const char *payload, bool reta
 int main(void) {
   static chg_bridge_t bridge;
   chg_bridge_init(&bridge, publish, NULL);
+  bridge.live_ms = 1000;
   const chg_link_t link = { send_report, receive, drain, now, pause_ms, NULL };
   for (;;) {
     printf("?\n");

@@ -42,7 +42,10 @@ static bool same_site(httpd_req_t *req) {
   return false;
 }
 
-static void chunk(httpd_req_t *req, const char *text) { httpd_resp_sendstr_chunk(req, text); }
+// An empty chunk is how a chunked answer ends, so empty text is not sent.
+static void chunk(httpd_req_t *req, const char *text) {
+  if (*text) httpd_resp_sendstr_chunk(req, text);
+}
 
 /** Text that may hold anything, for use in HTML. */
 static void escaped(httpd_req_t *req, const char *s) {

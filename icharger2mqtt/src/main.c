@@ -66,6 +66,7 @@ int main(void) {
 
   static chg_bridge_t bridge;
   chg_bridge_init(&bridge, mqtt_send, NULL);
+  bridge.live_ms = (uint32_t)poll_seconds * 1000;
   bridge.stopping = stopping;
   chg_bridge_announce(&bridge);
   bool open = false, auto_pending = false, read_wanted = false;

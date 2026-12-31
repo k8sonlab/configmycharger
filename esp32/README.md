@@ -6,8 +6,9 @@ Reads an iCharger over USB and publishes what it reads to your MQTT server: live
 charger setup and the memories. It does not change anything on the charger and takes no MQTT commands yet. The only
 thing it writes is which memory is selected, which is needed to read one.
 
-**Not tried on a charger or a board yet.** It builds, and its protocol code passes tests against the same fake charger
-as the web editor. DX8 and DX12 are read in full; another model only gives its live values.
+**Experimental.** Tried on an ESP32-S3 board with an idle DX12 (firmware 1.19): Wi-Fi, MQTT, live values, the charger
+setup and the memories worked. Not tried: a running charge or discharge, a DX8, a balance lead and a server with TLS.
+DX8 and DX12 are read in full; another model only gives its live values.
 
 ## Wiring (ESP32-S3 Super Mini)
 The S3 is needed: the C3 Super Mini has no USB host.
@@ -105,7 +106,7 @@ once the clock is set.
 | `control_status`, `control` | what limits the channel: number and name |
 | `current_A` | negative while discharging |
 | `output_V`, `input_V`, `power_W` | power is negative while discharging |
-| `capacity_mAh`, `time_s`, `cycles` | of the run; they stay after it until the next one |
+| `capacity_mAh`, `time_s`, `cycles` | of the run; they stay after it until the next one. The capacity can be negative |
 | `internal_C`, `external_C` | temperatures of the charger and of the probe |
 | `balancing` | true when any cell is balancing |
 | `pack_mOhm`, `line_mOhm`, `cells_mOhm` | internal resistance; 0 where not measured |

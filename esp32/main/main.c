@@ -45,6 +45,7 @@ static void about(void) {
 static void bridge_task(void *unused) {
   static chg_bridge_t bridge;
   chg_bridge_init(&bridge, mqtt_send, NULL);
+  bridge.live_ms = config.poll_seconds * 1000;
   chg_bridge_announce(&bridge);
   bool open = false, auto_pending = false;
   int64_t told = 0;

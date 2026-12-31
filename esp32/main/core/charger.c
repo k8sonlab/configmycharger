@@ -110,7 +110,7 @@ bool chg_channel(chg_charger_t *c, int channel, chg_status_t *out) {
   out->input_v = r[5] / 1000.0;
   out->output_v = r[6] / 1000.0;
   out->current_a = s16(r[4]) / 100.0;
-  out->capacity_mah = ((uint32_t)r[8] << 16) | r[7];
+  out->capacity_mah = (int32_t)(((uint32_t)r[8] << 16) | r[7]);
   out->internal_c = s16(r[9]) / 10.0;
   out->external_c = s16(r[10]) / 10.0;
   for (int i = 0; i < IC_MAX_CELLS; i++) {

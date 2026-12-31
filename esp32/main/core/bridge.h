@@ -9,6 +9,7 @@ typedef void (*chg_publish_t)(void *ctx, const char *topic, const char *payload,
 typedef struct {
   int state;          // what was last told, or -1
   uint32_t since, at; // when the state began, and the last look
+  uint32_t live_at;   // when the live values were last sent
   int alert, alert_code;
   bool busy;          // not ready at the last look
 } chg_channel_track_t;
@@ -23,6 +24,7 @@ typedef struct {
   bool attached, identified, responding;
   int missed;
   chg_channel_track_t channel[2];
+  uint32_t live_ms; // the time between two polls, set by the program that polls
   char json[8192];
 } chg_bridge_t;
 
