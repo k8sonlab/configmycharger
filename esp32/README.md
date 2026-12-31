@@ -25,8 +25,7 @@ The S3 is needed: the C3 Super Mini has no USB host.
 
 ## Download
 The [releases](https://github.com/k8sonlab/icharger-dx-editor/releases) named `esp32-v…` have two files. They are made
-when a change to `main` raises `PROJECT_VER` in `CMakeLists.txt`, apart from the site's releases; `esp32-latest` holds the
-newest two under names without a version.
+when a change to `main` raises `PROJECT_VER` in `CMakeLists.txt`, apart from the site's releases.
 
 - `icharger-bridge-esp32s3-VERSION-full.bin` for a new board, written over USB at `0x0` (see below). It overwrites any
   settings.

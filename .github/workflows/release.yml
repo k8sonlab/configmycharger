@@ -132,11 +132,6 @@ jobs:
           cp LICENSE dist/
           mkdir out
           (cd dist && zip -qr "../out/icharger-dx-editor-web-$APP_VERSION.zip" .)
-      - name: Keep the build for GitHub Pages
-        if: github.ref == 'refs/heads/main' && steps.v.outputs.version != ''
-        uses: actions/upload-pages-artifact@v5
-        with:
-          path: dist
       - name: Create the tag and the GitHub release
         if: steps.v.outputs.version != ''
         env:
@@ -150,34 +145,11 @@ jobs:
           case "$TAG" in *-*) args+=(--prerelease) ;; esac
           gh release create "$TAG" out/* "${args[@]}"
 
-  # First set Settings > Pages > Source to "GitHub Actions".
   pages:
     needs: release
     if: github.ref == 'refs/heads/main' && needs.release.outputs.version != ''
-    runs-on: ubuntu-latest
-    concurrency:
-      group: pages
     permissions:
       contents: read
       pages: write
       id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
-    steps:
-      # Checked here, while holding the lock: a late or re-run job must not replace a newer page.
-      - name: Check this is still the newest release
-        id: newest
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: v${{ needs.release.outputs.version }}
-        run: |
-          newest=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select(.prerelease | not) | .tag_name' | sort -V | tail -n 1)
-          if [ "$newest" = "$TAG" ]; then
-            echo "deploy=yes" >> "$GITHUB_OUTPUT"
-          else
-            echo "::notice::Not publishing $TAG, $newest is newer."
-          fi
-      - id: deploy
-        if: steps.newest.outputs.deploy == 'yes'
-        uses: actions/deploy-pages@v5
+    uses: ./.github/workflows/pages.yml

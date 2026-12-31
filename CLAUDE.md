@@ -28,7 +28,7 @@ A browser editor in `web/` uses the same core and also talks to a DX8 or DX12 ov
 - `npm run dev` / `npm run build` — web editor
 - `node src/cli.ts show|export|import|set|move|diff ...` (see README)
 - Release: merging a PR into `main` titled `fix:` releases a fix, `feat:` a minor, anything else nothing. By hand: Actions > Release > "Run workflow" on `main`. A release publishes the Pages site.
-- ESP32 releases are separate (`esp32-release.yml`): raise `PROJECT_VER` in `esp32/CMakeLists.txt` and merging to `main` publishes `esp32-v<version>` and refreshes `esp32-latest`, which the site links to.
+- ESP32 releases are separate (`esp32-release.yml`): raise `PROJECT_VER` in `esp32/CMakeLists.txt` and merging to `main` publishes `esp32-v<version>` and publishes the site again (`pages.yml`), so its download buttons (`%ESP32%` in `web/*.html`) point to it.
 
 ## Current knowledge
 See `docs/format.md`. Confidence levels: high = confirmed by memory names / manual defaults, medium = inferred from other memories, low = guess.
