@@ -18,6 +18,8 @@ function appVersion(): string {
   }
 }
 
+const VERSION = appVersion();
+
 // The published page may load its own files, plus the visit counter's image on the pages that count (web/count.ts).
 // connect-src 'none' and form-action 'none' stay, which backs up the "files are never uploaded" promise.
 const csp = (images: string) => `default-src 'none'; script-src 'self'; style-src 'self'; img-src ${images}; connect-src 'none'; form-action 'none'; base-uri 'none'`;
@@ -51,7 +53,7 @@ function shared(html: string, path: string): string {
 </header>`;
   const footer = `<footer>
   <p><strong>%SITE%</strong> by K8sOnLab &copy; 2026 &middot; Independent, free and open-source project. <strong>Not affiliated with or endorsed by Junsi or iCharger.</strong> Use at your own risk.</p>
-  <p><a href="https://github.com/k8sonlab/icharger-dx-editor" rel="noreferrer">Source code</a> &middot; AGPL-3.0</p>
+  <p><a href="https://github.com/k8sonlab/icharger-dx-editor" rel="noreferrer">Source code</a> &middot; AGPL-3.0 &middot; Version ${VERSION}</p>
 </footer>`;
   return html.replace('%TELEGRAM%', () => telegram).replace('%REFERENCE%', reference).replace('%HEADER%', header).replace('%NAV%', nav).replace('%FOOTER%', footer).replaceAll('%SITE%', SITE);
 }
@@ -70,7 +72,7 @@ export default defineConfig({
   }],
   root: 'web',
   base: './', // relative URLs, so the build works at any path (GitHub Pages, a sub-path, a container)
-  define: { __APP_VERSION__: JSON.stringify(appVersion()) },
+  define: { __APP_VERSION__: JSON.stringify(VERSION) },
   build: {
     outDir: '../dist', emptyOutDir: true, target: 'es2022', modulePreload: { polyfill: false },
     rolldownOptions: { input: ['index', 'editor', 'manual', 'icharger2mqtt', 'downloads', 'help', 'capture'].map((page) => fileURLToPath(new URL(`./web/${page}.html`, import.meta.url))) },
