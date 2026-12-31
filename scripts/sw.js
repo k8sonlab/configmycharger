@@ -82,8 +82,10 @@ self.addEventListener('message', (event) => {
 // A tap on an alert brings the window it came from forward, or another one if that is closed. None is loaded again.
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  event.waitUntil(self.clients.matchAll({ type: 'window' }).then((pages) => {
-    const page = pages.find((p) => p.id === event.notification.data) ?? pages.find((p) => p.url.includes('/manage')) ?? pages[0];
+  // Also windows this worker does not control yet, as on a first visit. Of the others, only this site's copy counts.
+  event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((all) => {
+    const pages = all.filter((p) => p.url.startsWith(self.registration.scope));
+    const page = all.find((p) => p.id === event.notification.data) ?? pages.find((p) => p.url.includes('/manage')) ?? pages[0];
     return page ? page.focus() : self.clients.openWindow('./manage.html');
   }));
 });

@@ -157,6 +157,35 @@ describe('USB in the browser', () => {
     await end(v);
   });
 
+  test('a start that had to be undone is told by an alert', async () => {
+    const fake = new FakeCharger();
+    const bak = parseBak(fake.bak);
+    setField(bak, 1, 'cells', 1);
+    setField(bak, 1, 'channel_mode', 0);
+    fake.bak = bak.bytes;
+    fake.input.set(0x106, 3800); // one cell on CH-1
+    fake.onStart = 'ignore';
+    const v = await visit();
+    await plugIn(v.page, fake);
+    await v.page.addInitScript(() => {
+      const seen: string[] = [];
+      class Told { static permission = 'granted'; static requestPermission = async () => 'granted'; constructor(title: string) { seen.push(title); } }
+      Object.assign(window, { Notification: Told, seen });
+    });
+    await v.page.goto(`${SITE}/manage.html`);
+    await v.page.click('#connect');
+    await v.page.click('#read-memories');
+    await v.page.click('#live-tab');
+    await v.page.check('#alerts-on');
+    await v.page.click('#start-1');
+    await v.page.selectOption('#start-memory-1', '1');
+    await v.page.click('#start-next-1');
+    await v.page.check('#start-fits-1');
+    await v.page.click('#start-now-1');
+    await v.page.waitForFunction(() => (window as unknown as { seen: string[] }).seen.includes('CH-1 did not start properly'), undefined, { timeout: 30_000 });
+    await end(v);
+  });
+
   test('unplugging keeps what was read, and nothing more can be written', async () => {
     const v = await read();
     await v.unplug();

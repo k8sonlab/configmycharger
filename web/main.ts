@@ -614,6 +614,8 @@ async function changeAmps(index: number, amperes: string, volts: string): Promis
       : error.stopped ? `CH-${n} was stopped. ${error.message}.`
         : `CH-${n} may be running. Stop it with the button on the charger. ${error.message}.`;
     if (error instanceof StartError) {
+      // As after a start: the stop takes an error off the charger, maybe before it was read.
+      if (own.busy === 'amps') alertPerson('error', `CH-${n}: the change went wrong`, own.problem, `channel-${n}`);
       own.picked = own.amps = undefined;
       if (error.stopped) own.seen = { state: 'stopped', since: Date.now(), at: Date.now() };
     }
@@ -893,6 +895,7 @@ async function startNow(index: number, slot: number, program: Program, cells: nu
     logUsb(`CH-${n} start: ${(e as Error).message}`);
     error = e as Error;
   }
+  const asked = own.busy !== 'start'; // the person pressed Stop meanwhile
   if (own.busy === 'start') own.busy = null; // a stop that was asked for meanwhile ends by itself
   if (error) {
     if (!(error instanceof StartError)) own.job = '';
@@ -900,6 +903,8 @@ async function startNow(index: number, slot: number, program: Program, cells: nu
     own.problem = !(error instanceof StartError) ? `Nothing was started. ${error.message}.`
       : error.stopped ? `CH-${n} was stopped again. ${error.message}.`
         : `CH-${n} may be running. Stop it with the button on the charger. ${error.message}.`;
+    // The start was undone by a stop, which also takes an error off the charger before it is read.
+    if (error instanceof StartError && !asked) alertPerson('error', `CH-${n} did not start properly`, own.problem, `channel-${n}`);
     if (!mine.usb.usable) {
       if (connection === mine) { disconnect(); alertLost(); }
       if (session) lostCharger(session);
