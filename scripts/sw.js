@@ -11,26 +11,43 @@ const CACHE = PREFIX + '__VERSION__';
 const FILES = __FILES__;
 const PATIENCE_MS = 4000; // then a stored copy is better than waiting on a network that barely answers
 
-// One version's files are stored together, or not at all. A new version takes over at once, which is safe because
-// open pages have already loaded their scripts.
+/** The caches of this copy of the site, oldest first. */
+const versions = async () => (await caches.keys()).filter((name) => name.startsWith(PREFIX));
+
+// One version's files are stored together, or not at all. A new version takes over at once. A tab may still be loading
+// the one before it, so that one is kept until the next.
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE)
     .then((cache) => cache.addAll(FILES.map((file) => new Request(file, { cache: 'reload' }))))
-    .then(() => self.skipWaiting()));
+    .then(() => self.skipWaiting(), async (error) => {
+      await caches.delete(CACHE);
+      throw error;
+    }));
 });
 
 self.addEventListener('activate', (event) => {
-  event.waitUntil(caches.keys()
-    .then((names) => Promise.all(names.filter((name) => name.startsWith(PREFIX) && name !== CACHE).map((name) => caches.delete(name))))
+  event.waitUntil(versions()
+    .then((names) => Promise.all(names.filter((name) => name !== CACHE).slice(0, -1).map((name) => caches.delete(name))))
     .then(() => self.clients.claim()));
 });
 
-/** The stored file for a request, whatever its query says. "/help" is help.html, as on the server. */
+/**
+ * The stored file for a request, whatever its query says. "/help" is help.html, as on the server. Pages come from this
+ * version only. A script or style of the version before may still be asked for, and its name says which it is.
+ */
 async function stored(request) {
   const cache = await caches.open(CACHE);
   const url = new URL(request.url);
   url.search = '';
-  return (await cache.match(url.href)) ?? (request.mode === 'navigate' ? cache.match(`${url.href}.html`) : undefined);
+  const found = await cache.match(url.href);
+  if (found) return found;
+  if (request.mode === 'navigate') return cache.match(`${url.href}.html`);
+  if (!url.href.startsWith(`${self.registration.scope}assets/`)) return undefined;
+  for (const name of await versions()) {
+    const older = await (await caches.open(name)).match(url.href);
+    if (older) return older;
+  }
+  return undefined;
 }
 
 /** The network's response once all of it has arrived, because a body can stall or break off after a good start. */

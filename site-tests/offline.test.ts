@@ -137,6 +137,36 @@ describe('install and offline', () => {
     await page.context().close();
   });
 
+  test('a tab still loading the release before gets its files after the next one has taken over', async () => {
+    cacheControl = 'no-store';
+    const { page } = await installed('/manage.html');
+    const [first] = await storedVersions(page);
+    const sheet = /href="\.\/(assets\/[^"]+\.css)"/.exec(readFileSync(`${DIST}/manage.html`, 'utf8'))![1]!;
+    gone.add(sheet);
+    /** Puts out a release without that style sheet and waits for its worker to take over. */
+    const release = async (name: string) => {
+      changed.set('sw.js', readFileSync(`${DIST}/sw.js`, 'utf8').replace(/PREFIX \+ '[0-9a-f]+'/, `PREFIX + '${name}'`).replace(`,"./${sheet}"`, ''));
+      await page.evaluate(async () => {
+        const taken = new Promise((resolve) => navigator.serviceWorker.addEventListener('controllerchange', resolve));
+        await (await navigator.serviceWorker.ready).update();
+        await taken;
+      });
+      await page.waitForFunction(() => navigator.serviceWorker.controller?.state === 'activated');
+    };
+    // Asked for as a page asks, since the site's policy keeps its scripts from fetching anything themselves.
+    let asked = 0;
+    const loads = () => page.evaluate((href) => new Promise<boolean>((resolve) => {
+      const link = Object.assign(document.createElement('link'), { rel: 'stylesheet', href, onload: () => resolve(true), onerror: () => resolve(false) });
+      document.head.append(link);
+    }), `./${sheet}?${++asked}`);
+    await release('second');
+    assert.equal(await loads(), true);
+    await release('third'); // only the one release before is kept
+    assert.ok(!(await storedVersions(page)).includes(first!));
+    assert.equal(await loads(), false);
+    await page.context().close();
+  });
+
   test('a new release shows when a page is opened again, and never reloads an open one', async () => {
     const { page } = await installed('/');
     const before = await storedVersions(page);
@@ -151,7 +181,8 @@ describe('install and offline', () => {
       await (await navigator.serviceWorker.ready).update();
       await taken;
     });
-    const expected = [`site ${site}/other/ 1`, later].sort().join();
+    // The release before is kept, for a tab that was still loading it.
+    const expected = [`site ${site}/other/ 1`, ...before, later].sort().join();
     for (let tries = 0; (await storedVersions(page)).sort().join() !== expected && tries < 50; tries++) await page.waitForTimeout(100);
     assert.equal((await storedVersions(page)).sort().join(), expected);
     assert.ok(!before.includes(later));
