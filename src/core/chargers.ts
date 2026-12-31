@@ -60,6 +60,8 @@ export const DX12: Charger = {
     cells: { ...cells(12), types: { Pb: { min: 0, max: 20, options: DX12_PB_CELLS } } },
     full_charge_mV: { types: { LiHV: { max: 4450 } } },
     discharge_cutoff_mV: { types: { NiMH: { max: 50000 }, NiCd: { max: 50000 } } },
+    // The owner's figure; the DX8 takes 36.5 V.
+    regen_voltage_limit_V: { max: 50 },
     power_voltage_mV: { max: 50000 },
     log_interval_s: { min: 0.2 },
   },
