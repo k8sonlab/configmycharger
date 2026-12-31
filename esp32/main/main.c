@@ -152,6 +152,7 @@ static void bridge_task(void *unused) {
     if (new_settings) {
       apply(new_settings);
       new_settings = NULL;
+      auto_pending = auto_pending && config.auto_read; // switched off while a charger was still busy
       bridge.live_ms = config.poll_seconds * 1000;
       poll_now = true;
       told = 0;

@@ -172,9 +172,10 @@ static esp_err_t page(httpd_req_t *req) {
   chunk(req, "<dt>Version</dt><dd>");
   escaped(req, esp_app_get_description()->version);
   chunk(req, "</dd></dl>");
-  if (mqtt_problem()) {
+  const char *why = mqtt_problem(); // read once: the client's task may connect meanwhile
+  if (why) {
     chunk(req, "<p class=care>MQTT: ");
-    escaped(req, wifi_connected() ? mqtt_problem() : "There is no Wi-Fi yet");
+    escaped(req, wifi_connected() ? why : "There is no Wi-Fi yet");
     chunk(req, "</p>");
   }
   chunk(req, "<form method=post action=/read><button>Read memories now</button></form>"
