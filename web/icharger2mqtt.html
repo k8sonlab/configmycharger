@@ -14,13 +14,13 @@
 <main class="page">
   <section>
     <h1>icharger2mqtt</h1>
-    <p class="lead"><strong>Your charger on MQTT.</strong> Get what it is doing into your own MQTT server, for dashboards, alerts and home automation. The <a href="#download">ESP32 bridge 0.1</a> is the first release.</p>
+    <p class="lead"><strong>Your charger on MQTT.</strong> Get what it is doing into your own MQTT server, for dashboards, alerts and home automation. The <a href="#download">ESP32 bridge</a> is ready to flash.</p>
   </section>
 
   <div class="cards">
     <div class="card"><h3><a href="#esp32">ESP32 bridge</a></h3><p>A small board on the charger&rsquo;s USB port.</p><p><span class="state trial">Experimental</span></p></div>
     <div class="card"><h3><a href="#docker">Docker container</a></h3><p>The same, on a Linux computer or server with the charger on its USB port.</p><p><span class="state trial">Experimental</span></p></div>
-    <div class="card"><h3><a href="#commands">MQTT commands</a></h3><p>Stop or clear a channel from your server. In the ESP32 bridge 0.1, off until you switch them on.</p><p><span class="state trial">Not tried on a board</span></p></div>
+    <div class="card"><h3><a href="#commands">MQTT commands</a></h3><p>Stop or clear a channel from your server. In the ESP32 bridge, off until you switch them on.</p><p><span class="state trial">Not tried on a board</span></p></div>
     <div class="card"><h3><a href="#telegram">Telegram messages</a></h3><p>Be told when a run starts, stops or finishes, through Node-RED.</p></div>
     <div class="card"><h3>App</h3><p>Follow your charger from a phone.</p><p><span class="state none">Planned</span></p></div>
     <div class="card"><h3>Printed case</h3><p>STL files for the ESP32 board, on <a href="./downloads.html">Downloads</a>.</p><p><span class="state none">Coming soon</span></p></div>
@@ -82,7 +82,7 @@
     <ol>
       <li>Take 5 V off the pins. Hold <strong>BOOT</strong>, plug the board into the computer, then let go.</li>
       <li>In Chrome or Edge, open <a href="https://espressif.github.io/esptool-js/" rel="noreferrer">esptool-js</a> and connect.</li>
-      <li>Write <code>icharger-bridge-esp32s3-0.1-full.bin</code> at address <code>0x0</code>.</li>
+      <li>Write <code>icharger-bridge-esp32s3-full.bin</code> at address <code>0x0</code>.</li>
     </ol>
     <p>To build it yourself instead, see the <a href="https://github.com/k8sonlab/icharger-dx-editor/tree/main/esp32" rel="noreferrer">source and instructions</a> (ESP-IDF 5.5).</p>
   </section>
@@ -114,7 +114,7 @@
 
   <section id="commands">
     <h2>MQTT commands</h2>
-    <p>The ESP32 bridge 0.1 can take commands once you switch on <strong>Take commands from MQTT</strong> on its setup page. The Docker container takes none yet. Publish to <code>icharger/cmd/&hellip;</code> (your own prefix):</p>
+    <p>The ESP32 bridge can take commands once you switch on <strong>Take commands from MQTT</strong> on its setup page. The Docker container takes none yet. Publish to <code>icharger/cmd/&hellip;</code> (your own prefix):</p>
     <table>
       <thead><tr><th scope="col">Topic</th><th scope="col">Payload</th><th scope="col">What it does</th></tr></thead>
       <tbody>
