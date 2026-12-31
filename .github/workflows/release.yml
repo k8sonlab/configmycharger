@@ -115,6 +115,7 @@ jobs:
             version="$version-test-${GITHUB_SHA::7}"
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "last=$last" >> "$GITHUB_OUTPUT"
           echo "Releasing $version" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/setup-node@v7
         if: steps.v.outputs.version != ''
@@ -141,8 +142,11 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: v${{ steps.v.outputs.version }}
+          LAST: ${{ steps.v.outputs.last }}
         run: |
           args=(--generate-notes --target "$GITHUB_SHA")
+          # Or the notes could count from an ESP32 release, which has its own tags.
+          if [ -n "$LAST" ]; then args+=(--notes-start-tag "$LAST"); fi
           case "$TAG" in *-*) args+=(--prerelease) ;; esac
           gh release create "$TAG" out/* "${args[@]}"
 
