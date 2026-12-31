@@ -1,0 +1,59 @@
+# Puts the site on GitHub Pages: the newest site release (v*), with its download buttons pointing at the newest
+# ESP32 release (esp32-v*). Both release workflows call it, so a new firmware reaches the buttons without a new
+# site version. It can also be run by hand on main.
+# First set Settings > Pages > Source to "GitHub Actions".
+name: Pages
+
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  pages:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    # Built and published under one lock: whichever run comes last reads the newest releases.
+    concurrency:
+      group: pages
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # all tags
+      - name: Take the newest releases
+        id: newest
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          tags=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select(.draft | not) | "\(.prerelease) \(.tag_name)"')
+          site=$(sed -n 's/^false \(v[0-9][0-9.]*\)$/\1/p' <<< "$tags" | sort -V | tail -n 1)
+          esp32=$(sed -n 's/^[a-z]* esp32-v\([0-9][0-9.]*\)$/\1/p' <<< "$tags" | sort -V | tail -n 1)
+          [ -n "$site" ] || { echo "::error::No site release to publish"; exit 1; }
+          echo "site=$site" >> "$GITHUB_OUTPUT"
+          echo "esp32=$esp32" >> "$GITHUB_OUTPUT"
+          echo "Publishing $site with ESP32 ${esp32:-none yet}" >> "$GITHUB_STEP_SUMMARY"
+          git checkout --quiet "refs/tags/$site"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - name: Build the web page
+        env:
+          VERSION: ${{ steps.newest.outputs.site }}
+          ESP32_VERSION: ${{ steps.newest.outputs.esp32 }}
+        run: |
+          npm ci
+          APP_VERSION="${VERSION#v}" npm run build
+          cp LICENSE dist/
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+      - id: deploy
+        uses: actions/deploy-pages@v5

@@ -18,6 +18,13 @@ function appVersion(): string {
   }
 }
 
+/** The ESP32 release the download buttons point to: the newest one when the site is published (pages.yml). */
+function esp32Version(): string {
+  if (process.env['ESP32_VERSION']) return process.env['ESP32_VERSION'];
+  const cmake = readFileSync(new URL('./esp32/CMakeLists.txt', import.meta.url), 'utf8');
+  return /^set\(PROJECT_VER "([0-9.]+)"\)/m.exec(cmake)![1]!;
+}
+
 // The published page may load its own files, plus the visit counter's image on the pages that count (web/count.ts).
 // connect-src 'none' and form-action 'none' stay, which backs up the "files are never uploaded" promise.
 const csp = (images: string) => `default-src 'none'; script-src 'self'; style-src 'self'; img-src ${images}; connect-src 'none'; form-action 'none'; base-uri 'none'`;
@@ -53,7 +60,7 @@ function shared(html: string, path: string): string {
   <p><strong>%SITE%</strong> by K8sOnLab &copy; 2026 &middot; Independent, free and open-source project. <strong>Not affiliated with or endorsed by Junsi or iCharger.</strong> Use at your own risk.</p>
   <p><a href="https://github.com/k8sonlab/icharger-dx-editor" rel="noreferrer">Source code</a> &middot; AGPL-3.0</p>
 </footer>`;
-  return html.replace('%TELEGRAM%', () => telegram).replace('%REFERENCE%', reference).replace('%HEADER%', header).replace('%NAV%', nav).replace('%FOOTER%', footer).replaceAll('%SITE%', SITE);
+  return html.replace('%TELEGRAM%', () => telegram).replace('%REFERENCE%', reference).replace('%HEADER%', header).replace('%NAV%', nav).replace('%FOOTER%', footer).replaceAll('%SITE%', SITE).replaceAll('%ESP32%', esp32Version());
 }
 
 export default defineConfig({

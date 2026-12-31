@@ -1,6 +1,6 @@
 # The ESP32 bridge is released on its own, apart from the site. When PROJECT_VER in esp32/CMakeLists.txt on main
-# has no release yet, the firmware is built and published as the pre-release esp32-v<version>. The same files are
-# put, under names without a version, on the release esp32-latest, which the site's download buttons point to.
+# has no release yet, the firmware is built and published as the pre-release esp32-v<version>, and the site is
+# published again so that its download buttons point to it.
 # Changes to the README or the tests under esp32/ do not start it. It can also be run by hand on main.
 # A pull request that touches the firmware only builds it.
 name: ESP32 release
@@ -21,9 +21,11 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write # create the releases
-    # One at a time on main, so an older build cannot replace a newer one on esp32-latest.
+    # One at a time, so two runs cannot release the same version.
     concurrency:
       group: esp32-release-${{ github.ref }}
+    outputs:
+      published: ${{ steps.publish.outputs.published }}
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       PUBLISH: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
@@ -59,6 +61,7 @@ jobs:
           cp esp32/build/full.bin "out/icharger-bridge-esp32s3-$VERSION-full.bin"
           cp esp32/build/icharger_bridge.bin "out/icharger-bridge-esp32s3-$VERSION-update.bin"
       - name: Publish
+        id: publish
         if: steps.v.outputs.build != '' && env.PUBLISH == 'true'
         env:
           VERSION: ${{ steps.v.outputs.version }}
@@ -73,26 +76,15 @@ jobs:
 
           Wiring, setup, topics and commands: \`esp32/README.md\` at this tag.
           NOTES
-          # The files under names that stay the same, for the site's buttons.
-          mkdir newest
-          cp out/*-full.bin newest/icharger-bridge-esp32s3-full.bin
-          cp out/*-update.bin newest/icharger-bridge-esp32s3-update.bin
-          # A run of an older commit, started again after a newer version came out, leaves esp32-latest as it is.
-          title="ESP32 bridge, newest files ($VERSION)"
-          current=
-          if gh release view esp32-latest >/dev/null 2>&1; then
-            current=$(gh release view esp32-latest --json name --jq .name | sed -n 's/.*(\([0-9][0-9.]*\))$/\1/p')
-          else
-            gh release create esp32-latest --target "$GITHUB_SHA" --prerelease --latest=false --title "$title" --notes-file notes.md
-          fi
-          if [ "$(printf '%s\n' "$current" "$VERSION" | sort -V | tail -n 1)" = "$VERSION" ]; then
-            gh release upload esp32-latest newest/* --clobber
-            # The tag moves along, so that the release's source and README are those of its files.
-            gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/esp32-latest" -f sha="$GITHUB_SHA" -F force=true >/dev/null
-            gh release edit esp32-latest --title "$title" --notes-file notes.md
-          else
-            echo "::notice::esp32-latest stays at $current, which is newer than $VERSION."
-          fi
-          # Last, because this release is what says that the version is done.
           gh release create "esp32-v$VERSION" out/* --target "$GITHUB_SHA" --prerelease --latest=false \
             --title "ESP32 bridge $VERSION" --notes-file notes.md
+          echo "published=yes" >> "$GITHUB_OUTPUT"
+
+  pages:
+    needs: firmware
+    if: needs.firmware.outputs.published == 'yes'
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/pages.yml
