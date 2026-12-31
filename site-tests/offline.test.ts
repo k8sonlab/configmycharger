@@ -9,6 +9,7 @@ import { extname } from 'node:path';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { chromium, type Browser, type Page } from 'playwright';
+import { plugIn } from './harness.ts';
 
 const DIST = fileURLToPath(new URL('../dist', import.meta.url));
 const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webmanifest': 'application/manifest+json' };
@@ -95,6 +96,38 @@ describe('install and offline', () => {
     assert.ok(await page.locator('img').first().evaluate(async (img: HTMLImageElement) => { img.loading = 'eager'; await img.decode(); return img.naturalWidth > 0; }));
     assert.deepEqual(problems, []);
     await page.context().close();
+  });
+
+  test('an alert is shown by the worker, and remembers the window it came from', async () => {
+    // The headless shell shows no notifications, so this one takes the full Chromium.
+    const full = await chromium.launch({ channel: 'chromium' });
+    try {
+      const context = await full.newContext({ permissions: ['notifications'] });
+      const page = await context.newPage();
+      page.setDefaultTimeout(10_000);
+      const problems: string[] = [];
+      page.on('pageerror', (e) => problems.push(e.message));
+      await page.goto(`${site}/help.html`);
+      await page.evaluate(() => navigator.serviceWorker.ready);
+      await plugIn(page);
+      await page.goto(`${site}/manage.html`);
+      await page.click('#connect');
+      await page.check('#alerts-on');
+      const { title, from } = await page.evaluate(async () => {
+        const worker = await navigator.serviceWorker.ready;
+        for (let i = 0; i < 100; i++) {
+          const [first] = await worker.getNotifications();
+          if (first) return { title: first.title, from: first.data as unknown };
+          await new Promise((resolve) => setTimeout(resolve, 100));
+        }
+        return { title: `none shown, permission ${Notification.permission}`, from: null };
+      });
+      assert.equal(title, 'Alerts are on');
+      assert.ok(typeof from === 'string' && from.length > 0);
+      assert.deepEqual(problems, []);
+    } finally {
+      await full.close();
+    }
   });
 
   test('a network that does not answer does not keep a stored page waiting', async () => {

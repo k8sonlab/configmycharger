@@ -74,11 +74,18 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(answer(event));
 });
 
-// A tap on an alert (web/alerts.ts) brings the open page forward. It is never loaded again.
+// Alerts (web/alerts.ts). Android's installed app shows notifications only from here, and each one remembers its window.
+self.addEventListener('message', (event) => {
+  const { alert } = event.data ?? {};
+  if (!alert) return;
+  event.waitUntil(self.registration.showNotification(alert.title, { ...alert.options, data: event.source.id }));
+});
+
+// A tap on an alert brings the window it came from forward, or another one if that is closed. None is loaded again.
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   event.waitUntil(self.clients.matchAll({ type: 'window' }).then((pages) => {
-    const page = pages.find((p) => p.url.includes('/manage')) ?? pages[0];
+    const page = pages.find((p) => p.id === event.notification.data) ?? pages.find((p) => p.url.includes('/manage')) ?? pages[0];
     return page ? page.focus() : self.clients.openWindow('./manage.html');
   }));
 });

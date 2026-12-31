@@ -53,7 +53,8 @@ async function show(title: string, body: string, tag: string): Promise<void> {
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
   const options = { body, tag, renotify: true, icon: './icons/icon-192.png' };
   const worker = await navigator.serviceWorker?.getRegistration();
-  if (worker?.active) await worker.showNotification(title, options);
+  // The worker shows it, so that it can note which window it came from: a tap then brings that one forward.
+  if (worker?.active) worker.active.postMessage({ alert: { title, options } });
   else new Notification(title, options);
 }
 
@@ -72,17 +73,21 @@ const wakeLock = (navigator as unknown as { wakeLock?: { request(type: 'screen')
 let lock: Lock | null = null;
 let connected = false;
 let asking = false;
+let again = false; // something changed while the browser was being asked
 
 async function screen(): Promise<void> {
-  if (!wakeLock || asking) return;
-  const wanted = () => awake && connected && !document.hidden;
+  if (!wakeLock) return;
+  if (asking) { again = true; return; }
   asking = true;
-  try {
-    if (wanted() && (!lock || lock.released)) lock = await wakeLock.request('screen');
-    if (!wanted() && lock) { const old = lock; lock = null; await old.release(); }
-  } catch { /* refused, as with a low battery */ } finally {
-    asking = false;
-  }
+  do {
+    again = false;
+    const wanted = awake && connected && !document.hidden;
+    try {
+      if (wanted && (!lock || lock.released)) lock = await wakeLock.request('screen');
+      else if (!wanted && lock) { const old = lock; lock = null; await old.release(); }
+    } catch { /* refused, as with a low battery */ }
+  } while (again);
+  asking = false;
 }
 
 /** The screen is kept on only while a charger is connected. */
