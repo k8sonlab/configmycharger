@@ -13,7 +13,9 @@ const SIGN_IN_MS = 60_000; // the browser may first ask whether the page may rea
 export function bridgeHost(typed: string): string {
   const host = typed.trim().toLowerCase().replace(/^(https?|wss?):\/\//, '').replace(/\/.*$/, '');
   const [, name = '', port] = /^([^:]+)(?::(\d{1,5}))?$/.exec(host) ?? [];
-  const ip = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(name)?.slice(1).map(Number);
+  // No leading zeros: the browser reads 010.0.0.1 as octal, which is 8.0.0.1.
+  const octet = '(0|[1-9]\\d{0,2})';
+  const ip = new RegExp(`^${octet}\\.${octet}\\.${octet}\\.${octet}$`).exec(name)?.slice(1).map(Number);
   const local = ip
     ? ip.every((n) => n <= 255) && (ip[0] === 10 || ip[0] === 127 || (ip[0] === 192 && ip[1] === 168) || (ip[0] === 172 && ip[1]! >= 16 && ip[1]! <= 31) || (ip[0] === 169 && ip[1] === 254))
     : name === 'localhost' || /^[a-z0-9-]+(\.[a-z0-9-]+)*\.local$/.test(name);
