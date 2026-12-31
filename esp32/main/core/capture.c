@@ -6,8 +6,9 @@
 #define WHOLE_BLOCK 0x100 // a channel's block, of which only the start above is known
 #define BUILT_IN_SLOTS 8 // read when the list cannot be understood
 #define PROBLEMS 24
+#define END_ROOM (PROBLEMS * 200 + 64) // the problems and the closing brackets
 
-typedef struct { char text[PROBLEMS][192]; int count; } problems_t;
+typedef struct { char text[PROBLEMS][192]; int count; } problems_t; // END_ROOM counts on this
 
 #define NOTE(p, ...) do { if ((p)->count < PROBLEMS) snprintf((p)->text[(p)->count++], sizeof (p)->text[0], __VA_ARGS__); } while (0)
 
@@ -102,7 +103,7 @@ static int slots_of(const uint8_t *list, int length, uint8_t *slots, problems_t 
 
 static void memories(chg_charger_t *c, const uint8_t *list, int list_length, int size, json_t *j, problems_t *p) {
   static uint8_t data[LARGEST];
-  uint16_t selected;
+  uint16_t selected = 0xffff; // stays out of range when it cannot be read, so that nothing is selected
   if (!chg_read(c, IC_FN_HOLDING, IC_SELECT_MEMORY_ADDRESS, 1, &selected)) {
     NOTE(p, "Memories: %s", c->error);
     null_value(j, "selected");
@@ -117,6 +118,11 @@ static void memories(chg_charger_t *c, const uint8_t *list, int list_length, int
     uint8_t slots[IC_MAX_MEMORIES];
     int count = slots_of(list, list_length, slots, p);
     for (int i = 0; i < count && !c->failed; i++) {
+      // Room for this memory and for what follows it, so that the file stays whole.
+      if (j->size - j->len < (size_t)(2 * size) + END_ROOM) {
+        NOTE(p, "Memories: the file is full, so %d of %d were not read", count - i, count);
+        break;
+      }
       // Someone may start a program on the charger meanwhile: then no further memory is selected.
       if (!both_idle(c, p)) {
         NOTE(p, "Memories: stopped, because a channel is no longer ready. Stop both channels, go to the main screen and try again");

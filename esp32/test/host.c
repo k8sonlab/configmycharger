@@ -79,10 +79,11 @@ int main(void) {
       else for (int i = 0; i < IC_REPORT_SIZE; i++) printf("%02x", reply[i]);
       printf("\nB %d\n", !problem);
     }
-    else if (!strcmp(line, "capture")) {
+    else if (!strncmp(line, "capture", 7)) { // "capture", or "capture N" for a buffer of N bytes
       static char file[IC_CAPTURE_SIZE];
       json_t j;
-      json_start(&j, file, sizeof file);
+      size_t size = (size_t)atoi(line + 7);
+      json_start(&j, file, size && size < sizeof file ? size : sizeof file);
       chg_capture(&bridge.charger, "test", "2026-01-01T00:00:00.000Z", &j);
       printf("A %s\nB %d\n", file, !j.overflow);
     }

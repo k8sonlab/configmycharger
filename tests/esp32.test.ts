@@ -486,3 +486,29 @@ test('the bridge captures what a charger answers in part', { skip }, async () =>
   assert.equal(bridge.blocks?.[0]?.length, 0x100);
   assert.deepEqual(bridge, web);
 });
+
+test('the bridge selects nothing when the selected memory cannot be read', { skip }, async () => {
+  const { web, bridge, writes } = await bothCaptures((charger) => {
+    unknownModel(charger);
+    const send = charger.send.bind(charger);
+    charger.send = async (q) => {
+      if (q[2] === 3 && q[3] === 0x80 && q[4] === 1) charger.replies.push(Uint8Array.of(4, 0x30, 0x83, 2));
+      else await send(q);
+    };
+  });
+  assert.equal(writes.length, 0);
+  assert.equal(bridge.selected, null);
+  assert.deepEqual(bridge, web);
+});
+
+test('a capture that does not fit keeps what it can and says what is left out', { skip }, () => withBridge(async (charger, run) => {
+  unknownModel(charger);
+  await run('attach');
+  const whole = (await run('capture')).answer;
+  const { ok, answer } = await run(`capture ${whole.length + 4000}`);
+  const file = JSON.parse(answer) as Capture;
+  assert.ok(ok);
+  assert.ok(file.memories.length < (JSON.parse(whole) as Capture).memories.length);
+  assert.match(file.problems.join(), /file is full/);
+  assert.equal(charger.selected, 2);
+}));
