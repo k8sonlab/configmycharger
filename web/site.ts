@@ -1,5 +1,6 @@
 // The plain pages (home, guide, ESP32 bridge, downloads) only need the theme switch and the visit count.
 
+import './pwa.ts';
 import { setUpTheme } from './theme.ts';
 import { countView } from './count.ts';
 

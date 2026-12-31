@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
+import { manifest, writeServiceWorker } from './scripts/pwa.ts';
 import { settingsReference } from './scripts/reference.ts';
 
 const { version } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string };
@@ -30,7 +31,7 @@ function esp32Version(): string {
 // The published page may load its own files, plus the visit counter's image on the pages that count (web/count.ts).
 // connect-src 'none' and form-action 'none' stay, which backs up the "files are never uploaded" promise. Only the Manage page
 // may open ws://, for a bridge on the own network (web/net.ts). From https, browsers allow that to no other addresses.
-const csp = (images: string, connect: string) => `default-src 'none'; script-src 'self'; style-src 'self'; img-src ${images}; connect-src ${connect}; form-action 'none'; base-uri 'none'`;
+const csp = (images: string, connect: string) => `default-src 'none'; script-src 'self'; style-src 'self'; img-src ${images}; manifest-src 'self'; connect-src ${connect}; form-action 'none'; base-uri 'none'`;
 const COUNTER = 'https://k8sonlab.goatcounter.com/count';
 
 /** The name of the site, a placeholder until a domain is chosen. Pages write it as %SITE%. */
@@ -86,6 +87,18 @@ export default defineConfig({
       const content = csp(path.endsWith('capture.html') ? "'self'" : `'self' ${COUNTER}`, path.endsWith('manage.html') ? 'ws:' : "'none'");
       return [{ tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content }, injectTo: 'head-prepend' }];
     },
+  }, {
+    name: 'pwa',
+    apply: 'build',
+    transformIndexHtml: () => [
+      { tag: 'link', attrs: { rel: 'manifest', href: './manifest.webmanifest' }, injectTo: 'head' },
+      { tag: 'link', attrs: { rel: 'apple-touch-icon', href: './icons/apple-touch-icon.png' }, injectTo: 'head' },
+      { tag: 'meta', attrs: { name: 'theme-color', content: '#0b6e7f' }, injectTo: 'head' },
+    ],
+    generateBundle() {
+      this.emitFile({ type: 'asset', fileName: 'manifest.webmanifest', source: manifest(SITE) });
+    },
+    closeBundle: () => writeServiceWorker(fileURLToPath(new URL('./dist', import.meta.url))),
   }],
   root: 'web',
   base: './', // relative URLs, so the build works at any path (GitHub Pages, a sub-path, a container)

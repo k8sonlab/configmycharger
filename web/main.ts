@@ -2,6 +2,7 @@
 // The forms are generated from src/core/fields.ts, so a newly mapped setting needs no change here.
 
 import './frame.ts'; // first, so that nothing else runs in a frame
+import './pwa.ts';
 import {
   BATTERY_TYPES, VOLTAGES, FIELDS, FIELD_BY_KEY, TABS, displayNumber, findOption, formatValue, valueProblem, isActive, appliesTo, fieldFor, EXTRA_CHOICE,
   type BatteryType, type FieldDef, type Tab,
