@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include "esp_app_desc.h"
 #include "esp_http_server.h"
 #include "esp_system.h"
@@ -158,9 +159,26 @@ static void page_start(httpd_req_t *req) {
     "<script>document.getElementById('theme').value=chosen=='light'||chosen=='dark'?chosen:'auto'</script><main>");
 }
 
+/** Says when the time server does not answer. It is asked again every hour, so three hours mean it stopped. */
+static void time_warning(httpd_req_t *req) {
+  int age = app_time_age();
+  if (age >= 0 && age < 3 * 3600) return;
+  chunk(req, "<p class=care role=status>");
+  if (!wifi_connected())
+    chunk(req, "Time not synced: there is no Wi-Fi yet.");
+  else {
+    chunk(req, age < 0 ? "Time not synced: no answer from " : "The clock has not been synced for over 3 hours: no answer from ");
+    escaped(req, config.ntp_server);
+    chunk(req, age < 0 ? " yet." : ".");
+  }
+  if (time(NULL) <= 1700000000) chunk(req, " MQTT messages carry no time until the time server answers.");
+  chunk(req, "</p>");
+}
+
 static esp_err_t page(httpd_req_t *req) {
   if (!allowed(req)) return ESP_OK;
   page_start(req);
+  time_warning(req);
   if (strstr(req->uri, "?saved")) chunk(req, "<p class=care role=status>Saved.</p>");
   if (needs_restart())
     chunk(req, "<section><p class=care>The new Wi-Fi settings and device name are used after a restart.</p>"

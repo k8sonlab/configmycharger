@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include <sys/time.h>
 #include "driver/gpio.h"
 #include "esp_app_desc.h"
 #include "esp_log.h"
@@ -47,6 +48,7 @@ static char *capture_out;
 static size_t capture_size;
 static const char *capture_problem;
 static int capture_id;
+static volatile uint32_t synced_at; // seconds after the start, plus one; 0 = no answer from the time server yet
 
 // Called by the web server's one task, so there is one request at a time.
 const char *app_relay(const uint8_t *request, uint8_t *reply) {
@@ -114,8 +116,18 @@ static void queue_command(const mqtt_command_t *command) {
   if (xQueueSend(commands, command, 0) == pdTRUE && bridge_task_handle) xTaskNotifyGive(bridge_task_handle);
 }
 
+static uint32_t seconds_up(void) { return (uint32_t)(esp_timer_get_time() / 1000000); }
+
+static void time_synced(struct timeval *now) { synced_at = seconds_up() + 1; }
+
+int app_time_age(void) {
+  uint32_t at = synced_at;
+  return at ? (int)(seconds_up() + 1 - at) : -1;
+}
+
 static void time_start(void) {
   esp_sntp_config_t sntp = ESP_NETIF_SNTP_DEFAULT_CONFIG(config.ntp_server);
+  sntp.sync_cb = time_synced;
   esp_netif_sntp_init(&sntp);
 }
 
@@ -128,7 +140,10 @@ static void apply(const config_t *next) {
   bool time = CHANGED(ntp_server);
   // Both hold on to text in the settings, so they stop before it changes.
   if (mqtt) mqtt_stop();
-  if (time) esp_netif_sntp_deinit();
+  if (time) {
+    esp_netif_sntp_deinit();
+    synced_at = 0; // the new server has not answered
+  }
   config = *next;
   if (time) time_start();
   if (mqtt) {

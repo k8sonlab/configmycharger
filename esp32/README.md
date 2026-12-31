@@ -170,6 +170,9 @@ Only that one has been seen; a number the manual does not list comes without `te
 `live` and `events` carry `time`, in milliseconds since 1970, once the clock has been set from the time server. Until
 then they have none.
 
+The setup page says at its top when the time is not synced: the time server has not answered since the start, or not for
+over 3 hours, or there is no Wi-Fi. Nothing is shown while it answers. Reload the page to look again.
+
 Events that happen while the server cannot be reached are kept (the last 32) and sent afterwards.
 
 **For monitoring:** alert on `ch/+/alert` with `active` true, and also on `status` being `offline` or `charger` having
