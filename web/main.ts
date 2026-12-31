@@ -268,13 +268,14 @@ function connectNetwork(address: string, user: string, password: string): Promis
 
 /** As over the network, to the bridge the person picks from the browser's list. */
 function connectBluetooth(password: string): Promise<void> {
-  return connect((gone) => openBluetooth(password, gone), 'bluetooth');
+  return connect((gone) => openBluetooth(password, gone, logUsb), 'bluetooth');
 }
 
 async function connect(open: Opener, bridge?: Bridge): Promise<void> {
   if (connection) return;
   const request = ++openRequest;
-  const status = byId(bridge === 'network' ? 'net-status' : bridge === 'bluetooth' ? 'ble-status' : 'usb-status');
+  const line = bridge === 'network' ? 'net-status' : bridge === 'bluetooth' ? 'ble-status' : 'usb-status';
+  const status = byId(line);
   let mine: Connection | null = null;
   if (bridge) status.textContent = 'Connecting\u2026';
   try {
@@ -291,7 +292,7 @@ async function connect(open: Opener, bridge?: Bridge): Promise<void> {
       render();
     });
     if (!link) { // nothing was picked
-      if (bridge) status.textContent = '';
+      if (bridge) status.textContent = bridge === 'bluetooth' ? 'Not connected: no bridge was picked from the browser\u2019s list.' : '';
       return;
     }
     if (request !== openRequest) { await link.close(); return; }
@@ -319,6 +320,9 @@ async function connect(open: Opener, bridge?: Bridge): Promise<void> {
     if (mine && connection === mine) disconnect();
     if (request === openRequest) notice(`Could not read the charger. ${(e as Error).message}.`);
     status.textContent = '';
+    // Also under the button that was pressed: the notice is at the top, which may be out of sight there.
+    const under = bridge && request === openRequest ? document.getElementById(line) : null;
+    if (under) under.textContent = `Could not connect. ${(e as Error).message}. The USB debug log at the bottom of the page has the steps.`;
   }
 }
 

@@ -371,6 +371,21 @@ describe('over Bluetooth', () => {
     await end(v);
   });
 
+  test('a failed try leaves its reason by the button, and the log with its steps', async () => {
+    const v = await bleBridge();
+    await v.signIn('not-the-password');
+    await v.page.locator('#ble-status', { hasText: 'Wrong user or password' }).waitFor();
+    await v.page.locator('#usb-log summary').click();
+    assert.match(await v.page.textContent('#usb-log pre') ?? '', /Bluetooth: paired, signing in/);
+    await v.page.evaluate(() => {
+      (navigator as unknown as { bluetooth: { requestDevice(): Promise<never> } }).bluetooth.requestDevice =
+        async () => { throw new DOMException('User cancelled the requestDevice() chooser.', 'NotFoundError'); };
+    });
+    await v.signIn('secret-password');
+    await v.page.locator('#ble-status', { hasText: 'no bridge was picked' }).waitFor();
+    await end(v);
+  });
+
   test('a wrong password is told, and nothing reaches the charger', async () => {
     const v = await bleBridge();
     await v.signIn('not-the-password');

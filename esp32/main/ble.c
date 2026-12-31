@@ -383,7 +383,7 @@ void ble_start(void) {
   ESP_ERROR_CHECK(esp_timer_create(&w, &waiting_check));
   ESP_ERROR_CHECK(esp_timer_start_periodic(waiting_check, 10 * 1000000ULL));
   messages = xQueueCreate(4, sizeof(message_t));
-  xTaskCreate(work, "ble_work", 4096, NULL, 5, NULL);
+  xTaskCreate(work, "ble_work", 6144, NULL, 5, NULL);
   running = true;
   nimble_port_freertos_init(host);
 }
