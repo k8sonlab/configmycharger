@@ -4,8 +4,8 @@ Without a board, the same bridge runs as a [Docker container on Linux](../icharg
 
 Reads an iCharger over USB and publishes what it reads to your MQTT server: live values, states, alerts, the
 charger setup and the memories. By itself the only thing it writes is which memory is selected, which is needed to read
-one. It can also take a few [commands](#commands) over MQTT, which are off until you switch them on. It cannot start a
-charge or change a setting.
+one. It can also take a few [commands](#commands) over MQTT, which are off until you switch them on, and MQTT cannot
+start a charge or change a setting. The web editor can, once you switch on [website control](#website-control).
 
 **Experimental.** Tried on an ESP32-S3 board with an idle DX12 (firmware 1.19): Wi-Fi, MQTT, live values, the charger
 setup and the memories worked. Not tried: a running charge or discharge, a DX8, a balance lead and a server with TLS.
@@ -93,6 +93,24 @@ and, if they were lost, put them back with `write_flash 0x9000 settings.bin`. Th
 On a board that has the two slots already, `write_flash 0x10000 icharger-bridge-s3-usb.bin` updates it over USB. Do not
 write the update file there.
 
+## Website control
+From firmware 0.4, the web editor can use the charger through the bridge, by its IP address: everything it does over USB,
+starting a charge and writing memories and the charger setup included. Switch on "Let the website use the charger over
+your network" on the setup page (off at first), then press **Connect over network** on the editor with the address, user
+`admin` and the page's password. **Not tried on a board yet.**
+
+- It needs Chrome or Edge on the same network. The editor is an `https` page, and the browser asks once before it lets it
+  reach a device on your network. Firefox and Safari do not allow it.
+- The password and everything else cross your network unencrypted. Never forward the bridge's port to the internet.
+- If the network drops while a channel runs, the page cannot stop it.
+- One browser at a time: a new sign-in takes over, unless the other one wrote something in the last five seconds.
+- MQTT goes on. For five seconds after the editor wrote something, the bridge does not poll, read memories or take
+  `cmd/stop` and `cmd/clear`, so that nothing comes between the editor's steps.
+- An update of the firmware is refused while the editor is connected and in use.
+
+The bridge does not decide anything itself: it passes the editor's USB reports on, and only reads and writes to the
+registers the editor uses (`chg_relay()` in `main/core/charger.c`). The protocol is at the top of `main/api.c`.
+
 ## Reading the memories
 Reading selects each memory on the charger in turn. That most likely froze one DX8 whose screen was in use, so it happens
 only when you ask: a short press of **BOOT**, or the button on the page. Both channels must be ready, and reading stops
@@ -151,7 +169,7 @@ server is ignored. A command sent while the bridge is offline is lost. Each one 
 
 `stop` and `clear` work on a DX8 or DX12 with firmware 1.19, the ones the web editor's Stop was tried with. From the
 bridge they have only been run against the fake charger, so try them first with a small pack and stay at the charger.
-There is no way to start a charge.
+There is no way to start a charge over MQTT.
 
 **Anyone who can publish to your MQTT server can send these.** Give the server a user and a password.
 
@@ -226,6 +244,6 @@ The names under `settings` depend on the charger and the battery type. They are 
 `src/core/fields.ts`.
 
 ## Code
-`main/core` holds what is read and published, in plain C; `tests/esp32.test.ts` runs it on a computer against the web
+`main/core` holds what is read, published and passed on, in plain C; `tests/esp32.test.ts` runs it on a computer against the web
 editor's fake charger. `main/core/fields_gen.h` is generated from `src/core`: run `npm run esp32:fields` after changing
 a setting there (the tests check it). The rest of `main` is Wi-Fi, MQTT, USB and the setup page.

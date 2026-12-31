@@ -15,6 +15,7 @@ typedef struct {
   int poll_seconds;
   bool mqtt;                // publish to the MQTT server; on unless switched off
   bool commands;            // take commands from MQTT
+  bool remote;              // let the web editor use the charger over the network; off unless switched on
   bool auto_read;           // read the memories when a charger is plugged in and idle
 } config_t;
 

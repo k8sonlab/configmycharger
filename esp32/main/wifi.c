@@ -72,6 +72,8 @@ void wifi_start(void) {
     esp_timer_start_once(give_up, 60 * 1000000ULL);
   }
   ESP_ERROR_CHECK(esp_wifi_start());
+  // With the radio dozing between beacons, every request of the website would wait for the next one.
+  if (config.remote) ESP_ERROR_CHECK(esp_wifi_set_ps(WIFI_PS_NONE));
 }
 
 bool wifi_connected(void) { return connected; }
