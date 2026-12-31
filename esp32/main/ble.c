@@ -339,8 +339,9 @@ static void advertise(void) {
   int err = ble_gap_adv_set_fields(&fields);
   if (!err) err = ble_gap_adv_rsp_set_fields(&answer);
   if (!err) err = ble_gap_adv_start(address_type, NULL, BLE_HS_FOREVER, &params, on_gap, NULL);
-  // With both connections taken there is nothing to advertise for.
-  if (err && err != BLE_HS_ENOMEM) failed("Could not advertise", err);
+  // With both connections taken it cannot be found until one ends, which starts the advertising again.
+  if (err == BLE_HS_ENOMEM) snprintf(problem, sizeof problem, "Not visible: both connections are taken");
+  else if (err) failed("Could not advertise", err);
   else problem[0] = 0;
 }
 

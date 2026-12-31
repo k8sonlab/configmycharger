@@ -197,7 +197,8 @@ static esp_err_t page(httpd_req_t *req) {
   const char *hidden = !config.bluetooth ? NULL : !started_bluetooth ? "after a restart" : ble_problem();
   char listed[64];
   snprintf(listed, sizeof listed, "visible as %s", ble_name());
-  status(req, "Bluetooth", !config.bluetooth ? "off" : hidden ? hidden : ble_in_use() ? "connected" : listed, config.bluetooth && !hidden);
+  bool used = config.bluetooth && ble_in_use(); // told even when nothing more can connect
+  status(req, "Bluetooth", !config.bluetooth ? "off" : used ? "connected" : hidden ? hidden : listed, config.bluetooth && (used || !hidden));
   const char *paired = config.bluetooth ? ble_pairing() : NULL;
   if (paired) status(req, "Last pairing", paired, !strcmp(paired, "worked"));
   bool timed = time_synced(); // read once: the answer may arrive meanwhile
