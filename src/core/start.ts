@@ -67,7 +67,7 @@ export function planStart(bak: Bak, slot: number, program: Program, now: Channel
   else if (cell > charge.max + 50 || cell < discharge.min) problems.push(`${now.outputV.toFixed(2)} V does not fit a ${type} battery with ${cells} cell${cells > 1 ? 's' : ''}`);
   // The average can hide a cell that is far off.
   if (counted) lead.forEach((mV, i) => { if (mV > charge.max + 50 || mV < discharge.min) problems.push(`Cell ${i + 1} reads ${volts(mV)}, which does not fit a ${type} battery`); });
-  if (cells > 1 && now.cellsMV.length > 0 && now.cellsMV.length !== cells) problems.push(`The balance lead shows ${now.cellsMV.length} cells, but the memory is for ${cells}`);
+  if (cells && now.cellsMV.length > 0 && now.cellsMV.length !== cells) problems.push(`The balance lead shows ${now.cellsMV.length} cells, but the memory is for ${cells}`);
   if (cells > 1 && now.cellsMV.length === 0) notes.push('No balance lead is connected, so the number of cells cannot be checked.');
   if (value('channel_mode') !== 0) problems.push('This memory uses both channels together (synchronous). Start it on the charger');
   if (charges && value('charge_current_A') <= 0) problems.push('The charge current is 0');

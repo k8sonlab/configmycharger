@@ -1,9 +1,9 @@
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { getDisplayName, getField, listRecords, parseBak, RECORDS_OFFSET, RECORD_SIZE } from '../src/core/bak.ts';
+import { getDisplayName, getField, listRecords, parseBak, setField, RECORDS_OFFSET, RECORD_SIZE } from '../src/core/bak.ts';
 import { FIELD_BY_KEY } from '../src/core/fields.ts';
 import { getSystem, DX8_SYSTEM } from '../src/core/system.ts';
-import { syntheticBak, syntheticDuoBak, syntheticSetupBak } from '../tests/helpers.ts';
+import { syntheticBak, syntheticDuoBak, syntheticDx12Bak, syntheticSetupBak } from '../tests/helpers.ts';
 import { SITE, downloaded, end, startBrowser, stopBrowser, upload, visit, type Visit } from './harness.ts';
 
 before(startBrowser);
@@ -42,6 +42,55 @@ const changedOffsets = (a: Uint8Array, b: Uint8Array) => [...a.keys()].filter((i
 const setting = (bytes: Uint8Array, slot: number, key: string) => getField(parseBak(bytes), slot, FIELD_BY_KEY.get(key)!);
 
 describe('backup editor', () => {
+  test('a DX12 current above 30 A lives only in synchronous mode, also through Undo', async () => {
+    const source = parseBak(syntheticDx12Bak());
+    const slot = source.order[0]!; // the memory the editor opens with
+    setField(source, slot, 'channel_mode', 1);
+    setField(source, slot, 'charge_current_A', 50);
+    setField(source, slot, 'discharge_current_A', 40);
+    const v = await editor({ name: 'sync.bak', bytes: source.bytes });
+    const tab = (name: string) => v.page.getByRole('tab', { name, exact: true }).click();
+    const current = async (name: 'charge' | 'discharge') => {
+      await tab(name === 'charge' ? 'Charge' : 'Discharge');
+      return { value: Number(await v.page.inputValue(`#f-${name}_current_A`)), undo: await v.page.locator(`#f-${name}_current_A-undo`).count() };
+    };
+    const mode = async (value: string) => { await tab('Options'); await v.page.selectOption('#f-channel_mode', value); };
+
+    await mode('0');
+    assert.deepEqual(await current('charge'), { value: 30, undo: 0 });
+    assert.deepEqual(await current('discharge'), { value: 30, undo: 0 });
+    await v.page.click('#review');
+    const changes = await v.page.locator('body').innerText();
+    assert.match(changes, /Charge current\s+50\.00 A\s+30\.00 A/);
+    assert.match(changes, /Discharge current\s+40\.00 A\s+30\.00 A/);
+    await v.page.getByRole('button', { name: 'Keep editing' }).click();
+
+    await mode('1');
+    await tab('Charge');
+    await v.page.click('#f-charge_current_A-undo');
+    assert.equal((await current('charge')).value, 50);
+    await tab('Discharge');
+    await v.page.click('#f-discharge_current_A-undo');
+    assert.equal((await current('discharge')).value, 40);
+    await end(v);
+
+    // And the other way: undoing Channel mode back to asynchronous.
+    const w = await editor({ name: 'plain.bak', bytes: syntheticDx12Bak() });
+    await w.page.getByRole('tab', { name: 'Options', exact: true }).click();
+    await w.page.selectOption('#f-channel_mode', '1');
+    for (const name of ['Charge', 'Discharge']) {
+      await w.page.getByRole('tab', { name, exact: true }).click();
+      await type(w, `f-${name.toLowerCase()}_current_A`, '40');
+    }
+    await w.page.getByRole('tab', { name: 'Options', exact: true }).click();
+    await w.page.click('#f-channel_mode-undo');
+    for (const name of ['Charge', 'Discharge']) {
+      await w.page.getByRole('tab', { name, exact: true }).click();
+      assert.equal(Number(await w.page.inputValue(`#f-${name.toLowerCase()}_current_A`)), 30);
+    }
+    await end(w);
+  });
+
   test('starts with nothing open', async () => {
     const v = await editor();
     assert.equal(await v.page.locator('#review').isHidden(), true);

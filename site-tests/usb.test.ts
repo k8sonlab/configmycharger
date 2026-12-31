@@ -2,7 +2,7 @@
 
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { RECORDS_OFFSET, RECORD_SIZE, getField, parseBak } from '../src/core/bak.ts';
+import { RECORDS_OFFSET, RECORD_SIZE, getField, parseBak, setField } from '../src/core/bak.ts';
 import { FIELD_BY_KEY } from '../src/core/fields.ts';
 import { importSnapshot, snapshotToBak } from '../src/core/usb.ts';
 import { FakeCharger } from '../tests/fake-charger.ts';
@@ -35,6 +35,22 @@ async function changeAndReview(v: Awaited<ReturnType<typeof read>>): Promise<voi
   await v.page.fill('#f-capacity_mAh', '2200');
   await v.page.press('#f-capacity_mAh', 'Tab');
   await v.page.click('#review');
+}
+
+/** Reads the memories with ?amps, then lets channels run as if they were started on the charger. */
+async function running(memory: [string, number][], channels: [at: number, run: number, current: number, mV: number][]) {
+  const fake = new FakeCharger();
+  const bak = parseBak(fake.bak);
+  for (const [key, value] of [['cells', 1], ['channel_mode', 0], ...memory] as [string, number][]) setField(bak, 1, key, value);
+  fake.bak = bak.bytes;
+  const v = await visit();
+  await plugIn(v.page, fake);
+  await v.page.goto(`${SITE}/editor.html?amps`);
+  await v.page.click('#connect');
+  await v.page.click('#read-memories');
+  await v.page.click('#live-tab');
+  for (const [at, run, current, mV] of channels) { fake.input.set(at + 4, current & 0xffff); fake.input.set(at + 6, mV); fake.input.set(at + 55, run); }
+  return { ...v, fake };
 }
 
 describe('USB in the browser', () => {
@@ -237,6 +253,36 @@ describe('over the network', () => {
       await v.page.locator('#notice', { hasText: 'own network' }).waitFor();
     }
     assert.deepEqual(v.signIns, []);
+    await end(v);
+  });
+
+  test('a charge started on the charger gets a new current, once the person names the memory', async () => {
+    const v = await running([['charge_current_A', 0.5]], [[0x200, 7, 50, 3900]]);
+    v.fake.limits = [50, 4200];
+    await v.page.selectOption('#pick-memory-2', '1');
+    assert.equal(await v.page.inputValue('#pick-kind-2'), 'charge');
+    await v.page.click('#pick-go-2');
+    await v.page.fill('#amps-value-2', '0.3');
+    await v.page.click('#amps-go-2');
+    await v.page.locator('#amps-note-2', { hasText: 'followed: 0.30 A' }).waitFor({ timeout: 30_000 });
+    assert.deepEqual(v.fake.limits, [30, 4200]);
+    await end(v);
+  });
+
+  test('a regen output gets a new current and voltage limit', async () => {
+    const v = await running([['regen_mode', 2], ['regen_voltage_limit_V', 13.5], ['regen_current_limit_A', 0.5]],
+      [[0x100, 13, -100, 3900], [0x200, 38, 45, 12000]]);
+    v.fake.limits = [50, 13500];
+    await v.page.locator('#pick-2').waitFor();
+    assert.equal(await v.page.inputValue('#pick-kind-2'), 'output');
+    await v.page.selectOption('#pick-memory-2', '1');
+    await v.page.click('#pick-go-2');
+    await v.page.fill('#amps-value-2', '0.2');
+    await v.page.fill('#amps-volts-2', '12.6');
+    await v.page.click('#amps-go-2');
+    await v.page.locator('#amps-note-2', { hasText: 'followed: 0.20 A' }).waitFor({ timeout: 30_000 });
+    assert.deepEqual(v.fake.limits, [20, 12600]);
+    await v.page.locator('section.channel').nth(1).screenshot({ path: process.env['SHOT'] ?? '/dev/null', type: 'png' });
     await end(v);
   });
 });
