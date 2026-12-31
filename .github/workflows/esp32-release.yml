@@ -77,11 +77,22 @@ jobs:
           mkdir newest
           cp out/*-full.bin newest/icharger-bridge-esp32s3-full.bin
           cp out/*-update.bin newest/icharger-bridge-esp32s3-update.bin
+          # A run of an older commit, started again after a newer version came out, leaves esp32-latest as it is.
           title="ESP32 bridge, newest files ($VERSION)"
-          gh release view esp32-latest >/dev/null 2>&1 ||
+          current=
+          if gh release view esp32-latest >/dev/null 2>&1; then
+            current=$(gh release view esp32-latest --json name --jq .name | sed -n 's/.*(\([0-9][0-9.]*\))$/\1/p')
+          else
             gh release create esp32-latest --target "$GITHUB_SHA" --prerelease --latest=false --title "$title" --notes-file notes.md
-          gh release upload esp32-latest newest/* --clobber
-          gh release edit esp32-latest --title "$title" --notes-file notes.md
+          fi
+          if [ "$(printf '%s\n' "$current" "$VERSION" | sort -V | tail -n 1)" = "$VERSION" ]; then
+            gh release upload esp32-latest newest/* --clobber
+            # The tag moves along, so that the release's source and README are those of its files.
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/esp32-latest" -f sha="$GITHUB_SHA" -F force=true >/dev/null
+            gh release edit esp32-latest --title "$title" --notes-file notes.md
+          else
+            echo "::notice::esp32-latest stays at $current, which is newer than $VERSION."
+          fi
           # Last, because this release is what says that the version is done.
           gh release create "esp32-v$VERSION" out/* --target "$GITHUB_SHA" --prerelease --latest=false \
             --title "ESP32 bridge $VERSION" --notes-file notes.md
