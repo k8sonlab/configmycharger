@@ -162,7 +162,7 @@ static void page_start(httpd_req_t *req) {
 /** Says when the time server does not answer. It is asked again every hour, so three hours mean it stopped. */
 static void time_warning(httpd_req_t *req) {
   int age = app_time_age();
-  if (age >= 0 && age < 3 * 3600) return;
+  if (wifi_connected() && age >= 0 && age < 3 * 3600) return;
   chunk(req, "<p class=care role=status>");
   if (!wifi_connected())
     chunk(req, "Time not synced: there is no Wi-Fi yet.");
