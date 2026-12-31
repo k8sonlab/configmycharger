@@ -40,6 +40,15 @@ test('Modify: a regen output goes by the memory\u2019s regenerative limits', () 
   assert.deepEqual([out.direction, out.max, out.mv, out.floorMV, out.ceilingMV, out.cells], ['output', 5, 13500, 2000, 13500, 1]);
 });
 
+test('Modify: the battery and the status of the run have to fit', () => {
+  const { bak, slot } = lipo();
+  assert.match(modifyPlan(bak, slot, 'charge', { ...at(1), cellsMV: [3800, 3800] }) as string, /shows 2 cells/);
+  setField(bak, slot, 'cells', 4);
+  assert.match(modifyPlan(bak, slot, 'charge', { ...at(1), cellsMV: [] }) as string, /does not fit a LiPo battery with 4 cells/);
+  setField(bak, slot, 'cells', 3);
+  assert.match(modifyPlan(bak, slot, 'charge', { ...at(1), run: 38 }) as string, /not charging/);
+});
+
 test('Modify: refused without the memory, the direction or the regenerative mode that it needs', () => {
   const { bak, slot } = lipo();
   assert.match(modifyPlan(bak, slot, 'output', at(1)) as string, /does not discharge into the other channel/);

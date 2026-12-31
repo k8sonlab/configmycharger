@@ -536,6 +536,7 @@ function showAmps(own: LiveChannel, n: number, c: ChannelStatus): void {
   byId(`amps-label-${n}`).textContent = `${direction === 'output' ? 'Output' : direction === 'charge' ? 'Charge' : 'Discharge'} current of CH-${n} (A)`;
   amperes.max = String(amps.max);
   volts.hidden = byId(`amps-volts-label-${n}`).hidden = !volted;
+  volts.disabled = !volted; // a hidden box would still be checked, and hold the form back
   byId(`amps-volts-label-${n}`).textContent = direction === 'output' ? `Output voltage limit of CH-${n} (V)` : `Discharge CH-${n} to (V per cell)`;
   volts.min = String(amps.floorMV / 1000);
   volts.max = String(amps.ceilingMV / 1000);

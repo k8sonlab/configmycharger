@@ -1229,7 +1229,7 @@ test('USB amps: a regen output is refused without the discharge, above the memor
 });
 
 test('USB amps: a regen output that turns round or passes its voltage is stopped', async () => {
-  for (const [at, value, message] of [[0x204, 0x10000 - 45, /charges|discharg/], [0x206, 15000, /voltage is 15\.00 V/]] as const) {
+  for (const [at, value, message] of [[0x204, 0x10000 - 45, /turned round/], [0x204, 0x10000 - 5, /turned round, to -0\.05 A/], [0x206, 15000, /voltage is 15\.00 V/]] as const) {
     const { fake, change } = await regen();
     const send = fake.send.bind(fake);
     fake.send = (q) => { if (fake.modified) fake.input.set(at, value); return send(q); };

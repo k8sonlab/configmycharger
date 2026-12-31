@@ -42,18 +42,23 @@ export function modifyPlan(bak: Bak, slot: number, kind: RunKind, now: ChannelSt
     return { direction: 'output', now: max, max, mv, floorMV: Math.round(min! * 1000), ceilingMV: mv, cells: 1, minV: 0, maxV: (mv * 1.02) / 1000 + 0.5 };
   }
   const direction = kind !== 'storage' ? kind : now.currentA > 0 ? 'charge' : 'discharge';
-  if (direction === 'charge' ? now.currentA <= 0 : now.currentA >= 0) return `This channel is not ${direction === 'charge' ? 'charging' : 'discharging'}`;
+  if (now.run !== (direction === 'charge' ? 7 : 13) || (direction === 'charge' ? now.currentA <= 0 : now.currentA >= 0)) return `This channel is not ${direction === 'charge' ? 'charging' : 'discharging'}`;
   const plan = planStart(bak, slot, direction, now);
   const count = cells || plan.cells;
   if (!count) return 'The number of cells is not known. Connect a balance lead, or change it on the charger';
   const key = kind === 'storage' ? 'storage_mV' : kind === 'charge' ? 'full_charge_mV' : 'discharge_cutoff_mV';
   const mv = value(key);
   const max = value(direction === 'charge' ? 'charge_current_A' : 'discharge_current_A');
-  const range = VOLTAGES.discharge[type]!;
+  const range = VOLTAGES.discharge[type]!, top = VOLTAGES.charge[type]!.max + 50;
+  // The registers cannot tell a memory for another number of cells apart, so the battery has to fit it.
+  const lead = now.cellsMV;
+  if (count > 1 && lead.length > 0 && lead.length !== count) return `The balance lead shows ${lead.length} cells, but this memory is for ${count}`;
+  const cell = (now.outputV * 1000) / count;
+  if (cell < range.min || cell > top) return `${now.outputV.toFixed(2)} V does not fit a ${type} battery with ${count} cell${count > 1 ? 's' : ''}`;
   // Only the voltage a discharge ends at may be changed, and never to below the memory's.
   return {
     direction, now: max, max, mv, floorMV: mv, ceilingMV: kind === 'discharge' ? range.max : mv, cells: count,
     minV: direction === 'charge' ? 0 : (count * (range.min - 100)) / 1000,
-    maxV: (count * (VOLTAGES.charge[type]!.max + 50)) / 1000,
+    maxV: (count * top) / 1000,
   };
 }

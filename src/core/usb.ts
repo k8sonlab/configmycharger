@@ -650,6 +650,8 @@ export class UsbCharger {
     const amperes = (c: ChannelStatus) => sign * c.currentA;
     const wrongWith = (c: ChannelStatus) => {
       const limits: Limits = { chargeA: sign > 0 ? higher : 0, dischargeA: sign < 0 ? higher : 0, maxV };
+      // Any current the other way round, beyond the noise of a reading: beyond() allows 0.1 A of it.
+      if (program === 'output' && amperes(c) < -0.02) return `the output current turned round, to ${c.currentA.toFixed(2)} A`;
       return beyond(limits, c) ?? (c.outputV < minV ? `the voltage is down to ${c.outputV.toFixed(2)} V` : null);
     };
     let ordered = false;
