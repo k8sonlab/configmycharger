@@ -98,29 +98,24 @@ describe('install and offline', () => {
     await page.context().close();
   });
 
-  test('an alert is shown by the worker, and remembers the window it came from', async () => {
+  test('an alert goes through the worker\u2019s registration, and remembers the window it came from', async () => {
     const { page, problems } = await installed('/help.html');
-    // Whether a test machine can put a notification on a screen varies, so the worker's call is noted instead.
-    const worker = page.context().serviceWorkers()[0]!;
-    await worker.evaluate(() => {
-      const scope = self as unknown as { shown: unknown[]; registration: { showNotification: unknown } };
-      scope.shown = [];
-      scope.registration.showNotification = async (title: string, options: { tag: string; data: unknown }) => { scope.shown.push({ title, tag: options.tag, from: options.data }); };
+    // Whether a test machine can put a notification on a screen varies, so the call is noted instead.
+    await page.addInitScript(() => {
+      const shown: unknown[] = [];
+      Object.assign(window, { shown });
+      Object.defineProperty(Notification, 'permission', { get: () => 'granted' });
+      ServiceWorkerRegistration.prototype.showNotification = async (title, options) => { shown.push({ title, tag: options?.tag, from: options?.data }); };
     });
-    await page.addInitScript(() => Object.defineProperty(Notification, 'permission', { get: () => 'granted' }));
     await plugIn(page);
     await page.goto(`${site}/manage.html`);
     await page.click('#connect');
     await page.check('#alerts-on');
-    let shown: { title: string; tag: string; from: unknown }[] = [];
-    for (let i = 0; i < 100 && !shown.length; i++) {
-      await page.waitForTimeout(100);
-      shown = await worker.evaluate(() => (self as unknown as { shown: typeof shown }).shown);
-    }
-    const [first] = shown;
+    await page.waitForFunction(() => (window as unknown as { shown: unknown[] }).shown.length > 0);
+    const [first] = await page.evaluate(() => (window as unknown as { shown: { title: string; tag: string; from: unknown }[] }).shown);
     assert.equal(first?.title, 'Alerts are on');
-    assert.ok(typeof first.from === 'string' && first.from.length > 0);
-    assert.equal(first.tag, `${first.from} alerts-on`);
+    assert.match(first.tag, /^\w+ alerts-on$/);
+    assert.ok(typeof first.from === 'string' && first.from.length > 0, 'the worker named the window');
     assert.deepEqual(problems, []);
     await page.context().close();
   });

@@ -74,13 +74,9 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(answer(event));
 });
 
-// Alerts (web/alerts.ts). Android's installed app shows notifications only from here, and each one remembers its window.
+// Alerts (web/alerts.ts) are shown by the page. It asks which window it is, to have a tap bring it forward.
 self.addEventListener('message', (event) => {
-  const { alert } = event.data ?? {};
-  if (!alert) return;
-  const from = event.source.id;
-  // The tag too: an alert takes the place of an older one of its own window only, not of another charger's.
-  event.waitUntil(self.registration.showNotification(alert.title, { ...alert.options, tag: `${from} ${alert.options.tag}`, data: from }));
+  if (event.data === 'who') event.ports[0]?.postMessage(event.source.id);
 });
 
 // A tap on an alert brings the window it came from forward, or another one if that is closed. None is loaded again.

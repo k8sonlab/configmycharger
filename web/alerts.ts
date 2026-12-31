@@ -48,13 +48,27 @@ const SIGNALS: Readonly<Record<AlertKind, { times: number; hz: number; vibrate: 
   lost: { times: 3, hz: 330, vibrate: [500, 200, 500] },
 };
 
-// The installed app on Android shows notifications only through the service worker.
+const WINDOW = Math.random().toString(36).slice(2); // so that two windows do not replace each other's alerts
+const WORKER_MS = 10_000; // a first visit's worker is still being set up
+const ANSWER_MS = 1000;
+
+const within = <T>(ms: number, promise: Promise<T>) => Promise.race([promise, new Promise<undefined>((resolve) => setTimeout(resolve, ms, undefined))]);
+
+/** The id the worker knows this window by, for a tap. None from a worker of an earlier release. */
+const windowId = (worker: ServiceWorker) => within(ANSWER_MS, new Promise<string>((resolve) => {
+  const channel = new MessageChannel();
+  channel.port1.onmessage = ({ data }: MessageEvent<string>) => resolve(data);
+  worker.postMessage('who', [channel.port2]);
+}));
+
+// The installed app on Android shows notifications only through the service worker's registration.
 async function show(title: string, body: string, tag: string): Promise<void> {
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
-  const options = { body, tag, renotify: true, icon: './icons/icon-192.png' };
-  const worker = await navigator.serviceWorker?.getRegistration().catch(() => undefined); // refused where blocked
-  // The worker shows it, so that it can note which window it came from: a tap then brings that one forward.
-  if (worker?.active) worker.active.postMessage({ alert: { title, options } });
+  const options = { body, tag: `${WINDOW} ${tag}`, renotify: true, icon: './icons/icon-192.png' };
+  const workers = navigator.serviceWorker;
+  let registration = await workers?.getRegistration().catch(() => undefined); // refused where blocked
+  if (registration && !registration.active) registration = await within(WORKER_MS, workers.ready);
+  if (registration?.active) await registration.showNotification(title, { ...options, data: await windowId(registration.active) });
   else new Notification(title, options);
 }
 
