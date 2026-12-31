@@ -9,7 +9,7 @@ export const manifest = (name: string) => JSON.stringify({
   name,
   short_name: name.length > 12 ? 'My Charger' : name,
   description: 'Edit the battery memories of a Junsi iCharger, from a backup file or over USB. Works offline.',
-  start_url: './editor.html',
+  start_url: './manage.html',
   scope: './',
   display: 'standalone',
   background_color: '#eef1f3',

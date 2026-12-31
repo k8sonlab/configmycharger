@@ -29,7 +29,7 @@ function esp32Version(): string {
 }
 
 // The published page may load its own files, plus the visit counter's image on the pages that count (web/count.ts).
-// connect-src 'none' and form-action 'none' stay, which backs up the "files are never uploaded" promise. Only the editor
+// connect-src 'none' and form-action 'none' stay, which backs up the "files are never uploaded" promise. Only the Manage page
 // may open ws://, for a bridge on the own network (web/net.ts). From https, browsers allow that to no other addresses.
 const csp = (images: string, connect: string) => `default-src 'none'; script-src 'self'; style-src 'self'; img-src ${images}; manifest-src 'self'; connect-src ${connect}; form-action 'none'; base-uri 'none'`;
 const COUNTER = 'https://k8sonlab.goatcounter.com/count';
@@ -40,7 +40,10 @@ const SITE = 'Config My Charger';
 /** The name of the ESP32 bridge. Pages write it as %BRIDGE%. */
 const BRIDGE = 'Bridge My Charger';
 
-const PAGES = [['./', 'Home'], ['./editor.html', 'Editor'], ['./help.html', 'Guide'], ['./manual.html', 'Manual'], ['./bridge.html', 'Bridge'], ['./downloads.html', 'Downloads']] as const;
+/** The name of the page that works on a charger or its backup. Pages write it as %MANAGE%. */
+const MANAGE = 'Manage charger';
+
+const PAGES = [['./', 'Home'], ['./help.html', 'Guide'], ['./manual.html', 'Manual'], ['./bridge.html', 'Bridge'], ['./downloads.html', 'Downloads']] as const;
 
 const reference = settingsReference();
 
@@ -54,6 +57,8 @@ function shared(html: string, path: string): string {
   const nav = `<nav class="site" aria-label="Site">
     ${links}
   </nav>`;
+  // Apart from the other pages and last in the header, so that it stands out.
+  const manage = `<a class="button primary manage" href="./manage.html"${here === './manage.html' ? ' aria-current="page"' : ''}>%MANAGE%</a>`;
   const header = `<header class="top">
   <a class="brand home" href="./"><strong>%SITE%</strong></a>
   ${nav}
@@ -62,12 +67,13 @@ function shared(html: string, path: string): string {
     <option value="light">Theme: Light</option>
     <option value="dark">Theme: Dark</option>
   </select>
+  ${manage}
 </header>`;
   const footer = `<footer>
   <p><strong>%SITE%</strong> by K8sOnLab &copy; 2026 &middot; Independent, free and open-source project. <strong>Not affiliated with or endorsed by Junsi or iCharger.</strong> Use at your own risk.</p>
   <p><a href="https://github.com/k8sonlab/icharger-dx-editor" rel="noreferrer">Source code</a> &middot; AGPL-3.0 &middot; Version ${VERSION}</p>
 </footer>`;
-  return html.replace('%TELEGRAM%', () => telegram).replace('%REFERENCE%', reference).replace('%HEADER%', header).replace('%NAV%', nav).replace('%FOOTER%', footer).replaceAll('%BRIDGE%', BRIDGE).replaceAll('%SITE%', SITE).replaceAll('%ESP32%', esp32Version());
+  return html.replace('%TELEGRAM%', () => telegram).replace('%REFERENCE%', reference).replace('%HEADER%', header).replace('%NAV%', `${nav}\n  ${manage}`).replace('%FOOTER%', footer).replaceAll('%MANAGE%', MANAGE).replaceAll('%BRIDGE%', BRIDGE).replaceAll('%SITE%', SITE).replaceAll('%ESP32%', esp32Version());
 }
 
 export default defineConfig({
@@ -78,7 +84,7 @@ export default defineConfig({
     name: 'csp',
     apply: 'build',
     transformIndexHtml: (_html, { path }) => {
-      const content = csp(path.endsWith('capture.html') ? "'self'" : `'self' ${COUNTER}`, path.endsWith('editor.html') ? 'ws:' : "'none'");
+      const content = csp(path.endsWith('capture.html') ? "'self'" : `'self' ${COUNTER}`, path.endsWith('manage.html') ? 'ws:' : "'none'");
       return [{ tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content }, injectTo: 'head-prepend' }];
     },
   }, {
@@ -99,6 +105,6 @@ export default defineConfig({
   define: { __APP_VERSION__: JSON.stringify(VERSION) },
   build: {
     outDir: '../dist', emptyOutDir: true, target: 'es2022', modulePreload: { polyfill: false },
-    rolldownOptions: { input: ['index', 'editor', 'manual', 'bridge', 'icharger2mqtt', 'downloads', 'help', 'capture'].map((page) => fileURLToPath(new URL(`./web/${page}.html`, import.meta.url))) },
+    rolldownOptions: { input: ['index', 'manage', 'editor', 'manual', 'bridge', 'icharger2mqtt', 'downloads', 'help', 'capture'].map((page) => fileURLToPath(new URL(`./web/${page}.html`, import.meta.url))) },
   },
 });

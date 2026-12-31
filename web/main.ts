@@ -1922,7 +1922,7 @@ function render(): void {
   byId('actions').hidden = !s;
   // Leaving the page would drop edits, the USB connection and recorded runs, so then the site's menu opens a new tab.
   const busy = !!s || !!connection || !!savedRuns();
-  for (const link of document.querySelectorAll<HTMLAnchorElement>('a.home, nav.site a')) {
+  for (const link of document.querySelectorAll<HTMLAnchorElement>('a.home, nav.site a, a.manage')) {
     link.target = busy ? '_blank' : '';
     link.rel = busy ? 'noopener' : '';
   }

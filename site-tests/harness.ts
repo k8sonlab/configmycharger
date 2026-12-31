@@ -23,7 +23,7 @@ export interface Visit {
 let browser: Browser;
 
 export async function startBrowser(): Promise<void> {
-  assert.ok(existsSync(`${DIST}/editor.html`), 'Build the site first: npm run test:site does it');
+  assert.ok(existsSync(`${DIST}/manage.html`), 'Build the site first: npm run test:site does it');
   browser = await chromium.launch();
 }
 

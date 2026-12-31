@@ -84,11 +84,11 @@ describe('install and offline', () => {
   test('after one visit, the pages and the editor open without a network', async () => {
     const { page, problems } = await installed('/');
     network = 'down';
-    for (const path of ['/editor.html', '/help.html', '/help', '/manual.html', '/bridge.html', '/downloads.html', '/']) {
+    for (const path of ['/manage.html', '/help.html', '/help', '/editor.html', '/manual.html', '/bridge.html', '/downloads.html', '/']) {
       const response = await page.goto(`${site}${path}`);
       assert.equal(response?.status(), 200, path);
     }
-    await page.goto(`${site}/editor.html?trial`);
+    await page.goto(`${site}/manage.html?trial`);
     await page.getByRole('button', { name: 'Try it with DX8 defaults' }).click();
     await page.locator('#app .editor').waitFor();
     await page.goto(`${site}/help.html`);
@@ -98,7 +98,7 @@ describe('install and offline', () => {
   });
 
   test('a network that does not answer does not keep a stored page waiting', async () => {
-    const { page } = await installed('/editor.html');
+    const { page } = await installed('/manage.html');
     network = 'stalled';
     await page.reload({ timeout: 30_000 });
     await page.getByRole('button', { name: 'Try it with DX8 defaults' }).waitFor();
@@ -107,7 +107,7 @@ describe('install and offline', () => {
 
   for (const [what, how] of [['stops arriving', 'half'], ['breaks off', 'cut']] as const) {
     test(`a page that ${what} halfway is taken from the stored copy`, async () => {
-      const { page } = await installed('/editor.html');
+      const { page } = await installed('/manage.html');
       network = how;
       await page.reload({ timeout: 30_000 });
       await page.getByRole('button', { name: 'Try it with DX8 defaults' }).waitFor();
@@ -127,8 +127,8 @@ describe('install and offline', () => {
 
   test('a stored page still has its scripts after the server has dropped them', async () => {
     cacheControl = 'no-store'; // or the browser's own cache would still have them
-    const { page, problems } = await installed('/editor.html');
-    for (const [, path] of readFileSync(`${DIST}/editor.html`, 'utf8').matchAll(/(?:src|href)="\.\/(assets\/[^"]+)"/g)) gone.add(path!);
+    const { page, problems } = await installed('/manage.html');
+    for (const [, path] of readFileSync(`${DIST}/manage.html`, 'utf8').matchAll(/(?:src|href)="\.\/(assets\/[^"]+)"/g)) gone.add(path!);
     assert.ok(gone.size > 0);
     await page.reload();
     await page.getByRole('button', { name: 'Try it with DX8 defaults' }).click();

@@ -11,7 +11,7 @@ after(stopBrowser);
 
 async function editor(file?: { name: string; bytes: Uint8Array }): Promise<Visit> {
   const v = await visit();
-  await v.page.goto(`${SITE}/editor.html`);
+  await v.page.goto(`${SITE}/manage.html`);
   if (file) {
     await v.page.setInputFiles('#file', upload(file.name, file.bytes));
     await v.page.locator('.memories').waitFor();

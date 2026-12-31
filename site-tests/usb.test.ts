@@ -14,7 +14,7 @@ after(stopBrowser);
 async function connect(fake = new FakeCharger()): Promise<Visit & { fake: FakeCharger; unplug: () => Promise<void> }> {
   const v = await visit();
   const usb = await plugIn(v.page, fake);
-  await v.page.goto(`${SITE}/editor.html`);
+  await v.page.goto(`${SITE}/manage.html`);
   await v.page.click('#connect');
   return { ...v, ...usb };
 }
@@ -45,7 +45,7 @@ async function running(memory: [string, number][], channels: [at: number, run: n
   fake.bak = bak.bytes;
   const v = await visit();
   await plugIn(v.page, fake);
-  await v.page.goto(`${SITE}/editor.html?amps`);
+  await v.page.goto(`${SITE}/manage.html?amps`);
   await v.page.click('#connect');
   await v.page.click('#read-memories');
   await v.page.click('#live-tab');
@@ -159,7 +159,7 @@ describe('USB in the browser', () => {
   test('a browser without WebHID says so', async () => {
     const v = await visit();
     await v.page.addInitScript(() => { delete (Navigator.prototype as unknown as { hid?: unknown }).hid; });
-    await v.page.goto(`${SITE}/editor.html`);
+    await v.page.goto(`${SITE}/manage.html`);
     assert.equal(await v.page.locator('#connect').isDisabled(), true);
     assert.match(await v.page.textContent('#usb-status') ?? '', /Needs Chrome or Edge/);
     await v.page.goto(`${SITE}/capture.html`);
@@ -206,7 +206,7 @@ async function bridge(fake = new FakeCharger()) {
       })();
     });
   });
-  await v.page.goto(`${SITE}/editor.html`);
+  await v.page.goto(`${SITE}/manage.html`);
   const signIn = async (password: string) => {
     await v.page.fill('#bridge-address', '192.168.1.50');
     await v.page.fill('#bridge-password', password);
