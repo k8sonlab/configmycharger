@@ -76,14 +76,18 @@ static void input(httpd_req_t *req, const char *label, const char *name, const c
 
 // The colours, cards and buttons of icharger-editor.k8sonlab.eu (web/style.css). Everything is in the page, with the
 // device's own fonts, so it also works on the setup network, which has no internet.
+// The dark colours, for a dark system unless Light is chosen, and for when Dark is chosen.
+#define DARK "color-scheme:dark;--bg:#11171b;--panel:#1a2329;--ink:#e3eaee;--soft:#9fb0ba;--line:#33424b;--accent:#55c3d6;" \
+  "--on-accent:#08262c;--pick:#20393f;--warm:#f0b454;--warm-bg:#33291a"
+
 static const char STYLE[] =
   "<style>:root{color-scheme:light dark;--bg:#eef1f3;--panel:#fff;--ink:#17232b;--soft:#53646f;--line:#cfd8dd;--accent:#0b6e7f;"
   "--on-accent:#fff;--pick:#dcecef;--warm:#8a5200;--warm-bg:#fff5e2;font:16px/1.45 system-ui,-apple-system,\"Segoe UI\",Roboto,sans-serif}"
-  "@media(prefers-color-scheme:dark){:root{--bg:#11171b;--panel:#1a2329;--ink:#e3eaee;--soft:#9fb0ba;--line:#33424b;--accent:#55c3d6;"
-  "--on-accent:#08262c;--pick:#20393f;--warm:#f0b454;--warm-bg:#33291a}}"
+  "@media(prefers-color-scheme:dark){:root:not([data-theme=light]){" DARK "}}"
+  ":root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{" DARK "}"
   "*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink)}"
   "header{display:flex;flex-wrap:wrap;gap:.3rem .7rem;align-items:center;padding:.7rem 1.25rem;background:var(--panel);border-bottom:1px solid var(--line)}"
-  "header svg{width:2rem;height:2rem;fill:var(--accent)}header span{color:var(--soft);overflow-wrap:anywhere}"
+  "header svg{width:2rem;height:2rem;fill:var(--accent)}header span{color:var(--soft);overflow-wrap:anywhere}header select{width:auto;margin:0 0 0 auto}"
   "main{display:grid;grid-template-columns:minmax(0,1fr);gap:1rem;max-width:36rem;margin:0 auto;padding:1.25rem}"
   "h1,h2,p{margin:0}h1{font-size:1.1rem}h2{font-size:1.05rem}a{color:var(--accent)}"
   "section,fieldset{display:grid;grid-template-columns:minmax(0,1fr);gap:.7rem;margin:0;padding:1.1rem 1.2rem;min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:10px}"
@@ -99,6 +103,13 @@ static const char STYLE[] =
   ".state.off{border:1px dashed var(--line);background:none;color:var(--soft)}"
   ".note{color:var(--soft);font-size:.9rem}.care{padding:.6rem .8rem;border-radius:6px;background:var(--warm-bg);color:var(--warm);font-size:.9rem}"
   "</style>";
+
+// Light, dark, or as the system has it, like web/theme.ts. The choice stays in this browser. It is applied before
+// the page is drawn.
+static const char THEME[] =
+  "<script>function theme(v){const d=document.documentElement.dataset;if(v=='light'||v=='dark')d.theme=v;else delete d.theme}"
+  "function choose(v){theme(v);try{localStorage.setItem('theme',v)}catch(e){}}"
+  "let chosen='auto';try{chosen=localStorage.getItem('theme')||chosen}catch(e){}theme(chosen)</script>";
 
 // The icon of the site (web/public/icon.svg).
 static const char ICON[] =
@@ -119,11 +130,14 @@ static esp_err_t page(httpd_req_t *req) {
   httpd_resp_set_type(req, "text/html; charset=utf-8");
   chunk(req, "<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content=\"width=device-width,initial-scale=1\"><title>iCharger bridge</title>");
   chunk(req, STYLE);
+  chunk(req, THEME);
   chunk(req, "<header>");
   chunk(req, ICON);
   chunk(req, "<h1>iCharger bridge</h1><span>");
   escaped(req, config.name);
-  chunk(req, "</span></header><main><section><h2>Status</h2><dl>");
+  chunk(req, "</span><select id=theme aria-label=\"Light or dark mode\" onchange=choose(this.value)><option value=auto>Theme: Auto</option>"
+    "<option value=light>Theme: Light</option><option value=dark>Theme: Dark</option></select></header>"
+    "<script>document.getElementById('theme').value=chosen=='light'||chosen=='dark'?chosen:'auto'</script><main><section><h2>Status</h2><dl>");
   status(req, "Wi-Fi", wifi_connected() ? "connected" : "not connected", wifi_connected());
   status(req, "MQTT", !config.mqtt ? "off" : mqtt_connected() ? "connected" : "not connected", config.mqtt && mqtt_connected());
   status(req, "Charger", app_charger_text(), strcmp(app_charger_text(), "none") && strcmp(app_charger_text(), "not answering"));
