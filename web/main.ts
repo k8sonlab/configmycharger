@@ -88,7 +88,7 @@ interface Picked { slot: number; kind: RunKind; cells: number /* counted at a st
 interface Amps extends ModifyPlan { note: string /* about the last change; the form is drawn anew with the page */ }
 
 /** What the Live tab knows of a channel. `busy`: an order was given and its result is awaited. */
-interface LiveChannel { picked?: Picked | undefined; amps?: Amps | undefined; seen: Seen | null; busy: 'start' | 'stop' | 'clear' | 'amps' | null; problem: string; now: ChannelStatus | null; job: string /* what was started from here */; cells: string /* set in its memory */; reply: string /* to the last question */ }
+interface LiveChannel { picked?: Picked | undefined; amps?: Amps | undefined; seen: Seen | null; busy: 'start' | 'stop' | 'clear' | 'amps' | null; problem: string; now: ChannelStatus | null; job: string /* what was started from here */; cells: string /* set in its memory */; reply: string /* to the last question */; errorTold?: boolean /* an alert for an error, since the last order */ }
 interface Connection {
   usb: UsbCharger;
   bridge?: Bridge; // through a bridge, not a cable
@@ -582,6 +582,7 @@ async function changeAmps(index: number, amperes: string, volts: string): Promis
   if (to === amps.now && toMV === amps.mv) return;
   const what = `${to} A${toMV === amps.mv ? '' : ` and ${toMV / 1000} V${amps.direction === 'output' ? '' : ' per cell'}`}`;
   own.busy = 'amps';
+  own.errorTold = false;
   own.problem = '';
   (byId(`amps-go-${n}`) as HTMLButtonElement).disabled = true;
   const say = (text: string) => {
@@ -615,7 +616,7 @@ async function changeAmps(index: number, amperes: string, volts: string): Promis
         : `CH-${n} may be running. Stop it with the button on the charger. ${error.message}.`;
     if (error instanceof StartError) {
       // As after a start: the stop takes an error off the charger, maybe before it was read.
-      if (own.busy === 'amps') alertPerson('error', `CH-${n}: the change went wrong`, own.problem, `channel-${n}`);
+      if (own.busy === 'amps' && connection === mine && !own.errorTold) alertPerson('error', `CH-${n}: the change went wrong`, own.problem, `channel-${n}`);
       own.picked = own.amps = undefined;
       if (error.stopped) own.seen = { state: 'stopped', since: Date.now(), at: Date.now() };
     }
@@ -641,6 +642,7 @@ function showChannel(mine: Connection, index: number, c: ChannelStatus): void {
   const before = own.seen?.state;
   const ended = endedBy(own.now, c);
   if (ended === 'finished') alertPerson('finished', `CH-${n} finished`, `${c.capacityMAh} mAh in ${timeText(c.timeS)}.`, `channel-${n}`);
+  if (ended === 'error') own.errorTold = true;
   if (ended === 'error') alertPerson('error', `CH-${n} stopped with an error`, `${errorText(c.error) || `Error ${c.error}`}. Check the charger.`, `channel-${n}`);
   own.seen = follow(own.seen, c, now);
   own.now = c;
@@ -877,6 +879,7 @@ async function startNow(index: number, slot: number, program: Program, cells: nu
   const plan = planStart(s.original, slot, program, own.now);
   if (plan.problems.length || plan.cells !== cells || own.seen?.state !== 'ready') { checkPanel(index, slot, program); return; }
   own.busy = 'start';
+  own.errorTold = false;
   own.problem = '';
   own.job = `${getDisplayName(s.original, slot).name || '(no name)'}: ${plan.rows.filter(([label]) => /^(Program|Charge to|Bring to|Discharge to)$/.test(label)).map(([label, value]) => (label === 'Program' ? value : `to ${value}`)).join(' ')}`;
   own.cells = plan.counted ? `${plan.cells}S` : plan.rows.find(([label]) => label === 'Cells')?.[1] ?? '';
@@ -904,7 +907,7 @@ async function startNow(index: number, slot: number, program: Program, cells: nu
       : error.stopped ? `CH-${n} was stopped again. ${error.message}.`
         : `CH-${n} may be running. Stop it with the button on the charger. ${error.message}.`;
     // The start was undone by a stop, which also takes an error off the charger before it is read.
-    if (error instanceof StartError && !asked) alertPerson('error', `CH-${n} did not start properly`, own.problem, `channel-${n}`);
+    if (error instanceof StartError && !asked && connection === mine && !own.errorTold) alertPerson('error', `CH-${n} did not start properly`, own.problem, `channel-${n}`);
     if (!mine.usb.usable) {
       if (connection === mine) { disconnect(); alertLost(); }
       if (session) lostCharger(session);
