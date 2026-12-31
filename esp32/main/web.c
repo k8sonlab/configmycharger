@@ -74,58 +74,114 @@ static void input(httpd_req_t *req, const char *label, const char *name, const c
   chunk(req, "\"></label>");
 }
 
+// The colours, cards and buttons of icharger-editor.k8sonlab.eu (web/style.css). Everything is in the page, with the
+// device's own fonts, so it also works on the setup network, which has no internet.
+// The dark colours, for a dark system unless Light is chosen, and for when Dark is chosen.
+#define DARK "color-scheme:dark;--bg:#11171b;--panel:#1a2329;--ink:#e3eaee;--soft:#9fb0ba;--line:#33424b;--accent:#55c3d6;" \
+  "--on-accent:#08262c;--pick:#20393f;--warm:#f0b454;--warm-bg:#33291a"
+
+static const char STYLE[] =
+  "<style>:root{color-scheme:light dark;--bg:#eef1f3;--panel:#fff;--ink:#17232b;--soft:#53646f;--line:#cfd8dd;--accent:#0b6e7f;"
+  "--on-accent:#fff;--pick:#dcecef;--warm:#8a5200;--warm-bg:#fff5e2;font:16px/1.45 system-ui,-apple-system,\"Segoe UI\",Roboto,sans-serif}"
+  "@media(prefers-color-scheme:dark){:root:not([data-theme=light]){" DARK "}}"
+  ":root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{" DARK "}"
+  "*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink)}"
+  "header{display:flex;flex-wrap:wrap;gap:.3rem .7rem;align-items:center;padding:.7rem 1.25rem;background:var(--panel);border-bottom:1px solid var(--line)}"
+  "header svg{width:2rem;height:2rem;fill:var(--accent)}header span{color:var(--soft);overflow-wrap:anywhere}header select{width:auto;margin:0 0 0 auto}"
+  "main{display:grid;grid-template-columns:minmax(0,1fr);gap:1rem;max-width:36rem;margin:0 auto;padding:1.25rem}"
+  "h1,h2,p{margin:0}h1{font-size:1.1rem}h2{font-size:1.05rem}a{color:var(--accent)}"
+  "section,fieldset{display:grid;grid-template-columns:minmax(0,1fr);gap:.7rem;margin:0;padding:1.1rem 1.2rem;min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:10px}"
+  "legend{float:left;width:100%;padding:0;font-weight:600;font-size:1.05rem}legend+*{clear:both}form{display:grid;grid-template-columns:minmax(0,1fr);gap:1rem}"
+  "label{display:block}input,select,textarea,button{font:inherit;color:inherit}"
+  "input:not([type=checkbox]),select,textarea{display:block;width:100%;margin-top:.2rem;padding:.45rem .6rem;border:1px solid var(--line);border-radius:6px;background:var(--bg)}"
+  "input[type=checkbox]{width:1.1rem;height:1.1rem;accent-color:var(--accent);flex:none;margin:.2rem 0 0}.check{display:flex;gap:.6rem}"
+  "button{justify-self:start;padding:.5rem .9rem;border:1px solid var(--line);border-radius:6px;background:var(--panel);cursor:pointer}button:hover{border-color:var(--accent)}"
+  ".primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:600}"
+  ":focus-visible{outline:3px solid var(--accent);outline-offset:2px}"
+  "dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:.35rem 1rem;margin:0}dt{color:var(--soft)}dd{margin:0;overflow-wrap:anywhere}"
+  ".state{display:inline-block;padding:0 .6rem;border:1px solid var(--accent);border-radius:12px;background:var(--pick);font-size:.9rem}"
+  ".state.off{border:1px dashed var(--line);background:none;color:var(--soft)}"
+  ".note{color:var(--soft);font-size:.9rem}.care{padding:.6rem .8rem;border-radius:6px;background:var(--warm-bg);color:var(--warm);font-size:.9rem}"
+  "</style>";
+
+// Light, dark, or as the system has it, like web/theme.ts. The choice stays in this browser. It is applied before
+// the page is drawn.
+static const char THEME[] =
+  "<script>function theme(v){const d=document.documentElement.dataset;if(v=='light'||v=='dark')d.theme=v;else delete d.theme}"
+  "function choose(v){theme(v);try{localStorage.setItem('theme',v)}catch(e){}}"
+  "let chosen='auto';try{chosen=localStorage.getItem('theme')||chosen}catch(e){}theme(chosen)</script>";
+
+// The icon of the site (web/public/icon.svg).
+static const char ICON[] =
+  "<svg viewBox=\"0 0 32 32\" aria-hidden=true><rect x=3 y=8 width=23 height=16 rx=3 /><rect x=27 y=13 width=3 height=6 rx=1 />"
+  "<path d=\"M16 10l-6 7h4l-1 5 6-7h-4z\" style=\"fill:var(--panel)\"/></svg>";
+
+/** A line of the status list, with its value in a pill: filled when all is well, dashed when it is not. */
+static void status(httpd_req_t *req, const char *what, const char *value, bool good) {
+  chunk(req, "<dt>");
+  chunk(req, what);
+  chunk(req, good ? "</dt><dd><span class=state>" : "</dt><dd><span class=\"state off\">");
+  escaped(req, value);
+  chunk(req, "</span></dd>");
+}
+
 static esp_err_t page(httpd_req_t *req) {
   if (!allowed(req)) return ESP_OK;
   httpd_resp_set_type(req, "text/html; charset=utf-8");
-  chunk(req, "<!doctype html><meta charset=utf-8><meta name=viewport content=\"width=device-width\"><title>iCharger bridge</title>"
-    "<style>body{font:16px system-ui;max-width:32em;margin:1em auto;padding:0 1em}label{display:block;margin:.6em 0}"
-    "input:not([type=checkbox]),textarea{display:block;width:100%;box-sizing:border-box;padding:.4em;font:inherit}button{padding:.5em 1em;font:inherit}</style>"
-    "<h1>iCharger bridge</h1><p>Wi-Fi: ");
-  chunk(req, wifi_connected() ? "connected" : "not connected");
-  chunk(req, "<br>MQTT: ");
-  chunk(req, !config.mqtt ? "off" : mqtt_connected() ? "connected" : "not connected");
-  chunk(req, "<br>Charger: ");
-  escaped(req, app_charger_text());
-  chunk(req, "<br>Version: ");
+  chunk(req, "<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content=\"width=device-width,initial-scale=1\"><title>iCharger bridge</title>");
+  chunk(req, STYLE);
+  chunk(req, THEME);
+  chunk(req, "<header>");
+  chunk(req, ICON);
+  chunk(req, "<h1>iCharger bridge</h1><span>");
+  escaped(req, config.name);
+  chunk(req, "</span><select id=theme aria-label=\"Light or dark mode\" onchange=choose(this.value)><option value=auto>Theme: Auto</option>"
+    "<option value=light>Theme: Light</option><option value=dark>Theme: Dark</option></select></header>"
+    "<script>document.getElementById('theme').value=chosen=='light'||chosen=='dark'?chosen:'auto'</script><main><section><h2>Status</h2><dl>");
+  status(req, "Wi-Fi", wifi_connected() ? "connected" : "not connected", wifi_connected());
+  status(req, "MQTT", !config.mqtt ? "off" : mqtt_connected() ? "connected" : "not connected", config.mqtt && mqtt_connected());
+  status(req, "Charger", app_charger_text(), strcmp(app_charger_text(), "none") && strcmp(app_charger_text(), "not answering"));
+  chunk(req, "<dt>Version</dt><dd>");
   escaped(req, esp_app_get_description()->version);
-  chunk(req, "</p><form method=post action=/read><button>Read memories now</button></form>"
-    "<p>Both channels must be ready. Leave the charger's screen alone while it reads.</p>"
-    "<h2>Settings</h2><form method=post action=/save>");
+  chunk(req, "</dd></dl><form method=post action=/read><button>Read memories now</button></form>"
+    "<p class=note>Both channels must be ready. Leave the charger's screen alone while it reads.</p></section>"
+    "<form method=post action=/save><fieldset><legend>Network</legend>");
   input(req, "Device name, as your router lists it", "name", "text", config.name, DEFAULT_NAME);
   input(req, "Wi-Fi name (2.4 GHz)", "ssid", "text", config.wifi_ssid, "");
   input(req, "Wi-Fi password", "wpass", "password", "", config.wifi_password[0] ? "unchanged" : "");
-  chunk(req, "<label>Send to MQTT <select name=mqtt><option value=on>On</option><option value=off");
+  chunk(req, "</fieldset><fieldset><legend>MQTT</legend><label>Send to MQTT <select name=mqtt><option value=on>On</option><option value=off");
   if (!config.mqtt) chunk(req, " selected");
   chunk(req, ">Off</option></select></label>");
   input(req, "MQTT server", "uri", "text", config.mqtt_uri, "mqtt://192.168.1.10:1883 or mqtts://host:8883");
   input(req, "MQTT user", "muser", "text", config.mqtt_user, "");
   input(req, "MQTT password", "mpass", "password", "", config.mqtt_password[0] ? "unchanged" : "");
   input(req, "Topic prefix", "prefix", "text", config.mqtt_prefix, "icharger");
-  input(req, "Time server (NTP), name or address", "ntp", "text", config.ntp_server, "pool.ntp.org");
   chunk(req, "<label>CA certificate, only for a server with a private one (PEM)<textarea name=ca rows=4>");
   escaped(req, config.mqtt_ca);
   chunk(req, "</textarea></label>");
+  chunk(req, "</fieldset><fieldset><legend>Charger and time</legend>");
+  input(req, "Time server (NTP), name or address", "ntp", "text", config.ntp_server, "pool.ntp.org");
   char seconds[8];
   snprintf(seconds, sizeof seconds, "%d", config.poll_seconds);
   input(req, "Seconds between live values", "poll", "number", seconds, "2");
-  chunk(req, "<label><input type=checkbox name=auto value=1");
+  chunk(req, "<label class=check><input type=checkbox name=auto value=1");
   if (config.auto_read) chunk(req, " checked");
-  chunk(req, "> Also read the memories when a charger is plugged in and idle</label>");
-  chunk(req, "<label><input type=checkbox name=cmds value=1");
+  chunk(req, "><span>Also read the memories when a charger is plugged in and idle</span></label>");
+  chunk(req, "<label class=check><input type=checkbox name=cmds value=1");
   if (config.commands) chunk(req, " checked");
-  chunk(req, "> Take commands from MQTT (stop and clear a channel, read memories, restart). Anyone who can publish to "
-    "your server can then send them</label>");
+  chunk(req, "><span>Take commands from MQTT (stop and clear a channel, read memories, restart). Anyone who can publish to "
+    "your server can then send them</span></label></fieldset><fieldset><legend>This page</legend>");
   input(req, "Password for this page (user: admin, 8 characters or more)", "admin", "password", "", config.admin_password[0] ? "unchanged" : "required");
-  chunk(req, "<button>Save and restart</button></form>"
-    "<h2>Backup</h2><p><a href=/backup>Download the settings</a>. The file holds your Wi-Fi, MQTT and page passwords "
-    "in readable form, so keep it private. This page is plain HTTP, so use it on a network you trust.</p>"
-    "<p><label>Restore from a backup file <input type=file id=file></label><button onclick=restore()>Restore and restart</button></p>"
+  chunk(req, "</fieldset><button class=primary>Save and restart</button></form>"
+    "<section><h2>Backup</h2><p><a href=/backup>Download the settings</a>. The file holds your Wi-Fi, MQTT and page passwords "
+    "in readable form, so keep it private.</p><p class=care>This page is plain HTTP, so use it on a network you trust.</p>"
+    "<label>Restore from a backup file <input type=file id=file></label><button onclick=restore()>Restore and restart</button></section>"
     // The file is what the settings form sends, so it goes to the same place and is checked the same way.
     "<script>async function restore(){const f=document.getElementById('file').files[0];if(!f)return alert('Choose the file first');"
     "const r=await fetch('/save',{method:'POST',body:await f.text()});alert(await r.text())}</script>");
   if (config.admin_password[0] && update_possible()) {
-    chunk(req, "<h2>Update</h2><p><label>Update file of a release (ends in -update.bin) <input type=file id=program accept=.bin></label>"
-      "<button onclick=update()>Update and restart</button></p><p id=sending></p>"
+    chunk(req, "<section><h2>Update</h2><label>Update file of a release (ends in -update.bin) <input type=file id=program accept=.bin></label>"
+      "<button onclick=update()>Update and restart</button><p id=sending class=note></p></section>"
       "<script>async function update(){const f=document.getElementById('program').files[0];if(!f)return alert('Choose the file first');"
       "const s=document.getElementById('sending');s.textContent='Sending. Keep the bridge powered.';"
       "try{const r=await fetch('/update',{method:'POST',body:f});alert(await r.text())}"
@@ -133,6 +189,7 @@ static esp_err_t page(httpd_req_t *req) {
   }
   // Someone who signed in and got this page can reach the bridge, so a new version is fit to stay.
   if (config.admin_password[0]) update_confirm();
+  chunk(req, "</main>");
   return httpd_resp_sendstr_chunk(req, NULL);
 }
 
