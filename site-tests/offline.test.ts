@@ -16,7 +16,7 @@ const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.j
 let browser: Browser;
 let server: Server;
 let site: string;
-let network: 'up' | 'down' | 'stalled' = 'up';
+let network: 'up' | 'down' | 'stalled' | 'half' | 'cut' = 'up'; // half: a file starts and never ends; cut: it breaks off
 const changed = new Map<string, string>(); // files of a later release
 const gone = new Set<string>(); // files a later release no longer has
 let cacheControl = '';
@@ -30,6 +30,8 @@ before(async () => {
     const file = `${DIST}/${path}`;
     if (gone.has(path) || (!changed.has(path) && !existsSync(file))) return void response.writeHead(404).end();
     response.writeHead(200, { 'content-type': TYPES[extname(path)] ?? 'application/octet-stream', 'cache-control': cacheControl });
+    if (network === 'half') return void response.write('<!DOCTYPE html>');
+    if (network === 'cut') return void response.write('<!DOCTYPE html>', () => request.socket.destroy());
     response.end(changed.get(path) ?? readFileSync(file));
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -102,6 +104,16 @@ describe('install and offline', () => {
     await page.getByRole('button', { name: 'Try it with DX8 defaults' }).waitFor();
     await page.context().close();
   });
+
+  for (const [what, how] of [['stops arriving', 'half'], ['breaks off', 'cut']] as const) {
+    test(`a page that ${what} halfway is taken from the stored copy`, async () => {
+      const { page } = await installed('/editor.html');
+      network = how;
+      await page.reload({ timeout: 30_000 });
+      await page.getByRole('button', { name: 'Try it with DX8 defaults' }).waitFor();
+      await page.context().close();
+    });
+  }
 
   test('the browser\u2019s own cache does not keep an old page on screen', async () => {
     const { page } = await installed('/');

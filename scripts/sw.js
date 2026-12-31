@@ -33,13 +33,20 @@ async function stored(request) {
   return (await cache.match(url.href)) ?? (request.mode === 'navigate' ? cache.match(`${url.href}.html`) : undefined);
 }
 
+/** The network's response once all of it has arrived, because a body can stall or break off after a good start. */
+async function whole(response, copy) {
+  if (response.status >= 500 || response.status === 404 || response.status === 410) return copy;
+  if (!response.ok) return response;
+  return new Response(await response.arrayBuffer(), response);
+}
+
 async function answer(event) {
   const copy = await stored(event.request);
   // Ask the server each time: the browser's own cache may hold a page from the release before.
   const network = fetch(event.request, { cache: 'no-cache' });
   if (!copy) return network;
   const late = new Promise((resolve) => setTimeout(resolve, PATIENCE_MS, copy));
-  const fresh = network.then((response) => (response.status >= 500 || response.status === 404 || response.status === 410 ? copy : response), () => copy);
+  const fresh = network.then((response) => whole(response, copy)).catch(() => copy);
   event.waitUntil(fresh);
   return Promise.race([fresh, late]);
 }
