@@ -73,16 +73,6 @@ const readsRunning = (usb: UsbInfo) => canReadRunning(usb) || (TRIAL && canWrite
 
 // Changing the limits of a running channel was not tried on a charger yet, so it shows only with ?amps in the address.
 const TRY_AMPS = new URLSearchParams(location.search).has('amps');
-// Bluetooth shows with ?bluetooth until it has been tried on a board. The browser remembers it, so that the installed
-// app, which opens without the query, has it too.
-const TRY_BLUETOOTH = remembered('bluetooth');
-function remembered(name: string): boolean {
-  const asked = new URLSearchParams(location.search).has(name);
-  try {
-    if (asked) localStorage.setItem(name, '1');
-    return asked || localStorage.getItem(name) === '1';
-  } catch { return asked; }
-}
 let writing = false; // a memory is being written: no live values, and no leaving the page unasked
 
 // The graphs. Kept apart from the connection, so that a run stays after a lost connection and goes on after the next one.
@@ -994,9 +984,10 @@ function bluetoothWay(): HTMLElement {
     void connectBluetooth(password.value).finally(() => { button.disabled = false; });
   } },
     el('h2', {}, 'Live over Bluetooth'),
+    el('p', { class: 'hint' }, 'Experimental.'),
     el('p', {}, 'Through an ESP32 bridge with Bluetooth switched on. No network needed.'),
     el('div', { class: 'fields' }, el('label', { for: password.id }, 'Password of the bridge', password), button),
-    el('p', { id: 'ble-status', class: 'hint', role: 'status' }, bluetoothSupported ? 'Chrome or Edge, near the bridge. Needs bridge firmware 0.6.' : 'Needs Chrome or Edge on Android, Windows, macOS or ChromeOS.'));
+    el('p', { id: 'ble-status', class: 'hint', role: 'status' }, bluetoothSupported ? 'Chrome or Edge, near the bridge. Needs bridge firmware 0.6.1 or newer.' : 'Needs Chrome or Edge on Android, Windows, macOS or ChromeOS.'));
 }
 
 function startScreen(): HTMLElement {
@@ -1025,7 +1016,7 @@ function startScreen(): HTMLElement {
         } }, 'Connect to a USB charger'),
         el('p', { id: 'usb-status', class: 'hint', role: 'status' }, usbSupported ? 'Chrome or Edge on a computer. Other firmware is read only.' : 'Needs Chrome or Edge on a computer.')),
       networkWay(),
-      TRY_BLUETOOTH && bluetoothWay()),
+      bluetoothWay()),
     el('h2', { id: 'chargers-title' }, 'Chargers'),
     chargerTable(),
     planned.length ? el('p', { class: 'hint' }, `Planned: ${planned.join(', ')}`) : '',
