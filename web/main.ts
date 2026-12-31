@@ -986,8 +986,9 @@ function bluetoothWay(): HTMLElement {
     el('h2', {}, 'Live over Bluetooth'),
     el('p', { class: 'hint' }, 'Experimental.'),
     el('p', {}, 'Through an ESP32 bridge with Bluetooth switched on. No network needed.'),
-    el('div', { class: 'fields' }, el('label', { for: password.id }, 'Password of the bridge', password), button),
-    el('p', { id: 'ble-status', class: 'hint', role: 'status' }, bluetoothSupported ? 'Chrome or Edge, near the bridge. Needs bridge firmware 0.6.1 or newer.' : 'Needs Chrome or Edge on Android, Windows, macOS or ChromeOS.'));
+    el('div', { class: 'fields' }, ...(bluetoothSupported ? [el('label', { for: password.id }, 'Password of the bridge', password)] : []), button),
+    el('p', { class: 'hint' }, 'Needs bridge firmware 0.6.1 or newer.'),
+    el('p', { id: 'ble-status', class: 'hint', role: 'status' }, bluetoothSupported ? 'Chrome or Edge, near the bridge.' : 'Needs Chrome or Edge on Android, Windows, macOS or ChromeOS.'));
 }
 
 function startScreen(): HTMLElement {
