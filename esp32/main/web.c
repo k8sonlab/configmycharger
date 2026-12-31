@@ -159,17 +159,21 @@ static void page_start(httpd_req_t *req) {
     "<script>document.getElementById('theme').value=chosen=='light'||chosen=='dark'?chosen:'auto'</script><main>");
 }
 
-/** Says when the time server does not answer. It is asked again every hour, so three hours mean it stopped. */
+/** The Time line of the status list. The server is asked again every hour, so three hours without it mean it stopped. */
+static bool time_synced(void) {
+  int age = app_time_age();
+  return wifi_connected() && age >= 0 && age < 3 * 3600;
+}
+
+/** Why the time is not synced. */
 static void time_warning(httpd_req_t *req) {
   int age = app_time_age();
-  if (wifi_connected() && age >= 0 && age < 3 * 3600) return;
-  chunk(req, "<p class=care role=status>");
+  chunk(req, "<p class=care>Time: ");
   if (!wifi_connected())
-    chunk(req, "Time not synced: there is no Wi-Fi yet.");
+    chunk(req, "There is no Wi-Fi yet.");
   else {
-    chunk(req, age < 0 ? "Time not synced: no answer from " : "The clock has not been synced for over 3 hours: no answer from ");
     escaped(req, config.ntp_server);
-    chunk(req, age < 0 ? " yet." : ".");
+    chunk(req, age < 0 ? " has not answered yet." : " has not answered for over 3 hours.");
   }
   if (time(NULL) <= 1700000000) chunk(req, " MQTT messages carry no time until the time server answers.");
   chunk(req, "</p>");
@@ -178,7 +182,6 @@ static void time_warning(httpd_req_t *req) {
 static esp_err_t page(httpd_req_t *req) {
   if (!allowed(req)) return ESP_OK;
   page_start(req);
-  time_warning(req);
   if (strstr(req->uri, "?saved")) chunk(req, "<p class=care role=status>Saved.</p>");
   if (needs_restart())
     chunk(req, "<section><p class=care>The new Wi-Fi settings and device name are used after a restart.</p>"
@@ -187,6 +190,8 @@ static esp_err_t page(httpd_req_t *req) {
   status(req, "Wi-Fi", wifi_connected() ? "connected" : "not connected", wifi_connected());
   status(req, "MQTT", !config.mqtt ? "off" : mqtt_connected() ? "connected" : "not connected", config.mqtt && mqtt_connected());
   status(req, "Website", !config.remote ? "off" : api_in_use() ? "connected" : "not connected", api_in_use());
+  bool timed = time_synced(); // read once: the answer may arrive meanwhile
+  status(req, "Time", timed ? "synced" : "not synced", timed);
   status(req, "Charger", app_charger_text(), strcmp(app_charger_text(), "none") && strcmp(app_charger_text(), "not answering"));
   chunk(req, "<dt>Version</dt><dd>");
   escaped(req, esp_app_get_description()->version);
@@ -197,6 +202,7 @@ static esp_err_t page(httpd_req_t *req) {
     escaped(req, wifi_connected() ? why : "There is no Wi-Fi yet");
     chunk(req, "</p>");
   }
+  if (!timed) time_warning(req);
   chunk(req, "<form method=post action=/read><button>Read memories now</button></form>"
     "<p class=note>Both channels must be ready. Leave the charger's screen alone while it reads.</p></section>");
   group(req, "New charger model", !strcmp(app_charger_text(), "unknown model"));
