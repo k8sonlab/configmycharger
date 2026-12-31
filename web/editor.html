@@ -3,80 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Backup editor - %SITE%</title>
-<meta name="description" content="Edit the battery memories of a Junsi iCharger in your browser, from a backup file or over USB.">
+<title>Moved - %SITE%</title>
+<meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
-<link rel="icon" href="./icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="./style.css">
+<meta http-equiv="refresh" content="0; url=./manage.html">
 </head>
 <body>
-<!-- The site's menu, as on the other pages. main.ts opens its links in a new tab while there is something to lose. -->
-<header class="top">
-  <a class="brand home" href="./"><strong>%SITE%</strong></a>
-  %NAV%
-</header>
-<header class="top tool">
-  <div class="brand"><strong>Backup editor</strong> <button type="button" class="beta" popovertarget="beta-info">Beta <span aria-hidden="true">&#9432;</span></button> <span id="filename"></span> <span id="device" class="badge" hidden></span> <span id="serial" title="Serial number of the charger, from the file" hidden></span></div>
-  <div class="actions">
-    <button type="button" id="review" class="primary" hidden>Review and save</button>
-    <button type="button" id="menu-button" popovertarget="menu">Menu <span aria-hidden="true">&#9662;</span></button>
-  </div>
-  <div id="menu" class="menu" popover aria-label="Menu">
-    <div id="actions" class="menu-group" hidden>
-      <!-- Filled from the open file: see render() in main.ts. -->
-      <select id="convert" aria-label="Convert to another charger"></select>
-      <button type="button" id="export-json">Export JSON</button>
-      <button type="button" id="import-json">Import JSON</button>
-      <input type="file" id="json-file" accept=".json,application/json" hidden>
-      <button type="button" id="save-usb" hidden>Save USB backup</button>
-      <button type="button" id="undo-write" hidden>Undo last write</button>
-      <button type="button" id="close">Close file</button>
-    </div>
-    <div class="menu-group">
-      <select id="theme" aria-label="Light or dark mode">
-        <option value="auto">Theme: Auto</option>
-        <option value="light">Theme: Light</option>
-        <option value="dark">Theme: Dark</option>
-      </select>
-    </div>
-  </div>
-  <div id="beta-info" class="beta-info" popover aria-labelledby="beta-title">
-    <h2 id="beta-title">This editor is in beta</h2>
-    <p class="care">Keep your original backup. Check every value on the charger before you connect a battery.</p>
-    <h3>Tried on a charger</h3>
-    <ul class="tried">
-      <li><strong>DX8:</strong> restoring a file with edited voltages, capacity, currents and discharge switches</li>
-      <li><strong>DX8:</strong> writing memories and charger setup over USB, starting and stopping a channel with a 1S LiPo, and connecting while one is running</li>
-      <li><strong>DX12:</strong> writing over USB, checked by reading it back, moving a memory, and starting and stopping a channel with a 1S LiPo</li>
-    </ul>
-    <h3>Not tried yet</h3>
-    <ul>
-      <li>Restoring an edited file on a DX12, DX6, 406 Duo or 4010 Duo</li>
-      <li>Connecting over your network through an ESP32 bridge</li>
-      <li>A current above 30 A in Synchronous channel mode on a DX12, restored or written over USB</li>
-      <li>A regenerative voltage limit above 36.5 V on a DX12, restored or written over USB. Its manual (V1.0.3) gives 36.5 V as the maximum</li>
-      <li>Changing a memory&rsquo;s type, writing Power memories back, moving memories over USB on a DX8, starting a pack of more than one cell over USB, reading the memories of a DX12 while a channel is running, the graphs and the cell details on the Live tab</li>
-    </ul>
-    <p class="from">USB and the DX8 were tried on firmware 1.19. <a href="https://github.com/k8sonlab/icharger-dx-editor/issues" target="_blank" rel="noreferrer">Report what worked</a></p>
-  </div>
-</header>
-<p class="notice" id="notice" role="alert" hidden></p>
-<main id="app"></main>
-<details id="usb-log" class="usb-log" hidden>
-  <summary>USB debug log</summary>
-  <p class="hint">Odd, late and missing answers of the charger, and why a connection ended. No serial number or memory contents. Save it and attach it to a report.</p>
-  <div class="buttons">
-    <button type="button" id="usb-log-save">Save to a file</button>
-    <button type="button" id="usb-log-clear">Clear</button>
-  </div>
-  <pre></pre>
-</details>
-<dialog id="dialog" aria-labelledby="dialog-title"></dialog>
-<footer>
-  <p><strong>K8sOnLab</strong> &copy; 2026 &middot; Not affiliated with or endorsed by Junsi or iCharger. Use at your own risk.</p>
-  <p><span id="version"></span> &middot; <a href="https://github.com/k8sonlab/icharger-dx-editor" rel="noreferrer">Source code</a> &middot; AGPL-3.0</p>
-</footer>
-<noscript>This page needs JavaScript. Your file is processed in the browser and is not sent anywhere.</noscript>
-<script type="module" src="./main.ts"></script>
+<!-- The old address of the Manage page. Links and bookmarks of it were shared, so it stays. -->
+<p>This page is now <a href="./manage.html">%MANAGE%</a>.</p>
+<script type="module" src="./moved.ts"></script>
 </body>
 </html>

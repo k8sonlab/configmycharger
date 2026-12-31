@@ -4,11 +4,11 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { SITE, end, startBrowser, stopBrowser, visit } from './harness.ts';
 
-/** The old address of the Bridge page, which only sends visitors on. */
-const MOVED = 'icharger2mqtt.html';
+/** Old addresses, which only send visitors on. */
+const MOVED = ['editor.html', 'icharger2mqtt.html'];
 
 /** Every page of web/, so that a new one is checked without being listed here. */
-const PAGES = readdirSync(new URL('../web', import.meta.url)).filter((f) => f.endsWith('.html') && f !== MOVED).sort();
+const PAGES = readdirSync(new URL('../web', import.meta.url)).filter((f) => f.endsWith('.html') && !MOVED.includes(f)).sort();
 const WITH_SITE_HEADER = ['index.html', 'help.html', 'manual.html', 'bridge.html', 'downloads.html'];
 
 before(startBrowser);
@@ -38,7 +38,7 @@ describe('every page', () => {
       assert.deepEqual(found.ids.filter((id, i) => found.ids.indexOf(id) !== i), [], 'ids used twice');
       assert.deepEqual(found.noAlt, []);
       // Only the editor may open a connection: ws:// to a bridge on the own network.
-      assert.match(found.csp, name === 'editor.html' ? /default-src 'none'.*connect-src ws:; form-action 'none'/ : /default-src 'none'.*connect-src 'none'; form-action 'none'/);
+      assert.match(found.csp, name === 'manage.html' ? /default-src 'none'.*connect-src ws:; form-action 'none'/ : /default-src 'none'.*connect-src 'none'; form-action 'none'/);
       assert.match(found.footer, /[Nn]ot affiliated/);
       assert.match(found.footer, /AGPL-3\.0/);
       assert.match(found.footer, /Version \d+\.\d+\.\d+/);
@@ -82,6 +82,17 @@ describe('every page', () => {
     await end(v);
   });
 
+  test('every page leads to the Manage page with a button that is in view on a phone', async () => {
+    const v = await visit({ viewport: { width: 360, height: 700 } });
+    for (const name of [...WITH_SITE_HEADER, 'manage.html']) {
+      await v.page.goto(`${SITE}/${name}`);
+      const button = v.page.locator('header a.button.manage');
+      assert.equal(await button.getAttribute('href'), './manage.html', name);
+      assert.equal(await button.evaluate((a) => { const r = a.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; }), true, name);
+    }
+    await end(v);
+  });
+
   test('the manual lists the settings the editor knows', async () => {
     const v = await visit();
     await v.page.goto(`${SITE}/manual.html`);
@@ -96,7 +107,7 @@ describe('every page', () => {
     assert.equal(await theme(), null);
     await v.page.selectOption('#theme', 'dark');
     assert.equal(await theme(), 'dark');
-    for (const name of ['help.html', 'editor.html']) {
+    for (const name of ['help.html', 'manage.html']) {
       await v.page.goto(`${SITE}/${name}`);
       assert.equal(await v.page.inputValue('#theme'), 'dark', name);
       assert.equal(await theme(), 'dark', name);
@@ -109,7 +120,7 @@ describe('every page', () => {
 
   test('bookmarks of the editor at its old address still open it', async () => {
     const v = await visit();
-    for (const [from, to] of [['/#dx8/memories', '/editor.html'], ['/#setup', '/editor.html'], ['/?amps', '/editor.html?amps']] as const) {
+    for (const [from, to] of [['/#dx8/memories', '/manage.html'], ['/#setup', '/manage.html'], ['/?amps', '/manage.html?amps'], ['/editor.html', '/manage.html'], ['/editor.html?amps#dx8/live', '/manage.html?amps']] as const) {
       await v.page.goto('about:blank');
       await v.page.goto(SITE + from);
       await v.page.waitForURL((url) => url.href.startsWith(SITE + to));
@@ -125,7 +136,7 @@ describe('every page', () => {
     const other = 'https://other.example/';
     let framed = '';
     await v.context.route(`${other}**`, (route) => route.fulfill({ contentType: 'text/html', body: `<!DOCTYPE html><iframe src="${framed}"></iframe>` }));
-    for (const name of ['editor.html', 'capture.html']) {
+    for (const name of ['manage.html', 'capture.html']) {
       framed = `${SITE}/${name}`;
       await v.page.goto(other);
       const inner = v.page.frames().find((f) => f !== v.page.mainFrame())!;
@@ -141,7 +152,7 @@ describe('every page', () => {
 describe('the old address of the Bridge page', () => {
   test('goes on to the new one, at the same section', async () => {
     const v = await visit();
-    await v.page.goto(`${SITE}/${MOVED}#telegram`);
+    await v.page.goto(`${SITE}/icharger2mqtt.html#telegram`);
     await v.page.waitForURL(`${SITE}/bridge.html#telegram`);
     await end(v);
   });

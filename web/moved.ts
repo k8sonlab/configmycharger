@@ -1,3 +1,4 @@
-// Sends an old address on to the Bridge page, keeping the section it pointed to.
+// Sends an old address on to the page its link names, keeping the query and the section it pointed to.
 
-location.replace(`./bridge.html${location.hash}`);
+const to = document.querySelector('a')!.getAttribute('href')!;
+location.replace(`${to}${location.search}${location.hash}`);
