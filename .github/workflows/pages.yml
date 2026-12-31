@@ -39,6 +39,8 @@ jobs:
           echo "site=$site" >> "$GITHUB_OUTPUT"
           echo "esp32=$esp32" >> "$GITHUB_OUTPUT"
           echo "Publishing $site with ESP32 ${esp32:-none yet}" >> "$GITHUB_STEP_SUMMARY"
+          # A release published since the checkout has a tag that is not here yet.
+          git fetch --quiet origin "refs/tags/$site:refs/tags/$site"
           git checkout --quiet "refs/tags/$site"
       - uses: actions/setup-node@v7
         with:
