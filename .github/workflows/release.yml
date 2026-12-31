@@ -131,7 +131,7 @@ jobs:
           npm run build
           cp LICENSE dist/
           mkdir out
-          (cd dist && zip -qr "../out/icharger-dx-editor-web-$APP_VERSION.zip" .)
+          (cd dist && zip -qr "../out/configmycharger-web-$APP_VERSION.zip" .)
       - name: Create the tag and the GitHub release
         if: steps.v.outputs.version != ''
         env:
