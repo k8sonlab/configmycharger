@@ -245,6 +245,7 @@ static esp_err_t page(httpd_req_t *req) {
   chunk(req, "<label class=check><input type=checkbox name=ble value=1");
   if (config.bluetooth) chunk(req, " checked");
   chunk(req, "><span>Let the website use the charger over Bluetooth, with a PIN and this page's password</span></label>");
+  input(req, "Bluetooth name, as your phone lists it", "bname", "text", config.ble_name, config.name);
   input(req, "Bluetooth PIN, six digits", "bpin", "password", "", config.ble_pin[0] ? "unchanged" : "");
   chunk(req, "<p class=care>Whoever has the PIN and the password, within radio range, can then start and stop channels and "
     "change memories and the charger setup. If Bluetooth drops during a charge, the website cannot stop it: the charger goes "
@@ -389,6 +390,9 @@ static esp_err_t save(httpd_req_t *req) {
     else if (secret[0]) strcpy(next->ble_pin, secret);
   }
   next->bluetooth = form_value(body, "ble", number, sizeof number);
+  // Empty is allowed: the device name is used then. Without the field, as in an older backup, the name stays.
+  if ((strstr(body, "bname=") == body || strstr(body, "&bname=")) && !form_value(body, "bname", next->ble_name, sizeof next->ble_name))
+    problem = "The Bluetooth name: up to 29 characters";
   // Without the field, as in a backup from before there was a name, it stays.
   if (strstr(body, "name=") == body || strstr(body, "&name=")) TEXT("name", name)
   // A password is not carried over to another network, or kept without a user.
@@ -415,12 +419,14 @@ static esp_err_t save(httpd_req_t *req) {
   if (!problem) {
     bool password = strcmp(next->admin_password, config.admin_password);
     bool pin = strcmp(next->ble_pin, config.ble_pin);
+    bool renamed = strcmp(next->ble_name, config.ble_name) || strcmp(next->name, config.name);
     bool sign_out = !next->remote || password;
     bool ble_out = !next->bluetooth || password || pin;
     app_apply(next);
     if (sign_out) api_sign_out();
     if (ble_out) ble_sign_out();
     if (pin) ble_forget();
+    if (renamed) ble_rename();
     if (!config_save()) problem = "Could not store the settings";
   }
   free(body);
@@ -477,6 +483,7 @@ static esp_err_t backup(httpd_req_t *req) {
   if (config.remote) pair(req, "remote", "1");
   if (config.bluetooth) pair(req, "ble", "1");
   pair(req, "bpin", config.ble_pin);
+  pair(req, "bname", config.ble_name);
   char seconds[8];
   snprintf(seconds, sizeof seconds, "%d", config.poll_seconds);
   pair(req, "poll", seconds);

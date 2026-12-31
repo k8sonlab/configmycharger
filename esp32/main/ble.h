@@ -9,5 +9,7 @@ bool ble_running(void);
 bool ble_in_use(void);
 /** Ends the Bluetooth session, if there is one. */
 void ble_sign_out(void);
+/** Advertises under the name in the settings from now on. */
+void ble_rename(void);
 /** Forgets the paired devices, which then have to give the PIN again. */
 void ble_forget(void);

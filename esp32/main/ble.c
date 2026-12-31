@@ -5,9 +5,11 @@
 // was paired with the PIN, so the link is encrypted before anything is sent.
 //   ...0002 (write, notify): sign-in. The browser writes "admin:PASSWORD", the user and password of the setup page. The
 //     answer is the text "ok", or why not, after which the bridge disconnects.
+//   The browser first writes one byte to ...0003, which is ignored, so that the password is not sent before the link
+//   is encrypted.
 //   ...0003 (write, notify): two bytes that number the request, and the 64 bytes of a report. The answer has the same
 //     number and the charger's 64 bytes, or nothing after the number when there is no answer.
-// Advertised under the device name. One browser at a time: a new sign-in takes over, also from the network.
+// Advertised under its Bluetooth name, or the device name. One browser at a time: a new sign-in takes over, also from the network.
 #include "ble.h"
 #include <stdlib.h>
 #include <string.h>
@@ -27,6 +29,7 @@
 #include "charger.h"
 #include "config.h"
 #include "remote.h"
+#include "update.h"
 
 void ble_store_config_init(void); // NimBLE's storage of the paired devices has no header for this
 
@@ -134,6 +137,16 @@ void ble_forget(void) {
   ble_store_clear();
 }
 
+/** The name in the Bluetooth list: the one set for it, or the device name. The editor finds the bridge by its service. */
+static const char *called(void) { return config.ble_name[0] ? config.ble_name : config.name; }
+
+void ble_rename(void) {
+  if (!running) return;
+  ble_svc_gap_device_name_set(called());
+  ble_gap_adv_stop();
+  advertise(); // not while guessing is blocked
+}
+
 /** False if it did not go out. */
 static bool notify(int id, uint16_t handle, const void *data, size_t length) {
   link_t link = find(true, id);
@@ -157,9 +170,11 @@ static void work(void *unused) {
     if (!link.open) continue; // it left while this waited
     if (m.sign_in) {
       m.data[m.length] = 0;
+      // A paired browser reached the bridge, so a new version is fit to stay, also where there is no Wi-Fi.
+      update_confirm();
       // A report has to fit into one notification. Browsers ask for a large enough size by themselves.
       const char *why = ble_att_mtu(link.connection) < MESSAGE + 3 ? "MTU too small"
-        : remote_sign_in(end, m.id, config.bluetooth, (const char *)m.data, alive);
+        : remote_sign_in(end, m.id, &config.bluetooth, (const char *)m.data, alive);
       if (why) turn_away(m.id, why);
       else if (!notify(m.id, sign_in_handle, "ok", 2)) end(m.id);
       continue;
@@ -289,7 +304,7 @@ static int on_gap(struct ble_gap_event *event, void *unused) {
 static void advertise(void) {
   if (blocked() || ble_gap_adv_active()) return;
   struct ble_hs_adv_fields fields = { .flags = BLE_HS_ADV_F_DISC_GEN | BLE_HS_ADV_F_BREDR_UNSUP, .uuids128 = &SERVICE, .num_uuids128 = 1, .uuids128_is_complete = 1 };
-  struct ble_hs_adv_fields answer = { .name = (const uint8_t *)config.name, .name_len = strnlen(config.name, 29), .name_is_complete = strlen(config.name) <= 29 };
+  struct ble_hs_adv_fields answer = { .name = (const uint8_t *)called(), .name_len = strnlen(called(), 29), .name_is_complete = strlen(called()) <= 29 };
   struct ble_gap_adv_params params = { .conn_mode = BLE_GAP_CONN_MODE_UND, .disc_mode = BLE_GAP_DISC_MODE_GEN };
   ble_gap_adv_set_fields(&fields);
   ble_gap_adv_rsp_set_fields(&answer);
@@ -326,7 +341,7 @@ void ble_start(void) {
   ble_svc_gatt_init();
   ESP_ERROR_CHECK(ble_gatts_count_cfg(SERVICES));
   ESP_ERROR_CHECK(ble_gatts_add_svcs(SERVICES));
-  ble_svc_gap_device_name_set(config.name);
+  ble_svc_gap_device_name_set(called());
   ble_store_config_init();
   const esp_timer_create_args_t a = { .callback = again, .name = "ble_advertise" }, w = { .callback = check_waiting, .name = "ble_sign_in" };
   ESP_ERROR_CHECK(esp_timer_create(&a, &advertise_again));

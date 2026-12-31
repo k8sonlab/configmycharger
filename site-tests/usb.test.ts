@@ -297,6 +297,7 @@ async function bleBridge(fake = new FakeCharger()) {
       signIns.push(text);
       return [...new TextEncoder().encode(text === 'admin:secret-password' ? 'ok' : 'Wrong user or password')];
     }
+    if (data.length < 2) { signIns.push('(pairing)'); return []; } // ignored by the bridge
     await fake.send(Uint8Array.from(data.slice(2)));
     const reply = await fake.receive();
     fake.drain();
@@ -370,7 +371,8 @@ describe('over Bluetooth', () => {
     const v = await bleBridge();
     await v.signIn('secret-password');
     await v.page.locator('#link-state', { hasText: 'Connected' }).waitFor();
-    assert.deepEqual(v.signIns, ['admin:secret-password']);
+    // The password goes out only after a write that the bridge takes on a paired link alone.
+    assert.deepEqual(v.signIns, ['(pairing)', 'admin:secret-password']);
     assert.deepEqual(v.fake.writes, []);
     await v.page.click('#read-memories');
     await v.page.locator('.memories button.pick', { has: v.page.getByText('LiPo_test', { exact: true }) }).click();

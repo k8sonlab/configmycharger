@@ -18,6 +18,7 @@ typedef struct {
   bool remote;              // let the web editor use the charger over the network; off unless switched on
   bool bluetooth;           // let the web editor use the charger over Bluetooth; off unless switched on
   char ble_pin[7];          // the six digits asked for when a device is paired
+  char ble_name[30];        // the name in the Bluetooth list, or empty for the device name
   bool auto_read;           // read the memories when a charger is plugged in and idle
 } config_t;
 

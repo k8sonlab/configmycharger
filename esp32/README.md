@@ -124,7 +124,7 @@ registers the editor uses (`chg_relay()` in `main/core/charger.c`). The protocol
 
 ## Bluetooth
 From firmware 0.6 the web editor can also use the charger through the bridge over Bluetooth Low Energy, with no network
-at all. On the setup page, open **Bluetooth**, switch it on, give a PIN of six digits and restart. On the editor, press
+at all. On the setup page, open **Bluetooth**, switch it on, give a PIN of six digits and restart. The **Bluetooth name** is what the phone lists; left empty, it is the device name. On the editor, press
 **Connect over Bluetooth** and give the page's password; the phone or computer asks for the PIN the first time.
 **Not tried on a board yet**, so the button only shows once <https://configmycharger.app/manage.html?bluetooth> has been
 opened in that browser.

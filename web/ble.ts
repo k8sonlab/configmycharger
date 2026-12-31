@@ -79,7 +79,9 @@ export async function openBluetooth(password: string, gone: (why?: string) => vo
     report.addEventListener('characteristicvaluechanged', onReport);
     await signIn.startNotifications();
     await report.startNotifications();
-    // The first write brings up the question for the PIN, and fails on some systems until it is answered.
+    // The first write brings up the question for the PIN, and fails on some systems until it is answered. Some send it
+    // before the link is encrypted, so it holds nothing: the bridge takes it only once paired, and ignores it.
+    await report.writeValueWithResponse(new Uint8Array(1));
     await signIn.writeValueWithResponse(new TextEncoder().encode(`admin:${password}`));
     return report;
   };
