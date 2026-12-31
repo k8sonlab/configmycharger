@@ -68,7 +68,9 @@ async function show(title: string, body: string, tag: string): Promise<void> {
   const workers = navigator.serviceWorker;
   let registration = await workers?.getRegistration().catch(() => undefined); // refused where blocked
   if (registration && !registration.active) registration = await within(WORKER_MS, workers.ready);
-  if (registration?.active) await registration.showNotification(title, { ...options, data: await windowId(registration.active) });
+  const from = registration?.active ? await windowId(registration.active) : undefined;
+  if (!on) return; // switched off while waiting
+  if (registration?.active) await registration.showNotification(title, { ...options, data: from });
   else new Notification(title, options);
 }
 
