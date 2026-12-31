@@ -512,3 +512,20 @@ test('a capture that does not fit keeps what it can and says what is left out', 
   assert.match(file.problems.join(), /file is full/);
   assert.equal(charger.selected, 2);
 }));
+
+test('the warning that the selection was left changed is kept when the problems are full', { skip }, () => withBridge(async (charger, run) => {
+  unknownModel(charger);
+  charger.bak[0x0a00] = 40; // a list of 40 memories
+  for (let i = 0; i < 40; i++) charger.bak[0x0a02 + i] = i;
+  const send = charger.send.bind(charger);
+  charger.send = async (q) => {
+    const address = (q[3]! << 8) | q[4]!;
+    if (q[2] === 3 && address === 0x8c00) charger.replies.push(Uint8Array.of(4, 0x30, 0x83, 2)); // no memory can be read
+    else await send(q);
+    if (q[2] === 0x10 && charger.writes.length === 30) charger.input.set(0x100 + 55, 7); // then a program starts
+  };
+  await run('attach');
+  const file = JSON.parse((await run('capture')).answer) as Capture;
+  assert.equal(file.problems.length, 24);
+  assert.match(file.problems.at(-1)!, /Selecting the earlier memory again/);
+}));

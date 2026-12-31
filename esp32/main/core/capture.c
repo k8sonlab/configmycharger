@@ -147,6 +147,8 @@ static void memories(chg_charger_t *c, const uint8_t *list, int list_length, int
   if (!asked) return;
   const char *why = c->failed ? "the charger stopped answering" : !both_idle(c, p) ? "a channel is no longer ready"
     : chg_select_memory(c, selected) ? NULL : c->error;
+  // This one is never dropped: it takes the last place when the list is full.
+  if (why && p->count == PROBLEMS) p->count--;
   if (why) NOTE(p, "Selecting the earlier memory again: %s, so the charger may now have another memory selected (before, it was slot %u)", why, selected);
 }
 
