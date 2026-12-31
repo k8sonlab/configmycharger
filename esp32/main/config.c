@@ -26,6 +26,9 @@ void config_load(void) {
   if (nvs_get_u8(nvs, "cmds", &n) == ESP_OK) config.commands = n;
   if (nvs_get_u8(nvs, "mqtt", &n) == ESP_OK) config.mqtt = n;
   if (nvs_get_u8(nvs, "remote", &n) == ESP_OK) config.remote = n;
+  if (nvs_get_u8(nvs, "ble", &n) == ESP_OK) config.bluetooth = n;
+  size_t pin = sizeof config.ble_pin;
+  nvs_get_str(nvs, "blepin", config.ble_pin, &pin);
   nvs_close(nvs);
 }
 
@@ -40,15 +43,24 @@ bool config_save(void) {
   ok &= nvs_set_u8(nvs, "cmds", config.commands) == ESP_OK;
   ok &= nvs_set_u8(nvs, "mqtt", config.mqtt) == ESP_OK;
   ok &= nvs_set_u8(nvs, "remote", config.remote) == ESP_OK;
+  ok &= nvs_set_u8(nvs, "ble", config.bluetooth) == ESP_OK;
+  ok &= nvs_set_str(nvs, "blepin", config.ble_pin) == ESP_OK;
   ok &= nvs_commit(nvs) == ESP_OK;
   nvs_close(nvs);
   return ok;
 }
 
-void config_erase(void) {
+static void erase(const char *space) {
   nvs_handle_t nvs;
-  if (nvs_open(NAMESPACE, NVS_READWRITE, &nvs) != ESP_OK) return;
+  if (nvs_open(space, NVS_READWRITE, &nvs) != ESP_OK) return;
   nvs_erase_all(nvs);
   nvs_commit(nvs);
   nvs_close(nvs);
+}
+
+void config_forget_devices(void) { erase("nimble_bond"); } // where NimBLE keeps them
+
+void config_erase(void) {
+  erase(NAMESPACE);
+  config_forget_devices();
 }

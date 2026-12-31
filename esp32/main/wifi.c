@@ -7,6 +7,7 @@
 #include "esp_netif.h"
 #include "esp_timer.h"
 #include "esp_wifi.h"
+#include "ble.h"
 #include "config.h"
 
 static const char *TAG = "wifi";
@@ -72,11 +73,14 @@ void wifi_start(void) {
     esp_timer_start_once(give_up, 60 * 1000000ULL);
   }
   ESP_ERROR_CHECK(esp_wifi_start());
-  wifi_power_save();
+  // Set when it is known whether Bluetooth runs: see main.c.
 }
 
 // With the radio dozing between beacons, every request of the website would wait for the next one.
-void wifi_power_save(void) { ESP_ERROR_CHECK(esp_wifi_set_ps(config.remote ? WIFI_PS_NONE : WIFI_PS_MIN_MODEM)); }
+// Bluetooth shares the radio, which then has to doze (the driver stops the board otherwise).
+void wifi_power_save(void) {
+  ESP_ERROR_CHECK(esp_wifi_set_ps(config.remote && !ble_running() ? WIFI_PS_NONE : WIFI_PS_MIN_MODEM));
+}
 
 bool wifi_connected(void) { return connected; }
 

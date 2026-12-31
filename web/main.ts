@@ -19,6 +19,7 @@ import { setUpMenu } from './menu.ts';
 import { countModel, countView, viewName, type View } from './count.ts';
 import { openCharger, usbSupported, type OpenLink } from './hid.ts';
 import { openBridge } from './net.ts';
+import { bluetoothSupported, openBluetooth } from './ble.ts';
 import { RUN_NAME, modifyPlan, type ModifyPlan, type RunKind } from '../src/core/modify.ts';
 import { logUsb, setUpUsbLog } from './usblog.ts';
 import { QUESTION, canClear, controlText, errorText, follow, hasFailed, isAsking, isKnownStatus, stateText, timeText, type Seen } from '../src/core/live.ts';
@@ -89,7 +90,7 @@ interface Amps extends ModifyPlan { note: string /* about the last change; the f
 interface LiveChannel { picked?: Picked | undefined; amps?: Amps | undefined; seen: Seen | null; busy: 'start' | 'stop' | 'clear' | 'amps' | null; problem: string; now: ChannelStatus | null; job: string /* what was started from here */; cells: string /* set in its memory */; reply: string /* to the last question */ }
 interface Connection {
   usb: UsbCharger;
-  network?: boolean; // through a bridge on the network, not a cable
+  bridge?: Bridge; // through a bridge, not a cable
   channels: LiveChannel[];
   watching?: UsbInfo | undefined; // connected while a channel was in use: live values only, nothing read yet
   reading?: boolean; // the memories are being read now
@@ -164,7 +165,7 @@ function closeFile(): void {
   render();
 }
 
-// ---------- a charger on the USB cable, or behind a bridge on the network ----------
+// ---------- a charger on the USB cable, or behind a bridge on the network or over Bluetooth ----------
 function disconnect(): void {
   const old = connection;
   if (old) logUsb('The page closed the connection');
@@ -192,7 +193,7 @@ function showSnapshot(usb: UsbSnapshot, fileName: string, text: string, readOnly
 /** Shows what was read from the connected charger. */
 function showUsb(snapshot: UsbSnapshot): void {
   const editable = canWrite(snapshot);
-  const over = connection?.network ? 'through your bridge' : 'over USB';
+  const over = connection?.bridge ? 'through your bridge' : 'over USB';
   showSnapshot(snapshot, `Firmware ${firmwareText(snapshot.firmware)}`, editable
     ? `Connected ${over}. You can add memories, edit your own and the charger setup, and write them to the charger. You can also move memories in the list. Built-in memories cannot be edited.`
     : `Connected ${over}. View only: writing has not been tried on a ${modelOf(snapshot)} with firmware ${firmwareText(snapshot.firmware)} yet. You can look at everything, watch the live values and save a USB backup.`, !editable);
@@ -240,10 +241,11 @@ function watchView(info: UsbInfo): HTMLElement {
     el('p', { id: 'read-status', class: 'hint', role: 'status' }));
 }
 
+type Bridge = 'network' | 'bluetooth';
 type Opener = (gone: (why?: string) => void) => Promise<OpenLink | null>;
 
-// Over the network a report also has to travel to the bridge and back, so an answer is waited for longer.
-const NETWORK_TIMEOUT_MS = 5000;
+// Through a bridge a report also has to travel to the bridge and back, so an answer is waited for longer.
+const BRIDGE_TIMEOUT_MS = 5000;
 
 /** The fields stay on the page only while it is open. The address is remembered in this browser, the password is not. */
 function connectNetwork(address: string, user: string, password: string): Promise<void> {
@@ -251,19 +253,24 @@ function connectNetwork(address: string, user: string, password: string): Promis
     const link = await openBridge(address, user, password, gone);
     try { localStorage.setItem('bridge', address); } catch { /* no storage */ }
     return link;
-  }, true);
+  }, 'network');
 }
 
-async function connect(open: Opener, network = false): Promise<void> {
+/** As over the network, to the bridge the person picks from the browser's list. */
+function connectBluetooth(password: string): Promise<void> {
+  return connect((gone) => openBluetooth(password, gone), 'bluetooth');
+}
+
+async function connect(open: Opener, bridge?: Bridge): Promise<void> {
   if (connection) return;
   const request = ++openRequest;
-  const status = byId(network ? 'net-status' : 'usb-status');
+  const status = byId(bridge === 'network' ? 'net-status' : bridge === 'bluetooth' ? 'ble-status' : 'usb-status');
   let mine: Connection | null = null;
-  if (network) status.textContent = 'Connecting\u2026';
+  if (bridge) status.textContent = 'Connecting\u2026';
   try {
     const link = await open((why) => {
       if (!mine || connection !== mine) return;
-      logUsb(network ? `The connection to the bridge ended. ${why ?? ''}` : 'The computer lost the USB device');
+      logUsb(bridge ? `The connection to the bridge ended. ${why ?? ''}` : 'The computer lost the USB device');
       connection = null;
       const edited = session !== null && hasUnsaved();
       if (session) lostCharger(session);
@@ -273,12 +280,15 @@ async function connect(open: Opener, network = false): Promise<void> {
         : `The charger was disconnected.${reason} What was read from it is still shown${edited ? ', but your unwritten changes can no longer be written' : ''}.`);
       render();
     });
-    if (!link) return; // nothing was picked
+    if (!link) { // nothing was picked
+      if (bridge) status.textContent = '';
+      return;
+    }
     if (request !== openRequest) { await link.close(); return; }
-    const usb = network ? new UsbCharger(link, NETWORK_TIMEOUT_MS) : new UsbCharger(link);
+    const usb = bridge ? new UsbCharger(link, BRIDGE_TIMEOUT_MS) : new UsbCharger(link);
     usb.trial = TRIAL;
     usb.log = logUsb;
-    mine = { usb, network, channels: [1, 2].map(() => ({ seen: null, busy: null, problem: '', now: null, job: '', cells: '', reply: '' })), close: () => link.close() };
+    mine = { usb, bridge, channels: [1, 2].map(() => ({ seen: null, busy: null, problem: '', now: null, job: '', cells: '', reply: '' })), close: () => link.close() };
     connection = mine;
     links++;
     // Only reads: the charger may be in use on its own screen. Reading the memories selects each one, so that waits for a click.
@@ -893,7 +903,7 @@ function liveView(): HTMLElement {
     el('div', { class: 'title' }, el('h1', {}, 'Live values')),
     TRIAL && el('p', { class: 'hint bad' }, 'Trial: stop and start are switched on here although they were not tried on every charger. Stay at the charger.'),
     el('p', { class: 'hint' }, usb && stops(usb)
-      ? `Read about once a second. ${starts(usb) ? '' : 'Start on the charger. '}Stop works here only while this page is connected, so stay near the charger\u2019s own button and never leave a battery unattended.${connection?.network ? ' If the network drops, this page cannot stop a channel: the charger goes on by its own settings.' : ''}`
+      ? `Read about once a second. ${starts(usb) ? '' : 'Start on the charger. '}Stop works here only while this page is connected, so stay near the charger\u2019s own button and never leave a battery unattended.${connection?.bridge ? ` If the ${connection.bridge === 'network' ? 'network' : 'Bluetooth link'} drops, this page cannot stop a channel: the charger goes on by its own settings.` : ''}`
       : 'Read about once a second. Use the charger itself to start and stop, and never leave a battery unattended.'),
     el('p', { class: 'hint' }, 'The graphs hold what this page has read of a run. They are lost when you close or reload it, so save what you want to keep.'),
     el('p', { id: 'link-state', class: 'hint' }, 'Reading\u2026'),
@@ -960,6 +970,21 @@ function networkWay(): HTMLElement {
     el('p', { id: 'net-status', class: 'hint', role: 'status' }, 'Chrome or Edge, on the same network as the bridge. Needs bridge firmware 0.4.'));
 }
 
+/** Connecting through an ESP32 bridge over Bluetooth, with the password of its setup page. The device asks for the PIN. */
+function bluetoothWay(): HTMLElement {
+  const password = el('input', { type: 'password', id: 'ble-password', name: 'password', required: true, autocomplete: 'current-password' });
+  const button = el('button', { type: 'submit', id: 'ble-connect', disabled: !bluetoothSupported }, 'Connect over Bluetooth');
+  return el('form', { class: 'way network bluetooth', onsubmit: (e: Event) => {
+    e.preventDefault();
+    button.disabled = true;
+    void connectBluetooth(password.value).finally(() => { button.disabled = false; });
+  } },
+    el('h2', {}, 'Live over Bluetooth'),
+    el('p', {}, 'Through an ESP32 bridge with Bluetooth switched on. No network needed.'),
+    el('div', { class: 'fields' }, el('label', { for: password.id }, 'Password of the bridge', password), button),
+    el('p', { id: 'ble-status', class: 'hint', role: 'status' }, bluetoothSupported ? 'Chrome or Edge, near the bridge. Needs bridge firmware 0.6.' : 'Needs Chrome or Edge on Android, Windows, macOS or ChromeOS.'));
+}
+
 function startScreen(): HTMLElement {
   const input = el('input', { type: 'file', id: 'file', accept: '.bak,.BAK,.json', class: 'visually-hidden', onchange: () => {
     const f = input.files?.[0];
@@ -985,7 +1010,8 @@ function startScreen(): HTMLElement {
           void connect(openCharger).finally(() => { button.disabled = false; });
         } }, 'Connect to a USB charger'),
         el('p', { id: 'usb-status', class: 'hint', role: 'status' }, usbSupported ? 'Chrome or Edge on a computer. Other firmware is read only.' : 'Needs Chrome or Edge on a computer.')),
-      networkWay()),
+      networkWay(),
+      bluetoothWay()),
     el('h2', { id: 'chargers-title' }, 'Chargers'),
     chargerTable(),
     planned.length ? el('p', { class: 'hint' }, `Planned: ${planned.join(', ')}`) : '',

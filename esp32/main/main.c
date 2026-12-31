@@ -15,12 +15,13 @@
 #include "freertos/task.h"
 #include "nvs_flash.h"
 #include "freertos/semphr.h"
-#include "api.h"
 #include "app.h"
 #include "bridge.h"
 #include "capture.h"
 #include "config.h"
 #include "mqtt_link.h"
+#include "ble.h"
+#include "remote.h"
 #include "update.h"
 #include "usb_link.h"
 #include "web.h"
@@ -96,7 +97,7 @@ void app_apply(const config_t *next) {
 }
 
 bool app_channel_running(void) {
-  if (api_in_use()) return true; // the bridge may not be looking, so this counts as working
+  if (remote_in_use(NULL)) return true; // the bridge may not be looking, so this counts as working
   uint32_t before = looks;
   poll_now = true;
   xTaskNotifyGive(bridge_task_handle);
@@ -165,7 +166,7 @@ static void about(void) {
 /** Records what the charger answers, for a model the editor does not know. */
 static const char *capture(chg_bridge_t *bridge) {
   if (!bridge->attached) return "No charger is plugged in";
-  if (api_in_use()) return "The website is using the charger. Disconnect there first";
+  if (remote_in_use(NULL)) return "The website is using the charger. Disconnect there first";
   time_t now = time(NULL);
   char created[24] = ""; // left empty without a clock, as on the bridge's own setup network
   if (now > 1700000000) strftime(created, sizeof created, "%Y-%m-%dT%H:%M:%SZ", gmtime(&now));
@@ -262,7 +263,7 @@ static void bridge_task(void *unused) {
       looks++;
     }
     charger_open = open;
-    if (open && auto_pending && !api_in_use() && chg_bridge_idle(&bridge)) {
+    if (open && auto_pending && !remote_in_use(NULL) && chg_bridge_idle(&bridge)) {
       auto_pending = false;
       chg_bridge_read_memories(&bridge);
     }
@@ -308,7 +309,10 @@ void app_main(void) {
   ESP_ERROR_CHECK(err);
   config_load();
   update_watch();
+  remote_start();
   wifi_start();
+  if (config.bluetooth) ble_start();
+  wifi_power_save();
   time_start();
   commands = xQueueCreate(8, sizeof(mqtt_command_t));
   relayed = xSemaphoreCreateBinary();

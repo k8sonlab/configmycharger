@@ -286,3 +286,91 @@ describe('over the network', () => {
     await end(v);
   });
 });
+
+/** A bridge with the FakeCharger behind it, picked over Web Bluetooth and speaking as esp32/main/ble.c does. */
+async function bleBridge(fake = new FakeCharger()) {
+  const v = await visit();
+  const signIns: string[] = [];
+  await v.page.exposeFunction('bleWrite', async (id: string, data: number[]) => {
+    if (id === 'sign-in') {
+      const text = new TextDecoder().decode(Uint8Array.from(data));
+      signIns.push(text);
+      return [...new TextEncoder().encode(text === 'admin:secret-password' ? 'ok' : 'Wrong user or password')];
+    }
+    await fake.send(Uint8Array.from(data.slice(2)));
+    const reply = await fake.receive();
+    fake.drain();
+    return [...data.slice(0, 2), ...(reply ?? [])];
+  });
+  await v.page.addInitScript(() => {
+    const write = (window as unknown as { bleWrite(id: string, data: number[]): Promise<number[]> }).bleWrite;
+    const device = Object.assign(new EventTarget(), { gatt: {} as Record<string, unknown> });
+    const characteristic = (id: string) => {
+      const c = Object.assign(new EventTarget(), {
+        value: undefined as DataView | undefined,
+        async startNotifications() {},
+        async writeValueWithResponse(data: Uint8Array) {
+          if (!device.gatt.connected) throw new Error('not connected');
+          const answer = await write(id, [...data]);
+          c.value = new DataView(Uint8Array.from(answer).buffer);
+          c.dispatchEvent(new Event('characteristicvaluechanged'));
+        },
+      });
+      return c;
+    };
+    const byUuid = new Map<string, unknown>();
+    Object.assign(device.gatt, {
+      connected: false,
+      async connect() {
+        device.gatt.connected = true;
+        return { getPrimaryService: async () => ({ getCharacteristic: async (uuid: string) => {
+          if (!byUuid.has(uuid)) byUuid.set(uuid, characteristic(uuid.startsWith('6b1c0002') ? 'sign-in' : 'report'));
+          return byUuid.get(uuid);
+        } }) };
+      },
+      disconnect() {
+        device.gatt.connected = false;
+        device.dispatchEvent(new Event('gattserverdisconnected'));
+      },
+    });
+    Object.defineProperty(navigator, 'bluetooth', { configurable: true, value: { requestDevice: async () => device } });
+    Object.assign(window, { dropBridge: () => (device.gatt.disconnect as () => void)() });
+  });
+  await v.page.goto(`${SITE}/manage.html`);
+  const signIn = async (password: string) => {
+    await v.page.fill('#ble-password', password);
+    await v.page.click('#ble-connect');
+  };
+  const drop = () => v.page.evaluate(() => (window as unknown as { dropBridge(): void }).dropBridge());
+  return { ...v, fake, signIns, signIn, drop };
+}
+
+describe('over Bluetooth', () => {
+  test('a wrong password is told, and nothing reaches the charger', async () => {
+    const v = await bleBridge();
+    await v.signIn('not-the-password');
+    await v.page.locator('#notice', { hasText: 'Wrong user or password' }).waitFor();
+    assert.equal(v.fake.requests, 0);
+    await end(v);
+  });
+
+  test('the live values and memories are read and an edit is written, and a dropped link is told', async () => {
+    const v = await bleBridge();
+    await v.signIn('secret-password');
+    await v.page.locator('#link-state', { hasText: 'Connected' }).waitFor();
+    assert.deepEqual(v.signIns, ['admin:secret-password']);
+    assert.deepEqual(v.fake.writes, []);
+    await v.page.click('#read-memories');
+    await v.page.locator('.memories button.pick', { has: v.page.getByText('LiPo_test', { exact: true }) }).click();
+    await v.page.fill('#f-capacity_mAh', '2200');
+    await v.page.press('#f-capacity_mAh', 'Tab');
+    await v.page.click('#review');
+    await v.page.locator('#dialog .ack input').last().check();
+    await v.page.locator('#dialog button.primary').click();
+    await v.page.locator('#dialog button', { hasText: 'Done' }).click();
+    assert.equal(capacity(v.fake), 2200);
+    await v.drop();
+    await v.page.locator('#notice', { hasText: 'disconnected' }).waitFor();
+    await end(v);
+  });
+});

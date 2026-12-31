@@ -122,6 +122,24 @@ your network" on the setup page (off at first), then press **Connect over networ
 The bridge does not decide anything itself: it passes the editor's USB reports on, and only reads and writes to the
 registers the editor uses (`chg_relay()` in `main/core/charger.c`). The protocol is at the top of `main/api.c`.
 
+## Bluetooth
+From firmware 0.6 the web editor can also use the charger through the bridge over Bluetooth Low Energy, with no network
+at all. On the setup page, open **Bluetooth**, switch it on, give a PIN of six digits and restart. On the editor, press
+**Connect over Bluetooth** and give the page's password; the phone or computer asks for the PIN the first time.
+**Not tried on a board yet.**
+
+- It needs Chrome or Edge on Android, Windows, macOS or ChromeOS, not an iPhone or iPad. The editor itself opens
+  without internet once it has been visited or installed.
+- The link is paired with the PIN (LE Secure Connections) before anything is sent, so the password and the reports are
+  encrypted. After three pairings in a row without success the bridge stops advertising for a while, longer each time.
+- Changing the PIN forgets the paired devices. Remove the bridge from the device's Bluetooth settings too.
+- One browser at a time, over Bluetooth or the network. If the link drops during a charge, the charger goes on.
+- A bridge used only over Bluetooth needs no Wi-Fi settings. Its setup page then stays on its own network,
+  `icharger-bridge-xxxx`.
+- Bluetooth shares the radio with Wi-Fi, so with it on, the website over the network answers a little more slowly.
+
+The protocol is at the top of `main/ble.c`.
+
 ## Reading the memories
 Reading selects each memory on the charger in turn. That most likely froze one DX8 whose screen was in use, so it happens
 only when you ask: a short press of **BOOT**, or the button on the page. Both channels must be ready, and reading stops
