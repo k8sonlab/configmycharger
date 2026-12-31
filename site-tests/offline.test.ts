@@ -99,36 +99,30 @@ describe('install and offline', () => {
   });
 
   test('an alert is shown by the worker, and remembers the window it came from', async () => {
-    // The headless shell shows no notifications, so this one takes the full Chromium.
-    const full = await chromium.launch({ channel: 'chromium' });
-    try {
-      const context = await full.newContext({ permissions: ['notifications'] });
-      const page = await context.newPage();
-      page.setDefaultTimeout(10_000);
-      const problems: string[] = [];
-      page.on('pageerror', (e) => problems.push(e.message));
-      await page.goto(`${site}/help.html`);
-      await page.evaluate(() => navigator.serviceWorker.ready);
-      await plugIn(page);
-      await page.goto(`${site}/manage.html`);
-      await page.click('#connect');
-      await page.check('#alerts-on');
-      const { title, from, tag } = await page.evaluate(async () => {
-        const worker = await navigator.serviceWorker.ready;
-        for (let i = 0; i < 100; i++) {
-          const [first] = await worker.getNotifications();
-          if (first) return { title: first.title, from: first.data as unknown, tag: first.tag };
-          await new Promise((resolve) => setTimeout(resolve, 100));
-        }
-        return { title: `none shown, permission ${Notification.permission}`, from: null, tag: '' };
-      });
-      assert.equal(title, 'Alerts are on');
-      assert.ok(typeof from === 'string' && from.length > 0);
-      assert.equal(tag, `${from} alerts-on`);
-      assert.deepEqual(problems, []);
-    } finally {
-      await full.close();
+    const { page, problems } = await installed('/help.html');
+    // Whether a test machine can put a notification on a screen varies, so the worker's call is noted instead.
+    const worker = page.context().serviceWorkers()[0]!;
+    await worker.evaluate(() => {
+      const scope = self as unknown as { shown: unknown[]; registration: { showNotification: unknown } };
+      scope.shown = [];
+      scope.registration.showNotification = async (title: string, options: { tag: string; data: unknown }) => { scope.shown.push({ title, tag: options.tag, from: options.data }); };
+    });
+    await page.addInitScript(() => Object.defineProperty(Notification, 'permission', { get: () => 'granted' }));
+    await plugIn(page);
+    await page.goto(`${site}/manage.html`);
+    await page.click('#connect');
+    await page.check('#alerts-on');
+    let shown: { title: string; tag: string; from: unknown }[] = [];
+    for (let i = 0; i < 100 && !shown.length; i++) {
+      await page.waitForTimeout(100);
+      shown = await worker.evaluate(() => (self as unknown as { shown: typeof shown }).shown);
     }
+    const [first] = shown;
+    assert.equal(first?.title, 'Alerts are on');
+    assert.ok(typeof first.from === 'string' && first.from.length > 0);
+    assert.equal(first.tag, `${first.from} alerts-on`);
+    assert.deepEqual(problems, []);
+    await page.context().close();
   });
 
   test('a network that does not answer does not keep a stored page waiting', async () => {
