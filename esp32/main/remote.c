@@ -51,7 +51,7 @@ static remote_end_t drop(int *id) {
   return end;
 }
 
-const char *remote_sign_in(remote_end_t end, int id, bool on, const char *given) {
+const char *remote_sign_in(remote_end_t end, int id, bool on, const char *given, bool (*alive)(int id)) {
   char expected[80];
   snprintf(expected, sizeof expected, "admin:%s", config.admin_password);
   if (!on || !config.admin_password[0]) return "Website control is off. Switch it on on the bridge's setup page";
@@ -61,6 +61,11 @@ const char *remote_sign_in(remote_end_t end, int id, bool on, const char *given)
   }
   if (!app_charger_plugged()) return "No charger is plugged into the bridge";
   take();
+  // Asked with the lock held: a connection that closes now is dropped by its remote_closed() right after.
+  if (alive && !alive(id)) {
+    give();
+    return "The connection ended";
+  }
   remote_end_t other = NULL;
   int other_id = 0;
   if (session_end && !is(end, id)) {
@@ -94,7 +99,12 @@ bool remote_relay(remote_end_t end, int id, const uint8_t *request, uint8_t *rep
     *why = "The charger was unplugged from the bridge";
     mine = false;
   }
-  if (mine) *answered = !app_relay(request, reply);
+  if (mine) {
+    *answered = !app_relay(request, reply);
+    // The session may have ended while the report was on its way, and the bridge told of that before it had the
+    // report. It is told again, so that an order lock the report opened is closed.
+    if (!remote_signed_in(end, id)) app_relay_end();
+  }
   xSemaphoreGive(relaying);
   return mine;
 }

@@ -50,7 +50,7 @@ static esp_err_t handle(httpd_req_t *req) {
   if (frame.len && httpd_ws_recv_frame(req, &frame, frame.len) != ESP_OK) return ESP_FAIL;
   int socket = httpd_req_to_sockfd(req);
   if (frame.type == HTTPD_WS_TYPE_TEXT) {
-    const char *why = remote_sign_in(end, socket, config.remote, (const char *)data);
+    const char *why = remote_sign_in(end, socket, config.remote, (const char *)data, NULL);
     return why ? turn_away(req, why) : say(req, "ok");
   }
   // Only the browser that signed in last is served, and only while website control stays on.

@@ -44,12 +44,21 @@ static uint8_t address_type;
 static bool running;
 static int pin_tries; // since the last pairing that worked
 static esp_timer_handle_t advertise_again, waiting_check;
-// The connections that have not had their time to sign in yet.
-static struct { bool waiting; uint16_t connection; int64_t since; } waiting[CONFIG_BT_NIMBLE_MAX_CONNECTIONS];
+// The open connections. A session is known by `id`, which is not used again as the radio's handles are, so that nothing
+// meant for a connection that left reaches the one after it.
+typedef struct {
+  bool open, waiting /* to sign in */, tried /* the PIN, without success yet */;
+  uint16_t connection;
+  int id;
+  int64_t since;
+} link_t;
+static link_t links[CONFIG_BT_NIMBLE_MAX_CONNECTIONS];
+static int last_id;
+static portMUX_TYPE guard = portMUX_INITIALIZER_UNLOCKED; // around `links`, which several tasks look at
 
 // What was written, for the task below: the radio's own task must not wait for the charger.
 typedef struct {
-  uint16_t connection;
+  int id;
   bool sign_in;
   uint8_t length;
   uint8_t data[80];
@@ -60,7 +69,46 @@ static void advertise(void);
 
 bool ble_running(void) { return running; }
 
-static void end(int connection) { ble_gap_terminate((uint16_t)connection, BLE_ERR_REM_USER_CONN_TERM); }
+/** A copy of the open connection with this handle, or with this id; `open` is false if there is none. */
+static link_t find(bool by_id, int value) {
+  link_t found = { 0 };
+  taskENTER_CRITICAL(&guard);
+  for (int i = 0; i < CONFIG_BT_NIMBLE_MAX_CONNECTIONS; i++)
+    if (links[i].open && (by_id ? links[i].id == value : links[i].connection == value)) found = links[i];
+  taskEXIT_CRITICAL(&guard);
+  return found;
+}
+
+static void keep(const link_t *link) {
+  taskENTER_CRITICAL(&guard);
+  for (int i = 0; i < CONFIG_BT_NIMBLE_MAX_CONNECTIONS; i++)
+    if (links[i].open && links[i].id == link->id) links[i] = *link;
+  taskEXIT_CRITICAL(&guard);
+}
+
+static void opened(uint16_t connection) {
+  taskENTER_CRITICAL(&guard);
+  for (int i = 0; i < CONFIG_BT_NIMBLE_MAX_CONNECTIONS; i++) {
+    if (links[i].open) continue;
+    links[i] = (link_t){ .open = true, .waiting = true, .connection = connection, .id = ++last_id, .since = esp_timer_get_time() };
+    break;
+  }
+  taskEXIT_CRITICAL(&guard);
+}
+
+static void gone(int id) {
+  taskENTER_CRITICAL(&guard);
+  for (int i = 0; i < CONFIG_BT_NIMBLE_MAX_CONNECTIONS; i++)
+    if (links[i].id == id) links[i].open = false;
+  taskEXIT_CRITICAL(&guard);
+}
+
+static bool alive(int id) { return find(true, id).open; }
+
+static void end(int id) {
+  link_t link = find(true, id);
+  if (link.open) ble_gap_terminate(link.connection, BLE_ERR_REM_USER_CONN_TERM);
+}
 
 bool ble_in_use(void) { return running && remote_in_use(end); }
 
@@ -69,40 +117,60 @@ void ble_sign_out(void) {
 }
 
 void ble_forget(void) {
-  if (running) ble_store_clear();
-  else config_forget_devices();
+  if (!running) {
+    config_forget_devices();
+    return;
+  }
+  // Also the connections that did not sign in: they were paired with the old PIN.
+  for (int i = 0; i < CONFIG_BT_NIMBLE_MAX_CONNECTIONS; i++) {
+    taskENTER_CRITICAL(&guard);
+    link_t link = links[i];
+    links[i].open = false;
+    taskEXIT_CRITICAL(&guard);
+    if (!link.open) continue;
+    remote_closed(end, link.id);
+    ble_gap_terminate(link.connection, BLE_ERR_REM_USER_CONN_TERM);
+  }
+  ble_store_clear();
 }
 
-static void notify(uint16_t connection, uint16_t handle, const void *data, size_t length) {
+/** False if it did not go out. */
+static bool notify(int id, uint16_t handle, const void *data, size_t length) {
+  link_t link = find(true, id);
+  if (!link.open) return false;
   struct os_mbuf *out = ble_hs_mbuf_from_flat(data, length);
-  if (out) ble_gatts_notify_custom(connection, handle, out);
+  return out && !ble_gatts_notify_custom(link.connection, handle, out);
 }
 
 /** Says why, and ends the connection. */
-static void turn_away(uint16_t connection, const char *why) {
-  notify(connection, sign_in_handle, why, strlen(why));
+static void turn_away(int id, const char *why) {
+  notify(id, sign_in_handle, why, strlen(why));
   vTaskDelay(pdMS_TO_TICKS(300)); // the text goes out first
-  end(connection);
+  end(id);
 }
 
 static void work(void *unused) {
   message_t m;
   for (;;) {
     xQueueReceive(messages, &m, portMAX_DELAY);
+    link_t link = find(true, m.id);
+    if (!link.open) continue; // it left while this waited
     if (m.sign_in) {
       m.data[m.length] = 0;
-      const char *why = remote_sign_in(end, m.connection, config.bluetooth, (const char *)m.data);
-      if (why) turn_away(m.connection, why);
-      else notify(m.connection, sign_in_handle, "ok", 2);
+      // A report has to fit into one notification. Browsers ask for a large enough size by themselves.
+      const char *why = ble_att_mtu(link.connection) < MESSAGE + 3 ? "MTU too small"
+        : remote_sign_in(end, m.id, config.bluetooth, (const char *)m.data, alive);
+      if (why) turn_away(m.id, why);
+      else if (!notify(m.id, sign_in_handle, "ok", 2)) end(m.id);
       continue;
     }
     if (m.length != MESSAGE || !config.bluetooth) continue;
     uint8_t answer[MESSAGE] = { m.data[0], m.data[1] };
     bool answered;
     const char *why;
-    if (remote_relay(end, m.connection, m.data + NUMBER, answer + NUMBER, &answered, &why))
-      notify(m.connection, report_handle, answer, answered ? MESSAGE : NUMBER);
-    else if (why) turn_away(m.connection, why);
+    if (remote_relay(end, m.id, m.data + NUMBER, answer + NUMBER, &answered, &why)) {
+      if (!notify(m.id, report_handle, answer, answered ? MESSAGE : NUMBER)) end(m.id);
+    } else if (why) turn_away(m.id, why);
   }
 }
 
@@ -111,7 +179,9 @@ static int written(uint16_t connection, uint16_t handle, struct ble_gatt_access_
   // The flags below ask for this already; a link that is not paired with the PIN gets nothing in either way.
   struct ble_gap_conn_desc desc;
   if (ble_gap_conn_find(connection, &desc) || !desc.sec_state.encrypted || !desc.sec_state.authenticated) return BLE_ATT_ERR_INSUFFICIENT_AUTHEN;
-  message_t m = { .connection = connection, .sign_in = sign_in != NULL };
+  link_t link = find(false, connection);
+  if (!link.open) return BLE_ATT_ERR_UNLIKELY;
+  message_t m = { .id = link.id, .sign_in = sign_in != NULL };
   uint16_t length = 0;
   if (ble_hs_mbuf_to_flat(ctxt->om, m.data, sizeof m.data - 1, &length)) return BLE_ATT_ERR_INVALID_ATTR_VALUE_LEN;
   m.length = (uint8_t)length;
@@ -131,19 +201,12 @@ static const struct ble_gatt_svc_def SERVICES[] = {
 /** A connection that did not sign in is not left to block others. */
 static void check_waiting(void *unused) {
   for (int i = 0; i < CONFIG_BT_NIMBLE_MAX_CONNECTIONS; i++) {
-    if (!waiting[i].waiting || esp_timer_get_time() - waiting[i].since < SIGN_IN_US) continue;
-    waiting[i].waiting = false;
-    if (!remote_signed_in(end, waiting[i].connection)) end(waiting[i].connection);
-  }
-}
-
-static void wait_for(uint16_t connection, bool wait) {
-  for (int i = 0; i < CONFIG_BT_NIMBLE_MAX_CONNECTIONS; i++) {
-    if (wait ? waiting[i].waiting : waiting[i].connection != connection) continue;
-    waiting[i].connection = connection;
-    waiting[i].since = esp_timer_get_time();
-    waiting[i].waiting = wait;
-    return;
+    taskENTER_CRITICAL(&guard);
+    link_t link = links[i];
+    bool late = link.open && link.waiting && esp_timer_get_time() - link.since >= SIGN_IN_US;
+    if (late) links[i].waiting = false;
+    taskEXIT_CRITICAL(&guard);
+    if (late && !remote_signed_in(end, link.id)) end(link.id);
   }
 }
 
@@ -152,9 +215,13 @@ static bool blocked(void) { return esp_timer_is_active(advertise_again); }
 
 /**
  * A try tells a guesser something about a fixed PIN, also one that is broken off. So tries count when they start, and
- * after three without success the bridge is not to be found for a while, longer each time.
+ * when the third or a later one in a row has failed, the bridge is not to be found for a while, longer each time.
+ * After the wait there is one more try.
  */
-static void block_guessing(void) {
+static void failed_try(link_t *link) {
+  if (!link->tried) return;
+  link->tried = false;
+  keep(link);
   if (pin_tries < 3 || blocked()) return;
   int minutes = pin_tries - 2 > 30 ? 30 : pin_tries - 2;
   ESP_LOGW(TAG, "%d pairings without success, not to be found for %d min", pin_tries, minutes);
@@ -164,44 +231,52 @@ static void block_guessing(void) {
 
 static int on_gap(struct ble_gap_event *event, void *unused) {
   struct ble_gap_conn_desc desc;
+  link_t link;
   switch (event->type) {
     case BLE_GAP_EVENT_CONNECT:
       if (event->connect.status) advertise();
       else {
         if (blocked()) {
-          end(event->connect.conn_handle);
+          ble_gap_terminate(event->connect.conn_handle, BLE_ERR_REM_USER_CONN_TERM);
           break;
         }
-        wait_for(event->connect.conn_handle, true);
+        opened(event->connect.conn_handle);
         advertise(); // a second browser can then take over
       }
       break;
     case BLE_GAP_EVENT_DISCONNECT:
-      wait_for(event->disconnect.conn.conn_handle, false);
-      remote_closed(end, event->disconnect.conn.conn_handle);
-      block_guessing();
+      link = find(false, event->disconnect.conn.conn_handle);
+      if (link.open) {
+        failed_try(&link);
+        gone(link.id);
+        remote_closed(end, link.id);
+      }
       advertise();
       break;
     case BLE_GAP_EVENT_ADV_COMPLETE:
       advertise();
       break;
     case BLE_GAP_EVENT_PASSKEY_ACTION:
-      if (event->passkey.params.action == BLE_SM_IOACT_DISP) {
+      link = find(false, event->passkey.conn_handle);
+      if (link.open && event->passkey.params.action == BLE_SM_IOACT_DISP && !blocked() && config.ble_pin[0]) {
         // The bridge has no screen: the PIN is the one set on the setup page.
         struct ble_sm_io io = { .action = BLE_SM_IOACT_DISP, .passkey = (uint32_t)strtoul(config.ble_pin, NULL, 10) };
-        block_guessing();
-        if (blocked() || !config.ble_pin[0]) end(event->passkey.conn_handle);
-        else {
-          pin_tries++;
-          ble_sm_inject_io(event->passkey.conn_handle, &io);
-        }
-      } else end(event->passkey.conn_handle);
+        pin_tries++;
+        link.tried = true;
+        keep(&link);
+        ble_sm_inject_io(event->passkey.conn_handle, &io);
+      } else ble_gap_terminate(event->passkey.conn_handle, BLE_ERR_REM_USER_CONN_TERM);
       break;
     case BLE_GAP_EVENT_ENC_CHANGE:
+      link = find(false, event->enc_change.conn_handle);
       if (event->enc_change.status) {
-        block_guessing();
-        end(event->enc_change.conn_handle);
-      } else if (!ble_gap_conn_find(event->enc_change.conn_handle, &desc) && desc.sec_state.authenticated) pin_tries = 0;
+        if (link.open) failed_try(&link);
+        ble_gap_terminate(event->enc_change.conn_handle, BLE_ERR_REM_USER_CONN_TERM);
+      } else if (!ble_gap_conn_find(event->enc_change.conn_handle, &desc) && desc.sec_state.authenticated) {
+        pin_tries = 0;
+        link.tried = false;
+        if (link.open) keep(&link);
+      }
       break;
     case BLE_GAP_EVENT_REPEAT_PAIRING:
       // The other side forgot the pairing and asks again: the old one goes, and the PIN is asked for.
