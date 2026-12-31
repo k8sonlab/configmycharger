@@ -52,6 +52,9 @@ To build it yourself, with [ESP-IDF](https://docs.espressif.com/projects/esp-idf
 3. Enter your Wi-Fi (2.4 GHz), the MQTT server, the topic prefix and a password for this page. Save. The time server is
    `pool.ntp.org` unless you give your own.
 
+**Device name** is what your router's DHCP list shows for the bridge, `icharger-bridge` unless you give your own (up
+to 32 letters, digits and hyphens). Give each bridge its own when you have more than one.
+
 **Send to MQTT** on the page is on. Switched off, the bridge needs no server: it joins the Wi-Fi, reads the charger and
 serves its page, and publishes nothing. Commands then do not work either.
 

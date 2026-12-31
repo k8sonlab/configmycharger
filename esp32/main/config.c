@@ -7,10 +7,11 @@ config_t config;
 #define NAMESPACE "bridge"
 #define TEXTS(X) X(wifi_ssid, "ssid") X(wifi_password, "wpass") X(mqtt_uri, "uri") X(mqtt_user, "muser") \
   X(mqtt_password, "mpass") X(mqtt_prefix, "prefix") X(mqtt_ca, "ca") X(admin_password, "admin") \
-  X(ntp_server, "ntp")
+  X(ntp_server, "ntp") X(name, "name")
 
 void config_load(void) {
   memset(&config, 0, sizeof config);
+  strcpy(config.name, DEFAULT_NAME);
   strcpy(config.mqtt_prefix, "icharger");
   strcpy(config.ntp_server, "pool.ntp.org");
   config.poll_seconds = 2;
