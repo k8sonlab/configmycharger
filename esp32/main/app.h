@@ -2,8 +2,11 @@
 #pragma once
 #include <stdbool.h>
 #include <stdint.h>
+#include "config.h"
 
 void app_read_memories(void);
+/** Takes new settings into use without a restart, all but the Wi-Fi and the device name, and returns when done. */
+void app_apply(const config_t *next);
 const char *app_charger_text(void);
 /** Passes a report of the website on to the charger and waits for the answer. NULL, or why there is none. */
 const char *app_relay(const uint8_t *request, uint8_t *reply);

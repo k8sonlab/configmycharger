@@ -6,6 +6,8 @@
 #define SETUP_PASSWORD "icharger-setup" // of the bridge's own network
 
 void wifi_start(void);
+/** No power saving while website control is on. */
+void wifi_power_save(void);
 bool wifi_connected(void);
 /** The address and signal on the configured network; empty and 0 when not connected. */
 void wifi_status(char *ip, size_t size, int *rssi);

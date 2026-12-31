@@ -36,7 +36,8 @@ static volatile bool charger_open, poll_now;
 static volatile bool relay_wanted, relay_ended;
 static uint8_t relay_request[IC_REPORT_SIZE], relay_reply[IC_REPORT_SIZE];
 static const char *relay_problem;
-static SemaphoreHandle_t relayed;
+static SemaphoreHandle_t relayed, applied;
+static const config_t *volatile new_settings;
 
 // Called by the web server's one task, so there is one request at a time.
 const char *app_relay(const uint8_t *request, uint8_t *reply) {
@@ -65,6 +66,13 @@ void app_read_memories(void) {
 
 const char *app_charger_text(void) { return charger_text; }
 
+// Called by the web server's one task. The bridge's task does the work, because the MQTT client is its own.
+void app_apply(const config_t *next) {
+  new_settings = next;
+  xTaskNotifyGive(bridge_task_handle);
+  xSemaphoreTake(applied, portMAX_DELAY);
+}
+
 bool app_channel_running(void) {
   if (api_in_use()) return true; // the bridge may not be looking, so this counts as working
   uint32_t before = looks;
@@ -84,6 +92,30 @@ bool app_channel_running(void) {
 /** Called by the MQTT client's task; the bridge's task runs the command. */
 static void queue_command(const mqtt_command_t *command) {
   if (xQueueSend(commands, command, 0) == pdTRUE && bridge_task_handle) xTaskNotifyGive(bridge_task_handle);
+}
+
+static void time_start(void) {
+  esp_sntp_config_t sntp = ESP_NETIF_SNTP_DEFAULT_CONFIG(config.ntp_server);
+  esp_netif_sntp_init(&sntp);
+}
+
+#define CHANGED(field) (strcmp(next->field, config.field) != 0)
+
+/** Only what changed is started again. The Wi-Fi and the device name wait for a restart. */
+static void apply(const config_t *next) {
+  bool mqtt = next->mqtt != config.mqtt || next->commands != config.commands || CHANGED(mqtt_uri) || CHANGED(mqtt_user) ||
+    CHANGED(mqtt_password) || CHANGED(mqtt_prefix) || CHANGED(mqtt_ca);
+  bool time = CHANGED(ntp_server);
+  // Both hold on to text in the settings, so they stop before it changes.
+  if (mqtt) mqtt_stop();
+  if (time) esp_netif_sntp_deinit();
+  config = *next;
+  if (time) time_start();
+  if (mqtt) {
+    xQueueReset(commands);
+    mqtt_start(config.commands ? queue_command : NULL);
+  }
+  wifi_power_save();
 }
 
 static void about(void) {
@@ -116,6 +148,15 @@ static void bridge_task(void *unused) {
       polled = 0;
       auto_pending = config.auto_read;
       chg_bridge_attach(&bridge, link, CHARGER_TIMEOUT_MS);
+    }
+    if (new_settings) {
+      apply(new_settings);
+      new_settings = NULL;
+      auto_pending = auto_pending && config.auto_read; // switched off while a charger was still busy
+      bridge.live_ms = config.poll_seconds * 1000;
+      poll_now = true;
+      told = 0;
+      xSemaphoreGive(applied);
     }
     // A browser that left is cleaned up before the next one's request: its lock must not undo the new one's unlock.
     // The request is looked for first, so that one that came after an end cannot be seen without it.
@@ -210,10 +251,10 @@ void app_main(void) {
   config_load();
   update_watch();
   wifi_start();
-  esp_sntp_config_t sntp = ESP_NETIF_SNTP_DEFAULT_CONFIG(config.ntp_server);
-  esp_netif_sntp_init(&sntp);
+  time_start();
   commands = xQueueCreate(8, sizeof(mqtt_command_t));
   relayed = xSemaphoreCreateBinary();
+  applied = xSemaphoreCreateBinary();
   mqtt_start(config.commands ? queue_command : NULL);
   usb_start();
   xTaskCreate(bridge_task, "bridge", 10240, NULL, 5, &bridge_task_handle);

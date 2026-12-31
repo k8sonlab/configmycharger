@@ -1,10 +1,12 @@
 #include "mqtt_link.h"
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/time.h>
 #include "esp_crt_bundle.h"
 #include "esp_log.h"
+#include "esp_tls.h"
 #include "mqtt_client.h"
 #include "config.h"
 
@@ -15,6 +17,7 @@
 static const char *TAG = "mqtt";
 static esp_mqtt_client_handle_t client;
 static volatile bool connected, stale;
+static const char *volatile problem;
 static struct { char topic[24]; char *payload; } retained[RETAINED];
 static char *waiting[EVENTS];
 static int waiting_count;
@@ -52,8 +55,22 @@ static void take_command(const esp_mqtt_event_t *e) {
   command(&c);
 }
 
+/** What the client says of a failed connection, in the words of the setup page. */
+static const char *explain(const esp_mqtt_error_codes_t *e) {
+  if (e->error_type == MQTT_ERROR_TYPE_CONNECTION_REFUSED) {
+    if (e->connect_return_code == MQTT_CONNECTION_REFUSE_BAD_USERNAME || e->connect_return_code == MQTT_CONNECTION_REFUSE_NOT_AUTHORIZED)
+      return "The server refused the user or password";
+    return "The server refused the connection";
+  }
+  if (e->esp_tls_last_esp_err == ESP_ERR_ESP_TLS_CANNOT_RESOLVE_HOSTNAME) return "The server's name was not found";
+  if (e->esp_tls_stack_err || e->esp_tls_cert_verify_flags) return "The secure connection failed: check the CA certificate and the time server";
+  if (e->esp_transport_sock_errno == ECONNREFUSED) return "Nothing answers on that port: check the server's address and port";
+  return "The server cannot be reached: check its address and port";
+}
+
 static void on_event(void *unused, esp_event_base_t base, int32_t id, void *data) {
   if (id == MQTT_EVENT_CONNECTED) {
+    problem = NULL;
     connected = true;
     stale = true;
     ESP_LOGI(TAG, "Connected");
@@ -64,14 +81,23 @@ static void on_event(void *unused, esp_event_base_t base, int32_t id, void *data
     }
   } else if (id == MQTT_EVENT_DATA) {
     take_command(data);
+  } else if (id == MQTT_EVENT_ERROR) {
+    esp_mqtt_event_handle_t e = data;
+    if (e->error_handle->error_type != MQTT_ERROR_TYPE_SUBSCRIBE_FAILED) problem = explain(e->error_handle);
   } else if (id == MQTT_EVENT_DISCONNECTED) {
+    if (connected && !problem) problem = "The connection to the server was lost";
+    else if (!problem) problem = "The server closed the connection";
     connected = false;
   }
 }
 
 void mqtt_start(void (*on_command)(const mqtt_command_t *)) {
   command = on_command;
-  if (!config.mqtt || !config.mqtt_uri[0]) return;
+  if (!config.mqtt) { // what waited for a connection would be old news when it is switched on again
+    while (waiting_count) free(waiting[--waiting_count]);
+    return;
+  }
+  if (!config.mqtt_uri[0]) return;
   static char will[96];
   full_topic(will, sizeof will, "status");
   esp_mqtt_client_config_t c = {
@@ -94,6 +120,24 @@ void mqtt_start(void (*on_command)(const mqtt_command_t *)) {
 
 bool mqtt_connected(void) { return connected; }
 
+void mqtt_stop(void) {
+  if (!client) return;
+  // A connection closed on purpose does not send the last will, so it is said here.
+  if (connected) send_now("status", "offline", 1, true);
+  esp_mqtt_client_stop(client);
+  esp_mqtt_client_destroy(client);
+  client = NULL;
+  connected = false;
+  stale = false;
+  problem = NULL;
+}
+
+const char *mqtt_problem(void) {
+  if (!config.mqtt || connected) return NULL;
+  if (!client) return config.mqtt_uri[0] ? "The server address is not usable" : "No server is set";
+  return problem;
+}
+
 /** Events and live values carry the time in milliseconds since 1970, once the clock is set. */
 static char *stamped(const char *payload) {
   size_t n = strlen(payload), size = n + 32;
@@ -109,7 +153,6 @@ static char *stamped(const char *payload) {
 }
 
 void mqtt_send(void *unused, const char *topic, const char *payload, bool retain) {
-  if (!client) return;
   if (retain) {
     int i = 0;
     while (i < RETAINED && retained[i].topic[0] && strcmp(retained[i].topic, topic)) i++;
@@ -119,6 +162,8 @@ void mqtt_send(void *unused, const char *topic, const char *payload, bool retain
       retained[i].payload = strdup(payload);
     }
     if (connected && !send_now(topic, payload, 1, true)) stale = true;
+  } else if (!config.mqtt) {
+    return;
   } else if (!strcmp(topic, "events")) {
     char *event = stamped(payload);
     if (!event) return;

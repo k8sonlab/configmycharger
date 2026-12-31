@@ -18,6 +18,13 @@
 
 #define BODY_MAX 16384
 
+// The settings that are only read at the start, as they were then.
+static char started_ssid[33], started_password[65], started_name[33];
+
+static bool needs_restart(void) {
+  return strcmp(started_ssid, config.wifi_ssid) || strcmp(started_password, config.wifi_password) || strcmp(started_name, config.name);
+}
+
 /** Without an admin password yet, the page is open: there is nothing to protect. */
 static bool allowed(httpd_req_t *req) {
   if (!config.admin_password[0]) return true;
@@ -91,8 +98,9 @@ static const char STYLE[] =
   "header svg{width:2rem;height:2rem;fill:var(--accent)}header span{color:var(--soft);overflow-wrap:anywhere}header select{width:auto;margin:0 0 0 auto}"
   "main{display:grid;grid-template-columns:minmax(0,1fr);gap:1rem;max-width:36rem;margin:0 auto;padding:1.25rem}"
   "h1,h2,p{margin:0}h1{font-size:1.1rem}h2{font-size:1.05rem}a{color:var(--accent)}"
-  "section,fieldset{display:grid;grid-template-columns:minmax(0,1fr);gap:.7rem;margin:0;padding:1.1rem 1.2rem;min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:10px}"
-  "legend{float:left;width:100%;padding:0;font-weight:600;font-size:1.05rem}legend+*{clear:both}form{display:grid;grid-template-columns:minmax(0,1fr);gap:1rem}"
+  "section,details{margin:0;padding:1.1rem 1.2rem;min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:10px}"
+  "section,details>div,form{display:grid;grid-template-columns:minmax(0,1fr);gap:.7rem}form{gap:1rem}"
+  "summary{font-weight:600;font-size:1.05rem;cursor:pointer}details>div{margin-top:.8rem}"
   "label{display:block}input,select,textarea,button{font:inherit;color:inherit}"
   "input:not([type=checkbox]),select,textarea{display:block;width:100%;margin-top:.2rem;padding:.45rem .6rem;border:1px solid var(--line);border-radius:6px;background:var(--bg)}"
   "input[type=checkbox]{width:1.1rem;height:1.1rem;accent-color:var(--accent);flex:none;margin:.2rem 0 0}.check{display:flex;gap:.6rem}"
@@ -126,8 +134,16 @@ static void status(httpd_req_t *req, const char *what, const char *value, bool g
   chunk(req, "</span></dd>");
 }
 
-static esp_err_t page(httpd_req_t *req) {
-  if (!allowed(req)) return ESP_OK;
+/** A group of settings that opens on a click. A closed one is sent with the form all the same. */
+static void group(httpd_req_t *req, const char *title, bool open) {
+  chunk(req, open ? "<details open><summary>" : "<details><summary>");
+  chunk(req, title);
+  chunk(req, "</summary><div>");
+}
+
+static const char GROUP_END[] = "</div></details>";
+
+static void page_start(httpd_req_t *req) {
   httpd_resp_set_type(req, "text/html; charset=utf-8");
   chunk(req, "<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content=\"width=device-width,initial-scale=1\"><title>iCharger bridge</title>");
   chunk(req, STYLE);
@@ -138,20 +154,40 @@ static esp_err_t page(httpd_req_t *req) {
   escaped(req, config.name);
   chunk(req, "</span><select id=theme aria-label=\"Light or dark mode\" onchange=choose(this.value)><option value=auto>Theme: Auto</option>"
     "<option value=light>Theme: Light</option><option value=dark>Theme: Dark</option></select></header>"
-    "<script>document.getElementById('theme').value=chosen=='light'||chosen=='dark'?chosen:'auto'</script><main><section><h2>Status</h2><dl>");
+    "<script>document.getElementById('theme').value=chosen=='light'||chosen=='dark'?chosen:'auto'</script><main>");
+}
+
+static esp_err_t page(httpd_req_t *req) {
+  if (!allowed(req)) return ESP_OK;
+  page_start(req);
+  if (strstr(req->uri, "?saved")) chunk(req, "<p class=care role=status>Saved.</p>");
+  if (needs_restart())
+    chunk(req, "<section><p class=care>The new Wi-Fi settings and device name are used after a restart.</p>"
+      "<form method=post action=/restart><button class=primary>Restart now</button></form></section>");
+  chunk(req, "<section><h2>Status</h2><dl>");
   status(req, "Wi-Fi", wifi_connected() ? "connected" : "not connected", wifi_connected());
   status(req, "MQTT", !config.mqtt ? "off" : mqtt_connected() ? "connected" : "not connected", config.mqtt && mqtt_connected());
   status(req, "Website", !config.remote ? "off" : api_in_use() ? "connected" : "not connected", api_in_use());
   status(req, "Charger", app_charger_text(), strcmp(app_charger_text(), "none") && strcmp(app_charger_text(), "not answering"));
   chunk(req, "<dt>Version</dt><dd>");
   escaped(req, esp_app_get_description()->version);
-  chunk(req, "</dd></dl><form method=post action=/read><button>Read memories now</button></form>"
+  chunk(req, "</dd></dl>");
+  const char *why = mqtt_problem(); // read once: the client's task may connect meanwhile
+  if (why) {
+    chunk(req, "<p class=care>MQTT: ");
+    escaped(req, wifi_connected() ? why : "There is no Wi-Fi yet");
+    chunk(req, "</p>");
+  }
+  chunk(req, "<form method=post action=/read><button>Read memories now</button></form>"
     "<p class=note>Both channels must be ready. Leave the charger's screen alone while it reads.</p></section>"
-    "<form method=post action=/save><fieldset><legend>Network</legend>");
+    "<form method=post action=/save>");
+  group(req, "Network", !config.wifi_ssid[0]);
   input(req, "Device name, as your router lists it", "name", "text", config.name, DEFAULT_NAME);
   input(req, "Wi-Fi name (2.4 GHz)", "ssid", "text", config.wifi_ssid, "");
   input(req, "Wi-Fi password", "wpass", "password", "", config.wifi_password[0] ? "unchanged" : "");
-  chunk(req, "</fieldset><fieldset><legend>MQTT</legend><label>Send to MQTT <select name=mqtt><option value=on>On</option><option value=off");
+  chunk(req, GROUP_END);
+  group(req, "MQTT", false);
+  chunk(req, "<label>Send to MQTT <select name=mqtt><option value=on>On</option><option value=off");
   if (!config.mqtt) chunk(req, " selected");
   chunk(req, ">Off</option></select></label>");
   input(req, "MQTT server", "uri", "text", config.mqtt_uri, "mqtt://192.168.1.10:1883 or mqtts://host:8883");
@@ -161,13 +197,16 @@ static esp_err_t page(httpd_req_t *req) {
   chunk(req, "<label>CA certificate, only for a server with a private one (PEM)<textarea name=ca rows=4>");
   escaped(req, config.mqtt_ca);
   chunk(req, "</textarea></label>");
-  chunk(req, "</fieldset><fieldset><legend>Website control</legend><label class=check><input type=checkbox name=remote value=1");
+  chunk(req, GROUP_END);
+  group(req, "Website control", false);
+  chunk(req, "<label class=check><input type=checkbox name=remote value=1");
   if (config.remote) chunk(req, " checked");
   chunk(req, "><span>Let the website use the charger over your network, with this page's password</span></label>"
     "<p class=care>Whoever has the password can then start and stop channels and change memories and the charger setup. "
     "If the network drops during a charge, the website cannot stop it: the charger goes on by its own settings.</p>"
     "<p class=note>On the editor, press Connect over network and give this bridge's IP address, user admin and the password.</p>");
-  chunk(req, "</fieldset><fieldset><legend>Charger and time</legend>");
+  chunk(req, GROUP_END);
+  group(req, "Charger and time", false);
   input(req, "Time server (NTP), name or address", "ntp", "text", config.ntp_server, "pool.ntp.org");
   char seconds[8];
   snprintf(seconds, sizeof seconds, "%d", config.poll_seconds);
@@ -178,23 +217,29 @@ static esp_err_t page(httpd_req_t *req) {
   chunk(req, "<label class=check><input type=checkbox name=cmds value=1");
   if (config.commands) chunk(req, " checked");
   chunk(req, "><span>Take commands from MQTT (stop and clear a channel, read memories, restart). Anyone who can publish to "
-    "your server can then send them</span></label></fieldset><fieldset><legend>This page</legend>");
+    "your server can then send them</span></label>");
+  chunk(req, GROUP_END);
+  group(req, "This page", !config.admin_password[0]);
   input(req, "Password for this page (user: admin, 8 characters or more)", "admin", "password", "", config.admin_password[0] ? "unchanged" : "required");
-  chunk(req, "</fieldset><button class=primary>Save and restart</button></form>"
-    "<section><h2>Backup</h2><p><a href=/backup>Download the settings</a>. The file holds your Wi-Fi, MQTT and page passwords "
+  chunk(req, GROUP_END);
+  chunk(req, "<button class=primary>Save</button></form>");
+  group(req, "Backup", false);
+  chunk(req, "<p><a href=/backup>Download the settings</a>. The file holds your Wi-Fi, MQTT and page passwords "
     "in readable form, so keep it private.</p><p class=care>This page is plain HTTP, so use it on a network you trust.</p>"
-    "<label>Restore from a backup file <input type=file id=file></label><button onclick=restore()>Restore and restart</button></section>"
+    "<label>Restore from a backup file <input type=file id=file></label><button onclick=restore()>Restore and restart</button></div></details>"
     // The file is what the settings form sends, so it goes to the same place and is checked the same way.
     "<script>async function restore(){const f=document.getElementById('file').files[0];if(!f)return alert('Choose the file first');"
-    "const r=await fetch('/save',{method:'POST',body:await f.text()});alert(await r.text())}</script>");
+    "const r=await fetch('/save?restart',{method:'POST',body:await f.text()});alert(await r.text())}</script>");
   if (config.admin_password[0] && update_possible()) {
-    chunk(req, "<section><h2>Update</h2><label>Update file of a release (ends in -update.bin) <input type=file id=program accept=.bin></label>"
-      "<button onclick=update()>Update and restart</button><p id=sending class=note></p></section>"
+    group(req, "Update", false);
+    chunk(req, "<label>Update file of a release (ends in -update.bin) <input type=file id=program accept=.bin></label>"
+      "<button onclick=update()>Update and restart</button><p id=sending class=note></p></div></details>"
       "<script>async function update(){const f=document.getElementById('program').files[0];if(!f)return alert('Choose the file first');"
       "const s=document.getElementById('sending');s.textContent='Sending. Keep the bridge powered.';"
       "try{const r=await fetch('/update',{method:'POST',body:f});alert(await r.text())}"
       "catch(e){alert('The upload stopped. The bridge keeps the version it has.')}s.textContent=''}</script>");
   }
+  chunk(req, "<form method=post action=/restart><button>Restart the bridge</button></form>");
   // Someone who signed in and got this page can reach the bridge, so a new version is fit to stay.
   if (config.admin_password[0]) update_confirm();
   chunk(req, "</main>");
@@ -245,6 +290,13 @@ static esp_err_t refuse(httpd_req_t *req, const char *why) {
   return ESP_OK;
 }
 
+static esp_err_t restarting(httpd_req_t *req, const char *answer) {
+  httpd_resp_sendstr(req, answer);
+  vTaskDelay(pdMS_TO_TICKS(1000));
+  esp_restart();
+  return ESP_OK;
+}
+
 static esp_err_t save(httpd_req_t *req) {
   if (!allowed(req) || !same_site(req)) return ESP_OK;
   if (req->content_len >= BODY_MAX) return refuse(req, "Too long");
@@ -267,6 +319,7 @@ static esp_err_t save(httpd_req_t *req) {
   body[req->content_len] = 0;
   *next = config;
   const char *problem = NULL;
+  bool restore = strstr(req->uri, "?restart") != NULL;
   char secret[65], number[8];
 #define TEXT(name, field) if (!form_value(body, name, next->field, sizeof next->field)) problem = "A value is missing or too long";
 #define SECRET(name, field) if (!form_value(body, name, secret, sizeof secret)) problem = "A password is too long"; else if (secret[0]) strcpy(next->field, secret);
@@ -301,16 +354,28 @@ static esp_err_t save(httpd_req_t *req) {
   if (!problem && (next->poll_seconds < 1 || next->poll_seconds > 60)) problem = "Seconds: 1 to 60";
   if (!problem && strlen(next->admin_password) < 8) problem = "The page password needs 8 characters or more";
   if (!problem) {
-    config = *next;
+    bool sign_out = !next->remote || strcmp(next->admin_password, config.admin_password);
+    app_apply(next);
+    if (sign_out) api_sign_out(req->handle);
     if (!config_save()) problem = "Could not store the settings";
   }
   free(body);
   free(next);
   if (problem) return refuse(req, problem);
-  httpd_resp_sendstr(req, "Saved. The bridge restarts now.");
-  vTaskDelay(pdMS_TO_TICKS(1000));
-  esp_restart();
-  return ESP_OK;
+  if (restore) return restarting(req, "Restored. The bridge restarts now.");
+  // A moment for the MQTT server to answer, so that the page shows how it went.
+  for (int i = 0; i < 60 && config.mqtt && wifi_connected() && !mqtt_connected() && !mqtt_problem(); i++) vTaskDelay(pdMS_TO_TICKS(50));
+  httpd_resp_set_status(req, "303 See Other");
+  httpd_resp_set_hdr(req, "Location", "/?saved");
+  return httpd_resp_send(req, NULL, 0);
+}
+
+static esp_err_t restart(httpd_req_t *req) {
+  if (!allowed(req) || !same_site(req)) return ESP_OK;
+  httpd_resp_set_type(req, "text/html; charset=utf-8");
+  return restarting(req, "<!doctype html><meta charset=utf-8><meta name=viewport content=\"width=device-width\"><meta http-equiv=refresh content=\"15;url=/\">"
+    "<p style=\"font-family:system-ui,sans-serif\">The bridge restarts now. This page opens again in a few seconds. "
+    "On a new network the bridge has another address.</p>");
 }
 
 /** `name=value` as a form sends it. */
@@ -374,6 +439,9 @@ static esp_err_t read_memories(httpd_req_t *req) {
 }
 
 void web_start(void) {
+  strcpy(started_ssid, config.wifi_ssid);
+  strcpy(started_password, config.wifi_password);
+  strcpy(started_name, config.name);
   httpd_config_t c = HTTPD_DEFAULT_CONFIG();
   c.stack_size = 8192;
   c.lru_purge_enable = true;
@@ -386,6 +454,7 @@ void web_start(void) {
     { .uri = "/read", .method = HTTP_POST, .handler = read_memories },
     { .uri = "/backup", .method = HTTP_GET, .handler = backup },
     { .uri = "/update", .method = HTTP_POST, .handler = update },
+    { .uri = "/restart", .method = HTTP_POST, .handler = restart },
   };
   for (size_t i = 0; i < sizeof routes / sizeof *routes; i++) ESP_ERROR_CHECK(httpd_register_uri_handler(server, &routes[i]));
   api_register(server);
