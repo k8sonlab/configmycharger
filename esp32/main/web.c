@@ -257,7 +257,7 @@ static esp_err_t page(httpd_req_t *req) {
   chunk(req, "<p class=care>Whoever has the PIN and the password, within radio range, can then start and stop channels and "
     "change memories and the charger setup. If Bluetooth drops during a charge, the website cannot stop it: the charger goes "
     "on by its own settings.</p>"
-    "<p class=note>This does not need website control over network. Pair from the editor: open configmycharger.app/manage.html?bluetooth "
+    "<p class=note>This does not need website control over network. Pair from the editor: open configmycharger.app/manage.html "
     "and press Connect over Bluetooth. Your phone or computer asks for the PIN the first time. "
     "Changing the PIN forgets the paired devices.</p>");
   chunk(req, GROUP_END);

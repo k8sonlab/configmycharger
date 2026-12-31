@@ -341,7 +341,7 @@ async function bleBridge(fake = new FakeCharger(), unpaired = 0) {
     Object.defineProperty(navigator, 'bluetooth', { configurable: true, value: { requestDevice: async () => device } });
     Object.assign(window, { dropBridge: () => (device.gatt.disconnect as () => void)() });
   });
-  await v.page.goto(`${SITE}/manage.html?bluetooth`);
+  await v.page.goto(`${SITE}/manage.html`);
   const signIn = async (password: string) => {
     await v.page.fill('#ble-password', password);
     await v.page.click('#ble-connect');
@@ -351,17 +351,6 @@ async function bleBridge(fake = new FakeCharger(), unpaired = 0) {
 }
 
 describe('over Bluetooth', () => {
-  test('it shows after a visit with ?bluetooth, and not before', async () => {
-    const v = await visit();
-    await v.page.goto(`${SITE}/manage.html`);
-    await v.page.locator('#bridge-connect').waitFor();
-    assert.equal(await v.page.locator('#ble-connect').count(), 0);
-    await v.page.goto(`${SITE}/manage.html?bluetooth`);
-    await v.page.locator('#ble-connect').waitFor();
-    await v.page.goto(`${SITE}/manage.html`);
-    await v.page.locator('#ble-connect').waitFor();
-    await end(v);
-  });
 
   test('the password waits until the link has taken a write, as while the PIN is asked for', async () => {
     const v = await bleBridge(new FakeCharger(), 1);
