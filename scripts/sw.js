@@ -5,7 +5,8 @@
 // copy is used only when the network fails or is too slow. No page is ever reloaded from here: a reload could lose
 // unsaved edits or drop a connected charger.
 
-const PREFIX = 'site-';
+// Caches belong to the whole address, so the name says which copy of the site on it this is.
+const PREFIX = `site ${self.registration.scope} `;
 const CACHE = PREFIX + '__VERSION__';
 const FILES = __FILES__;
 const PATIENCE_MS = 4000; // then a stored copy is better than waiting on a network that barely answers
@@ -34,10 +35,11 @@ async function stored(request) {
 
 async function answer(event) {
   const copy = await stored(event.request);
-  const network = fetch(event.request);
+  // Ask the server each time: the browser's own cache may hold a page from the release before.
+  const network = fetch(event.request, { cache: 'no-cache' });
   if (!copy) return network;
   const late = new Promise((resolve) => setTimeout(resolve, PATIENCE_MS, copy));
-  const fresh = network.then((response) => (response.status >= 500 ? copy : response), () => copy);
+  const fresh = network.then((response) => (response.status >= 500 || response.status === 404 || response.status === 410 ? copy : response), () => copy);
   event.waitUntil(fresh);
   return Promise.race([fresh, late]);
 }

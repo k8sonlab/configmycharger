@@ -18,6 +18,8 @@ let server: Server;
 let site: string;
 let network: 'up' | 'down' | 'stalled' = 'up';
 const changed = new Map<string, string>(); // files of a later release
+const gone = new Set<string>(); // files a later release no longer has
+let cacheControl = '';
 
 before(async () => {
   assert.ok(existsSync(`${DIST}/sw.js`), 'Build the site first: npm run test:site does it');
@@ -26,8 +28,8 @@ before(async () => {
     if (network === 'stalled') return; // never answered
     const path = new URL(request.url!, 'http://localhost').pathname.slice(1) || 'index.html';
     const file = `${DIST}/${path}`;
-    if (!changed.has(path) && !existsSync(file)) return void response.writeHead(404).end();
-    response.writeHead(200, { 'content-type': TYPES[extname(path)] ?? 'application/octet-stream', 'cache-control': 'no-store' });
+    if (gone.has(path) || (!changed.has(path) && !existsSync(file))) return void response.writeHead(404).end();
+    response.writeHead(200, { 'content-type': TYPES[extname(path)] ?? 'application/octet-stream', 'cache-control': cacheControl });
     response.end(changed.get(path) ?? readFileSync(file));
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -44,6 +46,8 @@ after(async () => {
 beforeEach(() => {
   network = 'up';
   changed.clear();
+  gone.clear();
+  cacheControl = 'max-age=600'; // as GitHub Pages does
 });
 
 /** Opens a page, the first of a new visitor, and waits until the site is stored. */
@@ -99,19 +103,46 @@ describe('install and offline', () => {
     await page.context().close();
   });
 
+  test('the browser\u2019s own cache does not keep an old page on screen', async () => {
+    const { page } = await installed('/');
+    await page.reload();
+    changed.set('index.html', readFileSync(`${DIST}/index.html`, 'utf8').replace('big screen', 'bigger screen'));
+    await page.goto(`${site}/help.html`);
+    await page.goto(`${site}/`);
+    assert.match(await page.locator('h1').innerText(), /bigger screen/);
+    await page.context().close();
+  });
+
+  test('a stored page still has its scripts after the server has dropped them', async () => {
+    cacheControl = 'no-store'; // or the browser's own cache would still have them
+    const { page, problems } = await installed('/editor.html');
+    for (const [, path] of readFileSync(`${DIST}/editor.html`, 'utf8').matchAll(/(?:src|href)="\.\/(assets\/[^"]+)"/g)) gone.add(path!);
+    assert.ok(gone.size > 0);
+    await page.reload();
+    await page.getByRole('button', { name: 'Try it with DX8 defaults' }).click();
+    await page.locator('#app .editor').waitFor();
+    assert.deepEqual(problems, []);
+    await page.context().close();
+  });
+
   test('a new release shows when a page is opened again, and never reloads an open one', async () => {
     const { page } = await installed('/');
     const before = await storedVersions(page);
     await page.evaluate(() => Object.assign(window, { stillOpen: true }));
     changed.set('index.html', readFileSync(`${DIST}/index.html`, 'utf8').replace('big screen', 'bigger screen'));
     changed.set('sw.js', readFileSync(`${DIST}/sw.js`, 'utf8').replace(/PREFIX \+ '[0-9a-f]+'/, "PREFIX + 'later'"));
+    const later = `site ${site}/ later`;
+    // The cache of another copy of the site on the same address, which is not this one's to delete.
+    await page.evaluate((name) => caches.open(name), `site ${site}/other/ 1`);
     await page.evaluate(async () => {
       const taken = new Promise((resolve) => navigator.serviceWorker.addEventListener('controllerchange', resolve));
       await (await navigator.serviceWorker.ready).update();
       await taken;
     });
-    await page.waitForFunction(async () => (await caches.keys()).join() === 'site-later');
-    assert.notDeepEqual(before, ['site-later']);
+    const expected = [`site ${site}/other/ 1`, later].sort().join();
+    for (let tries = 0; (await storedVersions(page)).sort().join() !== expected && tries < 50; tries++) await page.waitForTimeout(100);
+    assert.equal((await storedVersions(page)).sort().join(), expected);
+    assert.ok(!before.includes(later));
     assert.equal(await page.evaluate(() => 'stillOpen' in window), true);
     await page.reload();
     assert.match(await page.locator('h1').innerText(), /bigger screen/);
