@@ -1,6 +1,8 @@
 // iCharger bridge: reads a charger over USB and publishes what it reads to MQTT. See esp32/README.md.
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include "driver/gpio.h"
 #include "esp_app_desc.h"
 #include "esp_log.h"
@@ -15,6 +17,7 @@
 #include "api.h"
 #include "app.h"
 #include "bridge.h"
+#include "capture.h"
 #include "config.h"
 #include "mqtt_link.h"
 #include "update.h"
@@ -38,6 +41,12 @@ static uint8_t relay_request[IC_REPORT_SIZE], relay_reply[IC_REPORT_SIZE];
 static const char *relay_problem;
 static SemaphoreHandle_t relayed, applied;
 static const config_t *volatile new_settings;
+static volatile bool capture_wanted;
+static SemaphoreHandle_t captured;
+static char *capture_out;
+static size_t capture_size;
+static const char *capture_problem;
+static int capture_id;
 
 // Called by the web server's one task, so there is one request at a time.
 const char *app_relay(const uint8_t *request, uint8_t *reply) {
@@ -62,6 +71,17 @@ static bool relay_waiting(void) { return relay_wanted; }
 void app_read_memories(void) {
   read_wanted = true;
   xTaskNotifyGive(bridge_task_handle);
+}
+
+// Called by the web server's one task, as app_relay() is.
+const char *app_capture(char *out, size_t size, int *device_id) {
+  capture_out = out;
+  capture_size = size;
+  capture_wanted = true;
+  xTaskNotifyGive(bridge_task_handle);
+  xSemaphoreTake(captured, portMAX_DELAY);
+  *device_id = capture_id;
+  return capture_problem;
 }
 
 const char *app_charger_text(void) { return charger_text; }
@@ -127,6 +147,24 @@ static void about(void) {
   mqtt_send(NULL, "bridge", json, true);
 }
 
+/** Records what the charger answers, for a model the editor does not know. */
+static const char *capture(chg_bridge_t *bridge) {
+  if (!bridge->attached) return "No charger is plugged in";
+  if (api_in_use()) return "The website is using the charger. Disconnect there first";
+  time_t now = time(NULL);
+  char created[24] = ""; // left empty without a clock, as on the bridge's own setup network
+  if (now > 1700000000) strftime(created, sizeof created, "%Y-%m-%dT%H:%M:%SZ", gmtime(&now));
+  char version[48];
+  snprintf(version, sizeof version, "esp32 %s", esp_app_get_description()->version);
+  json_t j;
+  json_start(&j, capture_out, capture_size);
+  chg_capture(&bridge->charger, version, created, &j);
+  // The model from the file itself: the bridge may not have identified it.
+  const char *id = strstr(capture_out, "\"deviceId\":");
+  capture_id = id ? atoi(id + 11) : 0;
+  return j.overflow ? "The capture did not fit" : NULL;
+}
+
 /** The only task that talks to the charger and to MQTT. */
 static void bridge_task(void *unused) {
   static chg_bridge_t bridge;
@@ -169,6 +207,11 @@ static void bridge_task(void *unused) {
       relay_wanted = false;
       relay_problem = chg_bridge_relay(&bridge, relay_request, relay_reply);
       xSemaphoreGive(relayed);
+    }
+    if (capture_wanted) {
+      capture_wanted = false;
+      capture_problem = capture(&bridge);
+      xSemaphoreGive(captured);
     }
     mqtt_command_t command;
     while (xQueueReceive(commands, &command, 0) == pdTRUE) {
@@ -255,6 +298,7 @@ void app_main(void) {
   commands = xQueueCreate(8, sizeof(mqtt_command_t));
   relayed = xSemaphoreCreateBinary();
   applied = xSemaphoreCreateBinary();
+  captured = xSemaphoreCreateBinary();
   mqtt_start(config.commands ? queue_command : NULL);
   usb_start();
   xTaskCreate(bridge_task, "bridge", 10240, NULL, 5, &bridge_task_handle);

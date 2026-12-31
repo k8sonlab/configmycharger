@@ -11,6 +11,7 @@
 #include "mbedtls/base64.h"
 #include "api.h"
 #include "app.h"
+#include "capture.h"
 #include "config.h"
 #include "mqtt_link.h"
 #include "update.h"
@@ -179,8 +180,14 @@ static esp_err_t page(httpd_req_t *req) {
     chunk(req, "</p>");
   }
   chunk(req, "<form method=post action=/read><button>Read memories now</button></form>"
-    "<p class=note>Both channels must be ready. Leave the charger's screen alone while it reads.</p></section>"
-    "<form method=post action=/save>");
+    "<p class=note>Both channels must be ready. Leave the charger's screen alone while it reads.</p></section>");
+  group(req, "New charger model", !strcmp(app_charger_text(), "unknown model"));
+  chunk(req, "<p>Saves what the charger answers into one file, to send to whoever adds your model to the editor. It holds the "
+    "model, versions, charger settings, live values and your memories with their names, but not the serial number.</p>"
+    "<p class=care>Disconnect all batteries, leave the charger on its main screen and do not touch it until the file is saved.</p>"
+    "<form method=post action=/capture><button class=primary>Save a capture file</button></form>");
+  chunk(req, GROUP_END);
+  chunk(req, "<form method=post action=/save>");
   group(req, "Network", !config.wifi_ssid[0]);
   input(req, "Device name, as your router lists it", "name", "text", config.name, DEFAULT_NAME);
   input(req, "Wi-Fi name (2.4 GHz)", "ssid", "text", config.wifi_ssid, "");
@@ -438,6 +445,27 @@ static esp_err_t read_memories(httpd_req_t *req) {
   return httpd_resp_send(req, NULL, 0);
 }
 
+/** What the charger answers, as a file: see core/capture.h. */
+static esp_err_t capture(httpd_req_t *req) {
+  if (!allowed(req) || !same_site(req)) return ESP_OK;
+  char *file = malloc(IC_CAPTURE_SIZE);
+  if (!file) return ESP_FAIL;
+  int id = 0;
+  const char *problem = app_capture(file, IC_CAPTURE_SIZE, &id);
+  if (problem) {
+    free(file);
+    return refuse(req, problem);
+  }
+  char disposition[64];
+  snprintf(disposition, sizeof disposition, "attachment; filename=icharger-capture-%d.json", id);
+  httpd_resp_set_type(req, "application/json");
+  httpd_resp_set_hdr(req, "Content-Disposition", disposition);
+  httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+  esp_err_t sent = httpd_resp_send(req, file, HTTPD_RESP_USE_STRLEN);
+  free(file);
+  return sent;
+}
+
 void web_start(void) {
   strcpy(started_ssid, config.wifi_ssid);
   strcpy(started_password, config.wifi_password);
@@ -452,6 +480,7 @@ void web_start(void) {
     { .uri = "/", .method = HTTP_GET, .handler = page },
     { .uri = "/save", .method = HTTP_POST, .handler = save },
     { .uri = "/read", .method = HTTP_POST, .handler = read_memories },
+    { .uri = "/capture", .method = HTTP_POST, .handler = capture },
     { .uri = "/backup", .method = HTTP_GET, .handler = backup },
     { .uri = "/update", .method = HTTP_POST, .handler = update },
     { .uri = "/restart", .method = HTTP_POST, .handler = restart },

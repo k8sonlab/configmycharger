@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "bridge.h"
+#include "capture.h"
 
 static uint32_t clock_ms = 1000;
 static char line[512]; // "relay " and a report in hex fit
@@ -77,6 +78,13 @@ int main(void) {
       if (problem) printf("! %s", problem);
       else for (int i = 0; i < IC_REPORT_SIZE; i++) printf("%02x", reply[i]);
       printf("\nB %d\n", !problem);
+    }
+    else if (!strcmp(line, "capture")) {
+      static char file[IC_CAPTURE_SIZE];
+      json_t j;
+      json_start(&j, file, sizeof file);
+      chg_capture(&bridge.charger, "test", "2026-01-01T00:00:00.000Z", &j);
+      printf("A %s\nB %d\n", file, !j.overflow);
     }
     else if (!strcmp(line, "relayend")) chg_bridge_relay_end(&bridge);
     else if (!strcmp(line, "running")) printf("B %d\n", chg_bridge_running(&bridge));

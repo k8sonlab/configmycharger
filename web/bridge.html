@@ -99,6 +99,18 @@
   </section>
 
   <section>
+    <h2 id="capture">Help add a new charger model</h2>
+    <p>From ESP32 release 0.5 the board can also record what a charger answers, such as a 406 Duo or 4010 Duo, without a computer running the capture page. No Wi-Fi settings or MQTT server are needed.</p>
+    <ol>
+      <li>Flash the board, then disconnect all batteries and connect the charger, left on its main screen.</li>
+      <li>Join <code>icharger-bridge-xxxx</code> with your phone and open <code>http://192.168.4.1</code>.</li>
+      <li>Open <strong>New charger model</strong>, press <strong>Save a capture file</strong> and do not touch the charger until the file has arrived.</li>
+      <li>Send the file to whoever adds the model. It holds your memory names, but not the serial number.</li>
+    </ol>
+    <p class="hint">Not tried on a board or a Duo yet.</p>
+  </section>
+
+  <section>
     <h2>What it publishes</h2>
     <table>
       <thead><tr><th scope="col">Topic</th><th scope="col">Content</th></tr></thead>

@@ -130,6 +130,20 @@ when one is started. The memory that was selected is then not selected again, so
 
 When a channel cannot be read five times in a row, both are told as `offline`.
 
+## Capture for a new charger model
+To add a model the editor does not know, such as a 406 Duo or 4010 Duo, someone who has one can use the bridge to record
+what it answers. No Wi-Fi settings and no MQTT server are needed:
+
+1. Flash the `-full.bin` file (see [Flashing](#flashing)) and wire and power the board as under [Wiring](#wiring-esp32-s3-super-mini).
+2. Disconnect all batteries, leave the charger on its main screen and connect it to the board.
+3. Join the Wi-Fi `icharger-bridge-xxxx` (password `icharger-setup`) with a phone or computer and open <http://192.168.4.1>.
+4. Open **New charger model** and press **Save a capture file**. Do not touch the charger until the file has arrived.
+5. Send that file to whoever adds the model.
+
+The file is the same as the one the [capture page](https://configmycharger.app/capture.html) saves: model, versions,
+channel registers, charger setup and the memories with their names, without the serial number. The only write is the
+memory selection, which is put back. **Not tried on a board or on a Duo yet.**
+
 ## Topics
 All under your prefix (default `icharger`). Channels are `ch/1` and `ch/2`.
 
@@ -255,6 +269,6 @@ The names under `settings` depend on the charger and the battery type. They are 
 `src/core/fields.ts`.
 
 ## Code
-`main/core` holds what is read, published and passed on, in plain C; `tests/esp32.test.ts` runs it on a computer against the web
+`main/core` holds what is read, captured, published and passed on, in plain C; `tests/esp32.test.ts` runs it on a computer against the web
 editor's fake charger. `main/core/fields_gen.h` is generated from `src/core`: run `npm run esp32:fields` after changing
 a setting there (the tests check it). The rest of `main` is Wi-Fi, MQTT, USB and the setup page.
