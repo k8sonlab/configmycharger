@@ -115,7 +115,7 @@ static bool may_relay_write(unsigned address, const uint8_t *values, int count) 
   unsigned first = (unsigned)(values[0] << 8 | values[1]);
   if (count == 1) {
     switch (address) {
-      case 0x8000: return first <= 0xff; // the program to start
+      case 0x8000: return first <= 2; // the program to start: PROGRAM_NUMBER of src/core/start.ts
       case IC_SELECT_MEMORY_ADDRESS: return first < IC_MAX_MEMORIES;
       case IC_SELECT_CHANNEL_ADDRESS: return first <= 1;
       case IC_ORDER_LOCK_ADDRESS: return first == UNLOCK || first == 0;
@@ -145,10 +145,15 @@ const char *chg_relay(chg_charger_t *c, const uint8_t request[IC_REPORT_SIZE], u
   const uint8_t *pdu = request + 2;
   c->link.drain(c->link.ctx);
   uint32_t began = c->link.now_ms(c->link.ctx);
-  if (!c->link.send(c->link.ctx, request)) return "The request could not be sent";
+  bool sent = c->link.send(c->link.ctx, request);
   for (;;) {
     int left = c->timeout_ms - (int)(c->link.now_ms(c->link.ctx) - began);
-    if (left <= 0 || !c->link.receive(c->link.ctx, reply, left)) return "The charger did not answer";
+    // As in exchange(): a late reply could be taken for the next one, so the bridge recovers before it asks again.
+    if (!sent || left <= 0 || !c->link.receive(c->link.ctx, reply, left)) {
+      c->failed = true;
+      snprintf(c->error, sizeof c->error, "The charger did not answer");
+      return c->error;
+    }
     if (reply[1] != FRAME_TYPE) continue; // log output for other software
     if (reply[2] == (pdu[0] | 0x80)) return NULL;
     if (reply[2] != pdu[0]) continue;

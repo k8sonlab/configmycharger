@@ -336,7 +336,11 @@ const char *chg_bridge_relay(chg_bridge_t *b, const uint8_t request[IC_REPORT_SI
   if (!b->attached) return "No charger is connected";
   const char *problem = chg_relay(&b->charger, request, reply);
   bool write = request[2] == 0x10;
-  if (write && request[3] == IC_ORDER_LOCK_ADDRESS >> 8 && request[4] == (IC_ORDER_LOCK_ADDRESS & 0xff)) b->unlocked = request[8] || request[9];
+  // Open from the moment the unlock is sent, and closed only once the charger has acknowledged the lock.
+  if (write && request[3] == IC_ORDER_LOCK_ADDRESS >> 8 && request[4] == (IC_ORDER_LOCK_ADDRESS & 0xff)) {
+    if (request[8] || request[9]) b->unlocked = true;
+    else if (!problem && reply[2] == request[2]) b->unlocked = false;
+  }
   if (write || problem) {
     b->held = true;
     b->held_at = now_ms(b);
@@ -368,7 +372,9 @@ bool chg_bridge_poll(chg_bridge_t *b) {
 }
 
 bool chg_bridge_running(const chg_bridge_t *b) {
-  return b->attached && (b->channel[0].busy || b->channel[1].busy);
+  // While the charger is left to the web editor, the last look may be from before a start, so it counts as working.
+  bool left = b->held && b->charger.link.now_ms(b->charger.link.ctx) - b->held_at < HOLD_MS;
+  return b->attached && (left || b->channel[0].busy || b->channel[1].busy);
 }
 
 bool chg_bridge_idle(const chg_bridge_t *b) {

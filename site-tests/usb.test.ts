@@ -229,10 +229,13 @@ describe('over the network', () => {
 
   test('an address outside the own network is refused before anything is sent', async () => {
     const v = await bridge();
-    await v.page.fill('#bridge-address', '8.8.8.8');
-    await v.page.fill('#bridge-password', 'secret-password');
-    await v.page.click('#bridge-connect');
-    await v.page.locator('#notice', { hasText: 'own network' }).waitFor();
+    // The second one looks private, but the browser reads its leading zero as octal: 8.0.0.1.
+    for (const address of ['8.8.8.8', '010.0.0.1']) {
+      await v.page.fill('#bridge-address', address);
+      await v.page.fill('#bridge-password', 'secret-password');
+      await v.page.click('#bridge-connect');
+      await v.page.locator('#notice', { hasText: 'own network' }).waitFor();
+    }
     assert.deepEqual(v.signIns, []);
     await end(v);
   });

@@ -396,6 +396,7 @@ test('the web editor reads, writes, starts and stops through the bridge', { skip
     assert.equal(charger.writes.length, before);
   };
   await refuse([10, 0x30, 0x10, 0x80, 0x07, 0, 1, 2, 0, 1]); // an address the editor does not use
+  await refuse([10, 0x30, 0x10, 0x80, 0x00, 0, 1, 2, 0, 3]); // a program it never starts
   await refuse([10, 0x30, 0x10, 0x80, 0x04, 0, 1, 2, 0, 6]); // an order it never gives
   await refuse([10, 0x30, 0x10, 0x80, 0x03, 0, 1, 2, 0, 1]); // not the unlock number
   await refuse([10, 0x30, 0x10, 0x8c, 0x60, 0, 1, 2, 0, 1]); // past the end of a memory
@@ -417,4 +418,23 @@ test('the bridge leaves the charger alone while the web editor writes, and locks
   assert.deepEqual(charger.writes.at(-1), [0x8003, 0]);
   await run('wait 6000');
   assert.equal((await run('memories')).ok, true);
+}));
+
+/** A write of one register, as the web editor frames it, in hex. */
+const writeOf = (address: number, value: number) => Buffer.from(Uint8Array.of(10, 0x30, 0x10, address >> 8, address & 0xff, 0, 1, 2, value >> 8, value & 0xff, ...new Array<number>(54).fill(0))).toString('hex');
+
+test('a lock that the charger did not acknowledge is sent again when the web editor leaves', { skip }, () => withBridge(async (charger, run) => {
+  await run('attach');
+  await run('poll');
+  await run(`relay ${writeOf(0x8003, 0x55aa)}`);
+  assert.equal((await run('running')).ok, true, 'an update waits while the charger is left to the web editor');
+  charger.silent = true;
+  assert.equal((await run(`relay ${writeOf(0x8003, 0)}`)).ok, false);
+  charger.silent = false;
+  const sent = charger.writes.length;
+  await run('relayend');
+  assert.deepEqual(charger.writes.slice(sent), [[0x8003, 0]]);
+  await run('wait 6000');
+  await run('poll');
+  assert.equal((await run('running')).ok, false);
 }));

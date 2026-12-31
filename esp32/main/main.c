@@ -157,14 +157,17 @@ static void bridge_task(void *unused) {
       told = 0;
       xSemaphoreGive(applied);
     }
-    if (relay_wanted) {
-      relay_wanted = false;
-      relay_problem = chg_bridge_relay(&bridge, relay_request, relay_reply);
-      xSemaphoreGive(relayed);
-    }
+    // A browser that left is cleaned up before the next one's request: its lock must not undo the new one's unlock.
+    // The request is looked for first, so that one that came after an end cannot be seen without it.
+    bool wanted = relay_wanted;
     if (relay_ended) {
       relay_ended = false;
       chg_bridge_relay_end(&bridge);
+    }
+    if (wanted) {
+      relay_wanted = false;
+      relay_problem = chg_bridge_relay(&bridge, relay_request, relay_reply);
+      xSemaphoreGive(relayed);
     }
     mqtt_command_t command;
     while (xQueueReceive(commands, &command, 0) == pdTRUE) {
