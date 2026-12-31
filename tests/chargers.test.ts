@@ -125,6 +125,45 @@ test('a DX12 is told by its header and takes 12 cells', () => {
   assert.throws(() => setField(parseBak(syntheticBak()), 0, 'cells', 12));
 });
 
+test('a DX12 takes 50 A only in synchronous mode', () => {
+  const bak = parseBak(syntheticDx12Bak());
+  assert.throws(() => setField(bak, 0, 'charge_current_A', 40));
+  setField(bak, 0, 'channel_mode', 1);
+  setField(bak, 0, 'charge_current_A', 50);
+  setField(bak, 0, 'discharge_current_A', 40);
+  assert.throws(() => setField(bak, 0, 'discharge_current_A', 50.01));
+  assert.deepEqual(unexpectedChanges(parseBak(syntheticDx12Bak()), bak), []);
+
+  // A file with such a memory is imported whatever order its settings are in.
+  for (const [out, apply] of [[exportJson(bak, { appVersion: 'test' }), applyJson], [exportCsv(bak), applyCsv]] as const) {
+    const target = parseBak(syntheticDx12Bak());
+    apply(target, out);
+    assert.equal(getField(target, 0, FIELD_BY_KEY.get('charge_current_A')!), 50);
+  }
+
+  // Imports report the currents that leaving synchronous mode lowers, named in the file or not.
+  const sync = () => parseBak(bak.bytes.slice());
+  const reduced = [
+    { slot: 0, column: 'channel_mode', from: '1', to: '0' },
+    { slot: 0, column: 'charge_current_A', from: '50.00', to: '30.00' },
+    { slot: 0, column: 'discharge_current_A', from: '40.00', to: '30.00' },
+  ];
+  assert.deepEqual(applyCsv(sync(), 'slot,channel_mode\n0,0\n'), reduced);
+  const json = JSON.parse(exportJson(sync(), { appVersion: 'test' }));
+  json.memories = [{ slot: 0, settings: { channel_mode: 0 } }];
+  assert.deepEqual(applyJson(sync(), JSON.stringify(json)), reduced);
+  // A current the file also sets is reported once, from what the memory held.
+  assert.deepEqual(applyCsv(sync(), 'slot,channel_mode,charge_current_A\n0,0,20\n')[1], { slot: 0, column: 'charge_current_A', from: '50.00', to: '20.00' });
+
+  setField(bak, 0, 'channel_mode', 0);
+  assert.equal(getField(bak, 0, FIELD_BY_KEY.get('charge_current_A')!), 30);
+  assert.equal(getField(bak, 0, FIELD_BY_KEY.get('discharge_current_A')!), 30);
+
+  const dx8 = parseBak(syntheticBak());
+  setField(dx8, 0, 'channel_mode', 1);
+  assert.throws(() => setField(dx8, 0, 'charge_current_A', 40));
+});
+
 test('only the DX12 takes a regen voltage limit of 50 V', () => {
   const bak = parseBak(syntheticDx12Bak());
   setField(bak, 0, 'regen_voltage_limit_V', 50);

@@ -50,6 +50,9 @@ export interface FieldDef {
 /** The value of `extraChoice` in a merged list. */
 export const EXTRA_CHOICE = -1;
 
+/** The order to import settings in: the channel mode decides what the currents may be, so it goes first. */
+export const importOrder = (fields: readonly FieldDef[]): FieldDef[] => [...fields].sort((a, b) => Number(b.key === 'channel_mode') - Number(a.key === 'channel_mode'));
+
 /** Whether a field is in use, given the choice its `activeWhen` field shows. */
 export function isActive(def: FieldDef, parentValue: number): boolean {
   const w = def.activeWhen;

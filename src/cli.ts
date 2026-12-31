@@ -18,7 +18,7 @@ import { resolve } from 'node:path';
 import { convert, planConversion } from './core/convert.ts';
 import { addMemory, changeType, describeOffset, diffBytes, batteryType, getDisplayName, listRecords, moveInOrder, parseBak, getField, setField, setName } from './core/bak.ts';
 import { BATTERY_TYPES, FIELDS, FIELD_BY_KEY, fieldFor, parseFieldInput } from './core/fields.ts';
-import { applyCsv, exportCsv } from './core/csv.ts';
+import { applyCsv, exportCsv, currentsOf, reportCurrents, type Change } from './core/csv.ts';
 import { applyJson, exportJson } from './core/json.ts';
 import { isKnownCharger } from './core/review.ts';
 
@@ -116,8 +116,14 @@ function main(argv: string[]): void {
         const value = parseFieldInput(fieldFor(def, batteryType(bak, slot), bak.charger), text);
         if (Number.isNaN(value)) throw new Error(`${key}: "${text}" is not understood`);
         const have = getField(bak, slot, def);
+        const currents = currentsOf(bak, slot);
         setField(bak, slot, key, value);
         console.log(`slot ${slot} ${key}: ${have.toFixed(def.decimals)} -> ${getField(bak, slot, def).toFixed(def.decimals)}`);
+        if (key === 'channel_mode') { // leaving synchronous mode lowers the currents
+          const lowered: Change[] = [];
+          reportCurrents(bak, slot, currents, lowered, 0);
+          for (const c of lowered) console.log(`slot ${c.slot} ${c.column}: ${c.from} -> ${c.to}`);
+        }
       }
       safeWrite(out, bak.bytes, [inp], force);
       console.log(`wrote ${out}. Check values on the charger before using a battery.`);
