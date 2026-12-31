@@ -19,6 +19,12 @@ The S3 is needed: the C3 Super Mini has no USB host.
 - Power the board through its **5V** and **GND** pins from a 5 V supply (500 mA or more). On the usual Super Mini the 5V pin
   is wired straight to the USB-C connector, so the charger gets its 5 V from there. This comes from published pinouts and
   schematics; boards differ, so measure 5 V on the USB-C side if the charger does not show up.
+- **Keep that supply apart from the charger's.** A step-down converter such as the Mini560 Pro is not isolated: fed from
+  the charger's input supply, it lets the USB cable join the charger's ground to that supply a second time. In a test, a
+  regenerative discharge from one channel to the other then fell to almost no current, and held with the bridge on a
+  separate battery. Use a supply of its own (a battery that is not on the charger, a USB power bank or a phone charger),
+  or put an isolated 5 V to 5 V converter, rated 5 W, between the step-down converter and the board (not tried yet).
+  A diode does not help, because the grounds stay connected. Never take power from a battery on a channel.
 - Never connect the 5 V supply and a computer at the same time: with no diode, they would feed each other.
 - The usual board is an ESP32-S3FH4R2 (4 MB flash). The firmware needs 4 MB and no PSRAM.
 - USB D- is GPIO19 and D+ is GPIO20. The log comes out of the **TX** pin (GPIO43) at 115200 baud, not over USB.
