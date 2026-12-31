@@ -1,4 +1,4 @@
-// Stands in for hidraw.c in tests/icharger2mqtt.test.ts: the reports go over a local TCP connection to a fake charger.
+// Stands in for hidraw.c in tests/bridge-linux.test.ts: the reports go over a local TCP connection to a fake charger.
 #include <arpa/inet.h>
 #include <poll.h>
 #include <stdlib.h>

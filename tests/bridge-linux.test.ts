@@ -26,16 +26,16 @@ async function freePort(): Promise<number> {
   return port;
 }
 
-test('icharger2mqtt publishes what it reads, reads memories on request and says goodbye', { skip, timeout: 60_000 }, async (t) => {
+test('the Linux bridge publishes what it reads, reads memories on request and says goodbye', { skip, timeout: 60_000 }, async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'i2m-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
-  const binary = join(dir, 'icharger2mqtt');
-  execFileSync('gcc', ['-std=gnu11', '-Wall', '-Wextra', '-Werror', '-I', 'esp32/main/core', '-I', 'icharger2mqtt/src',
-    'esp32/main/core/charger.c', 'esp32/main/core/bridge.c', 'icharger2mqtt/src/main.c', 'icharger2mqtt/src/mqtt.c',
-    'icharger2mqtt/test/usb.c', '-lmosquitto', '-lm', '-o', binary], { cwd: root });
+  const binary = join(dir, 'bridge-my-charger');
+  execFileSync('gcc', ['-std=gnu11', '-Wall', '-Wextra', '-Werror', '-I', 'esp32/main/core', '-I', 'bridge-linux/src',
+    'esp32/main/core/charger.c', 'esp32/main/core/bridge.c', 'bridge-linux/src/main.c', 'bridge-linux/src/mqtt.c',
+    'bridge-linux/test/usb.c', '-lmosquitto', '-lm', '-o', binary], { cwd: root });
   // The real USB code has no charger to open here, so it is only compiled.
-  execFileSync('gcc', ['-std=gnu11', '-Wall', '-Wextra', '-Werror', '-I', 'esp32/main/core', '-I', 'icharger2mqtt/src',
-    '-c', 'icharger2mqtt/src/hidraw.c', '-o', join(dir, 'hidraw.o')], { cwd: root });
+  execFileSync('gcc', ['-std=gnu11', '-Wall', '-Wextra', '-Werror', '-I', 'esp32/main/core', '-I', 'bridge-linux/src',
+    '-c', 'bridge-linux/src/hidraw.c', '-o', join(dir, 'hidraw.o')], { cwd: root });
 
   const charger = new FakeCharger();
   let stopAtSelect = false;

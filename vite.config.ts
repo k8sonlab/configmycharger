@@ -36,11 +36,14 @@ const COUNTER = 'https://k8sonlab.goatcounter.com/count';
 /** The name of the site, a placeholder until a domain is chosen. Pages write it as %SITE%. */
 const SITE = 'Config My Charger';
 
-const PAGES = [['./', 'Home'], ['./editor.html', 'Editor'], ['./help.html', 'Guide'], ['./manual.html', 'Manual'], ['./icharger2mqtt.html', 'icharger2mqtt'], ['./downloads.html', 'Downloads']] as const;
+/** The name of the ESP32 bridge. Pages write it as %BRIDGE%. */
+const BRIDGE = 'Bridge My Charger';
+
+const PAGES = [['./', 'Home'], ['./editor.html', 'Editor'], ['./help.html', 'Guide'], ['./manual.html', 'Manual'], ['./bridge.html', 'Bridge'], ['./downloads.html', 'Downloads']] as const;
 
 const reference = settingsReference();
 
-/** The Node-RED function, shown on the icharger2mqtt page and offered as a file from web/public. */
+/** The Node-RED function, shown on the Bridge page and offered as a file from web/public. */
 const telegram = readFileSync(new URL('./web/public/telegram-function.js', import.meta.url), 'utf8').replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
 /** The header and footer that the plain pages share. They write them as %HEADER% and %FOOTER%. */
@@ -63,7 +66,7 @@ function shared(html: string, path: string): string {
   <p><strong>%SITE%</strong> by K8sOnLab &copy; 2026 &middot; Independent, free and open-source project. <strong>Not affiliated with or endorsed by Junsi or iCharger.</strong> Use at your own risk.</p>
   <p><a href="https://github.com/k8sonlab/icharger-dx-editor" rel="noreferrer">Source code</a> &middot; AGPL-3.0 &middot; Version ${VERSION}</p>
 </footer>`;
-  return html.replace('%TELEGRAM%', () => telegram).replace('%REFERENCE%', reference).replace('%HEADER%', header).replace('%NAV%', nav).replace('%FOOTER%', footer).replaceAll('%SITE%', SITE).replaceAll('%ESP32%', esp32Version());
+  return html.replace('%TELEGRAM%', () => telegram).replace('%REFERENCE%', reference).replace('%HEADER%', header).replace('%NAV%', nav).replace('%FOOTER%', footer).replaceAll('%BRIDGE%', BRIDGE).replaceAll('%SITE%', SITE).replaceAll('%ESP32%', esp32Version());
 }
 
 export default defineConfig({
@@ -83,6 +86,6 @@ export default defineConfig({
   define: { __APP_VERSION__: JSON.stringify(VERSION) },
   build: {
     outDir: '../dist', emptyOutDir: true, target: 'es2022', modulePreload: { polyfill: false },
-    rolldownOptions: { input: ['index', 'editor', 'manual', 'icharger2mqtt', 'downloads', 'help', 'capture'].map((page) => fileURLToPath(new URL(`./web/${page}.html`, import.meta.url))) },
+    rolldownOptions: { input: ['index', 'editor', 'manual', 'bridge', 'icharger2mqtt', 'downloads', 'help', 'capture'].map((page) => fileURLToPath(new URL(`./web/${page}.html`, import.meta.url))) },
   },
 });
