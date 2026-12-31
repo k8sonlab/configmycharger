@@ -16,7 +16,8 @@ import { reordering, startReorder } from './reorder.ts';
 import { setUpTheme } from './theme.ts';
 import { setUpMenu } from './menu.ts';
 import { countModel, countView, viewName, type View } from './count.ts';
-import { openCharger, usbSupported } from './hid.ts';
+import { openCharger, usbSupported, type OpenLink } from './hid.ts';
+import { openBridge } from './net.ts';
 import { logUsb, setUpUsbLog } from './usblog.ts';
 import { QUESTION, canClear, controlText, errorText, follow, hasFailed, isAsking, isKnownStatus, stateText, timeText, type Seen } from '../src/core/live.ts';
 import { addSample, recordingCsv, type Recording } from '../src/core/record.ts';
@@ -85,12 +86,13 @@ interface Amps { program: 'charge' | 'discharge'; now: number; max: number; mv: 
 interface LiveChannel { amps?: Amps | undefined /* of a run started here */; seen: Seen | null; busy: 'start' | 'stop' | 'clear' | 'amps' | null; problem: string; now: ChannelStatus | null; job: string /* what was started from here */; cells: string /* set in its memory */; reply: string /* to the last question */ }
 interface Connection {
   usb: UsbCharger;
+  network?: boolean; // through a bridge on the network, not a cable
   channels: LiveChannel[];
   watching?: UsbInfo | undefined; // connected while a channel was in use: live values only, nothing read yet
   reading?: boolean; // the memories are being read now
   close(): Promise<void>;
 }
-let connection: Connection | null = null; // the charger on the USB cable, while its session is open
+let connection: Connection | null = null; // the charger on the USB cable or behind a bridge, while its session is open
 
 // ---------- small DOM helpers ----------
 type Child = Node | string | null | undefined | false;
@@ -159,7 +161,7 @@ function closeFile(): void {
   render();
 }
 
-// ---------- a charger on the USB cable ----------
+// ---------- a charger on the USB cable, or behind a bridge on the network ----------
 function disconnect(): void {
   const old = connection;
   if (old) logUsb('The page closed the connection');
@@ -187,9 +189,10 @@ function showSnapshot(usb: UsbSnapshot, fileName: string, text: string, readOnly
 /** Shows what was read from the connected charger. */
 function showUsb(snapshot: UsbSnapshot): void {
   const editable = canWrite(snapshot);
+  const over = connection?.network ? 'through your bridge' : 'over USB';
   showSnapshot(snapshot, `Firmware ${firmwareText(snapshot.firmware)}`, editable
-    ? 'Connected over USB. You can add memories, edit your own and the charger setup, and write them to the charger. You can also move memories in the list. Built-in memories cannot be edited.'
-    : `Connected over USB. View only: writing has not been tried on a ${modelOf(snapshot)} with firmware ${firmwareText(snapshot.firmware)} yet. You can look at everything, watch the live values and save a USB backup.`, !editable);
+    ? `Connected ${over}. You can add memories, edit your own and the charger setup, and write them to the charger. You can also move memories in the list. Built-in memories cannot be edited.`
+    : `Connected ${over}. View only: writing has not been tried on a ${modelOf(snapshot)} with firmware ${firmwareText(snapshot.firmware)} yet. You can look at everything, watch the live values and save a USB backup.`, !editable);
 }
 
 /** Reads the memories of a charger that was connected while a channel was in use. */
@@ -234,29 +237,45 @@ function watchView(info: UsbInfo): HTMLElement {
     el('p', { id: 'read-status', class: 'hint', role: 'status' }));
 }
 
-async function connectUsb(): Promise<void> {
+type Opener = (gone: (why?: string) => void) => Promise<OpenLink | null>;
+
+// Over the network a report also has to travel to the bridge and back, so an answer is waited for longer.
+const NETWORK_TIMEOUT_MS = 5000;
+
+/** The fields stay on the page only while it is open. The address is remembered in this browser, the password is not. */
+function connectNetwork(address: string, user: string, password: string): Promise<void> {
+  return connect(async (gone) => {
+    const link = await openBridge(address, user, password, gone);
+    try { localStorage.setItem('bridge', address); } catch { /* no storage */ }
+    return link;
+  }, true);
+}
+
+async function connect(open: Opener, network = false): Promise<void> {
   if (connection) return;
   const request = ++openRequest;
-  const status = byId('usb-status');
+  const status = byId(network ? 'net-status' : 'usb-status');
   let mine: Connection | null = null;
+  if (network) status.textContent = 'Connecting\u2026';
   try {
-    const link = await openCharger(() => {
+    const link = await open((why) => {
       if (!mine || connection !== mine) return;
-      logUsb('The computer lost the USB device');
+      logUsb(network ? `The connection to the bridge ended. ${why ?? ''}` : 'The computer lost the USB device');
       connection = null;
       const edited = session !== null && hasUnsaved();
       if (session) lostCharger(session);
+      const reason = why ? ` ${why}.` : '';
       notice(mine.watching
-        ? 'The charger was disconnected. A channel may still be running, so check the charger.'
-        : `The charger was disconnected. What was read from it is still shown${edited ? ', but your unwritten changes can no longer be written' : ''}.`);
+        ? `The charger was disconnected.${reason} A channel may still be running, so check the charger.`
+        : `The charger was disconnected.${reason} What was read from it is still shown${edited ? ', but your unwritten changes can no longer be written' : ''}.`);
       render();
     });
     if (!link) return; // nothing was picked
     if (request !== openRequest) { await link.close(); return; }
-    const usb = new UsbCharger(link);
+    const usb = network ? new UsbCharger(link, NETWORK_TIMEOUT_MS) : new UsbCharger(link);
     usb.trial = TRIAL;
     usb.log = logUsb;
-    mine = { usb, channels: [1, 2].map(() => ({ seen: null, busy: null, problem: '', now: null, job: '', cells: '', reply: '' })), close: () => link.close() };
+    mine = { usb, network, channels: [1, 2].map(() => ({ seen: null, busy: null, problem: '', now: null, job: '', cells: '', reply: '' })), close: () => link.close() };
     connection = mine;
     links++;
     // Only reads: the charger may be in use on its own screen. Reading the memories selects each one, so that waits for a click.
@@ -815,7 +834,7 @@ function liveView(): HTMLElement {
     el('div', { class: 'title' }, el('h1', {}, 'Live values')),
     TRIAL && el('p', { class: 'hint bad' }, 'Trial: stop and start are switched on here although they were not tried on every charger. Stay at the charger.'),
     el('p', { class: 'hint' }, usb && stops(usb)
-      ? `Read about once a second. ${starts(usb) ? '' : 'Start on the charger. '}Stop works here only while this page is connected, so stay near the charger\u2019s own button and never leave a battery unattended.`
+      ? `Read about once a second. ${starts(usb) ? '' : 'Start on the charger. '}Stop works here only while this page is connected, so stay near the charger\u2019s own button and never leave a battery unattended.${connection?.network ? ' If the network drops, this page cannot stop a channel: the charger goes on by its own settings.' : ''}`
       : 'Read about once a second. Use the charger itself to start and stop, and never leave a battery unattended.'),
     el('p', { class: 'hint' }, 'The graphs hold what this page has read of a run. They are lost when you close or reload it, so save what you want to keep.'),
     el('p', { id: 'link-state', class: 'hint' }, 'Reading\u2026'),
@@ -862,6 +881,26 @@ function chargerTable(): HTMLElement {
       usb(c)))));
 }
 
+/** Connecting through an ESP32 bridge, by its address and the password of its setup page. */
+function networkWay(): HTMLElement {
+  let known = '';
+  try { known = localStorage.getItem('bridge') ?? ''; } catch { /* no storage */ }
+  const address = el('input', { type: 'text', id: 'bridge-address', name: 'address', value: known, placeholder: '192.168.1.50', required: true, autocomplete: 'off', spellcheck: 'false' });
+  const user = el('input', { type: 'text', id: 'bridge-user', name: 'username', value: 'admin', required: true, autocomplete: 'username' });
+  const password = el('input', { type: 'password', id: 'bridge-password', name: 'password', required: true, autocomplete: 'current-password' });
+  const button = el('button', { type: 'submit', id: 'bridge-connect' }, 'Connect over network');
+  const field = (input: HTMLInputElement, label: string) => el('label', { for: input.id }, label, input);
+  return el('form', { class: 'way network', onsubmit: (e: Event) => {
+    e.preventDefault();
+    button.disabled = true;
+    void connectNetwork(address.value, user.value, password.value).finally(() => { button.disabled = false; });
+  } },
+    el('h2', {}, 'Live over your network'),
+    el('p', {}, 'The same as USB, through an ESP32 bridge with website control switched on.'),
+    el('div', { class: 'fields' }, field(address, 'Bridge IP address'), field(user, 'User'), field(password, 'Password'), button),
+    el('p', { id: 'net-status', class: 'hint', role: 'status' }, 'Chrome or Edge, on the same network as the bridge. Needs bridge firmware 0.4.'));
+}
+
 function startScreen(): HTMLElement {
   const input = el('input', { type: 'file', id: 'file', accept: '.bak,.BAK,.json', class: 'visually-hidden', onchange: () => {
     const f = input.files?.[0];
@@ -884,9 +923,10 @@ function startScreen(): HTMLElement {
         el('button', { type: 'button', id: 'connect', class: 'primary', disabled: !usbSupported, onclick: (e: Event) => {
           const button = e.currentTarget as HTMLButtonElement;
           button.disabled = true;
-          void connectUsb().finally(() => { button.disabled = false; });
+          void connect(openCharger).finally(() => { button.disabled = false; });
         } }, 'Connect to a USB charger'),
-        el('p', { id: 'usb-status', class: 'hint', role: 'status' }, usbSupported ? 'Chrome or Edge on a computer. Other firmware is read only.' : 'Needs Chrome or Edge on a computer.'))),
+        el('p', { id: 'usb-status', class: 'hint', role: 'status' }, usbSupported ? 'Chrome or Edge on a computer. Other firmware is read only.' : 'Needs Chrome or Edge on a computer.')),
+      networkWay()),
     el('h2', { id: 'chargers-title' }, 'Chargers'),
     chargerTable(),
     planned.length ? el('p', { class: 'hint' }, `Planned: ${planned.join(', ')}`) : '',

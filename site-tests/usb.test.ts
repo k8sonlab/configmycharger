@@ -168,3 +168,72 @@ describe('USB in the browser', () => {
     await end(v);
   });
 });
+
+/** A bridge at 192.168.1.50 with the FakeCharger behind it, speaking as esp32/main/api.c does. */
+async function bridge(fake = new FakeCharger()) {
+  const v = await visit();
+  const signIns: string[] = [];
+  let drop = () => {};
+  await v.page.routeWebSocket('ws://192.168.1.50/api/hid', (ws) => {
+    drop = () => void ws.close();
+    ws.onMessage((message) => {
+      if (typeof message === 'string') {
+        signIns.push(message);
+        if (message !== 'admin:secret-password') { ws.send('Wrong user or password'); void ws.close(); } else ws.send('ok');
+        return;
+      }
+      void (async () => {
+        await fake.send(Uint8Array.from(message.subarray(2)));
+        const reply = await fake.receive();
+        fake.drain();
+        ws.send(Buffer.concat([message.subarray(0, 2), reply ?? new Uint8Array()]));
+      })();
+    });
+  });
+  await v.page.goto(`${SITE}/editor.html`);
+  const signIn = async (password: string) => {
+    await v.page.fill('#bridge-address', '192.168.1.50');
+    await v.page.fill('#bridge-password', password);
+    await v.page.click('#bridge-connect');
+  };
+  return { ...v, fake, signIns, signIn, drop: () => drop() };
+}
+
+describe('over the network', () => {
+  test('a wrong password is told, and nothing reaches the charger', async () => {
+    const v = await bridge();
+    await v.signIn('not-the-password');
+    await v.page.locator('#notice', { hasText: 'Wrong user or password' }).waitFor();
+    assert.equal(v.fake.requests, 0);
+    await end(v);
+  });
+
+  test('the live values and memories are read and an edit is written, as over USB', async () => {
+    const v = await bridge();
+    await v.signIn('secret-password');
+    await v.page.locator('#link-state', { hasText: 'Connected' }).waitFor();
+    assert.deepEqual(v.fake.writes, []);
+    await v.page.click('#read-memories');
+    await v.page.locator('.memories button.pick', { has: v.page.getByText('LiPo_test', { exact: true }) }).click();
+    await v.page.fill('#f-capacity_mAh', '2200');
+    await v.page.press('#f-capacity_mAh', 'Tab');
+    await v.page.click('#review');
+    await v.page.locator('#dialog .ack input').last().check();
+    await v.page.locator('#dialog button.primary').click();
+    await v.page.locator('#dialog button', { hasText: 'Done' }).click();
+    assert.equal(capacity(v.fake), 2200);
+    v.drop();
+    await v.page.locator('#notice', { hasText: 'disconnected' }).waitFor();
+    await end(v);
+  });
+
+  test('an address outside the own network is refused before anything is sent', async () => {
+    const v = await bridge();
+    await v.page.fill('#bridge-address', '8.8.8.8');
+    await v.page.fill('#bridge-password', 'secret-password');
+    await v.page.click('#bridge-connect');
+    await v.page.locator('#notice', { hasText: 'own network' }).waitFor();
+    assert.deepEqual(v.signIns, []);
+    await end(v);
+  });
+});

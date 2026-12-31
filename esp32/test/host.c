@@ -5,7 +5,7 @@
 #include "bridge.h"
 
 static uint32_t clock_ms = 1000;
-static char line[512];
+static char line[512]; // "relay " and a report in hex fit
 
 static bool next_line(void) {
   fflush(stdout);
@@ -65,6 +65,20 @@ int main(void) {
       chg_bridge_command(&bridge, name, value);
       printf("B %d\n", !bridge.restart);
     }
+    else if (!strncmp(line, "relay ", 6)) {
+      uint8_t request[IC_REPORT_SIZE] = { 0 }, reply[IC_REPORT_SIZE];
+      for (int i = 0; i < IC_REPORT_SIZE && line[6 + 2 * i]; i++) {
+        unsigned byte = 0;
+        sscanf(line + 6 + 2 * i, "%2x", &byte);
+        request[i] = (uint8_t)byte;
+      }
+      const char *problem = chg_bridge_relay(&bridge, request, reply);
+      printf("A ");
+      if (problem) printf("! %s", problem);
+      else for (int i = 0; i < IC_REPORT_SIZE; i++) printf("%02x", reply[i]);
+      printf("\nB %d\n", !problem);
+    }
+    else if (!strcmp(line, "relayend")) chg_bridge_relay_end(&bridge);
     else if (!strcmp(line, "running")) printf("B %d\n", chg_bridge_running(&bridge));
     else if (!strncmp(line, "wait ", 5)) clock_ms += (uint32_t)atoi(line + 5);
   }

@@ -19,8 +19,9 @@ function appVersion(): string {
 }
 
 // The published page may load its own files, plus the visit counter's image on the pages that count (web/count.ts).
-// connect-src 'none' and form-action 'none' stay, which backs up the "files are never uploaded" promise.
-const csp = (images: string) => `default-src 'none'; script-src 'self'; style-src 'self'; img-src ${images}; connect-src 'none'; form-action 'none'; base-uri 'none'`;
+// connect-src 'none' and form-action 'none' stay, which backs up the "files are never uploaded" promise. Only the editor
+// may open ws://, for a bridge on the own network (web/net.ts). From https, browsers allow that to no other addresses.
+const csp = (images: string, connect: string) => `default-src 'none'; script-src 'self'; style-src 'self'; img-src ${images}; connect-src ${connect}; form-action 'none'; base-uri 'none'`;
 const COUNTER = 'https://k8sonlab.goatcounter.com/count';
 
 /** The name of the site, a placeholder until a domain is chosen. Pages write it as %SITE%. */
@@ -64,7 +65,7 @@ export default defineConfig({
     name: 'csp',
     apply: 'build',
     transformIndexHtml: (_html, { path }) => {
-      const content = csp(path.endsWith('capture.html') ? "'self'" : `'self' ${COUNTER}`);
+      const content = csp(path.endsWith('capture.html') ? "'self'" : `'self' ${COUNTER}`, path.endsWith('editor.html') ? 'ws:' : "'none'");
       return [{ tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content }, injectTo: 'head-prepend' }];
     },
   }],

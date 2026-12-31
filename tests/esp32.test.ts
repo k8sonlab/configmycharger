@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { OUTPUT, generate } from '../scripts/esp32-fields.ts';
+import { UsbCharger, listWith } from '../src/core/usb.ts';
 import { batteryType, getDisplayName, getField, parseBak } from '../src/core/bak.ts';
 import { DX8 } from '../src/core/chargers.ts';
 import { FIELDS, appliesTo, fieldFor, findOption } from '../src/core/fields.ts';
@@ -24,7 +25,7 @@ const skip = spawnSync('gcc', ['--version']).status !== 0 && 'no gcc';
 
 interface Message { topic: string; payload: string; retain: boolean }
 
-async function withBridge(work: (charger: FakeCharger, run: (command: string) => Promise<{ ok: boolean; messages: Message[] }>) => Promise<void>) {
+async function withBridge(work: (charger: FakeCharger, run: (command: string) => Promise<{ ok: boolean; messages: Message[]; answer: string }>) => Promise<void>) {
   const dir = mkdtempSync(join(tmpdir(), 'bridge-'));
   const binary = join(dir, 'host');
   const core = join(esp32, 'main/core');
@@ -33,6 +34,7 @@ async function withBridge(work: (charger: FakeCharger, run: (command: string) =>
   const charger = new FakeCharger();
   let messages: Message[] = [];
   let ok = true;
+  let answer = '';
   let done: (() => void) | null = null;
   let waiting = false;
   let pending = '';
@@ -45,6 +47,7 @@ async function withBridge(work: (charger: FakeCharger, run: (command: string) =>
       child.stdin.write(reply ? `${Buffer.from(reply).toString('hex')}\n` : '-\n');
     } else if (line.startsWith('S ')) await charger.send(Uint8Array.from(Buffer.from(line.slice(2), 'hex')));
     else if (line.startsWith('B ')) ok = line === 'B 1';
+    else if (line.startsWith('A ')) answer = line.slice(2);
     else if (line.startsWith('P ')) {
       const [, retain, topic, ...rest] = line.split(' ');
       messages.push({ topic: topic!, payload: rest.join(' '), retain: retain === '1' });
@@ -61,11 +64,12 @@ async function withBridge(work: (charger: FakeCharger, run: (command: string) =>
       await ready();
       messages = [];
       ok = true;
+      answer = '';
       waiting = false;
       done = null;
       child.stdin.write(`${command}\n`);
       await ready();
-      return { ok, messages };
+      return { ok, messages, answer };
     });
   } finally {
     child.kill();
@@ -345,4 +349,72 @@ test('the bridge knows when a channel is working, which holds back an update', {
   assert.equal((await run('running')).ok, true);
   await run('detach');
   assert.equal((await run('running')).ok, false);
+}));
+
+type Run = Parameters<Parameters<typeof withBridge>[0]>[1];
+
+/** The web editor's own USB code, talking through the bridge as it does over the network. */
+function through(run: Run): UsbCharger {
+  let replies: Uint8Array[] = [];
+  return new UsbCharger({
+    async send(report) {
+      const { ok, answer } = await run(`relay ${Buffer.from(report).toString('hex')}`);
+      if (ok) replies.push(Uint8Array.from(Buffer.from(answer, 'hex')));
+    },
+    receive: async () => replies.shift() ?? null,
+    drain() { replies = []; },
+  }, 100, 100);
+}
+
+test('the web editor reads, writes, starts and stops through the bridge', { skip }, () => withBridge(async (charger, run) => {
+  await run('attach');
+  const usb = through(run);
+  assert.equal((await usb.info()).model, 'DX8');
+  const s = await usb.pull();
+  const next = Uint8Array.from(s.memories[1]!);
+  next[0x0e] = next[0x0e]! ^ 1;
+  await usb.writeMemory(1, s.memories[1]!, next);
+  const setup = Uint8Array.from(s.system);
+  setup[0x02] = setup[0x02]! + 1;
+  await usb.writeSystem(s.system, setup, true);
+  const moved = listWith(s.order, [...s.order.subarray(2, 2 + s.order[0]!)].reverse());
+  await usb.writeOrder(s.order, moved);
+  assert.ok(charger.writes.some(([address, value]) => address === 0x8004 && value === 5), 'a memory was saved');
+  // A start with a balance lead or not, a change of its current, and a stop.
+  await usb.startChannel({ channel: 2, slot: 2, program: 'charge', list: moved, memory: s.memories[2]!, limits: { chargeA: 0.5, dischargeA: 0, maxV: 4.4 } });
+  assert.equal(charger.started.length, 1);
+  assert.equal((await usb.stopChannel(2)).currentA, 0);
+  assert.equal((await usb.clearChannel(2)).run, 0);
+  // Only reads and the editor's own addresses get through.
+  const refuse = async (bytes: number[]) => {
+    const report = new Uint8Array(64);
+    report.set(bytes);
+    const before = charger.writes.length;
+    const { ok, answer } = await run(`relay ${Buffer.from(report).toString('hex')}`);
+    assert.equal(ok, false);
+    assert.match(answer, /does not pass/);
+    assert.equal(charger.writes.length, before);
+  };
+  await refuse([10, 0x30, 0x10, 0x80, 0x07, 0, 1, 2, 0, 1]); // an address the editor does not use
+  await refuse([10, 0x30, 0x10, 0x80, 0x04, 0, 1, 2, 0, 6]); // an order it never gives
+  await refuse([10, 0x30, 0x10, 0x80, 0x03, 0, 1, 2, 0, 1]); // not the unlock number
+  await refuse([10, 0x30, 0x10, 0x8c, 0x60, 0, 1, 2, 0, 1]); // past the end of a memory
+  await refuse([4, 0x30, 0x11, 0, 0, 0, 1]); // another function
+}));
+
+test('the bridge leaves the charger alone while the web editor writes, and locks orders when it leaves', { skip }, () => withBridge(async (charger, run) => {
+  await run('attach');
+  await run('poll');
+  const report = new Uint8Array(64);
+  report.set([10, 0x30, 0x10, 0x80, 0x03, 0, 1, 2, 0x55, 0xaa]);
+  assert.equal((await run(`relay ${Buffer.from(report).toString('hex')}`)).ok, true);
+  assert.deepEqual((await run('poll')).messages, []);
+  const stop = json((await run('cmd stop 1')).messages, 'events');
+  assert.equal(stop.ok, false);
+  assert.match(stop.message, /website/);
+  assert.equal((await run('memories')).ok, false);
+  await run('relayend');
+  assert.deepEqual(charger.writes.at(-1), [0x8003, 0]);
+  await run('wait 6000');
+  assert.equal((await run('memories')).ok, true);
 }));

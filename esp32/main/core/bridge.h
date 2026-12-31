@@ -26,6 +26,9 @@ typedef struct {
   chg_channel_track_t channel[2];
   uint32_t live_ms; // the time between two polls, set by the program that polls; the interval command changes it
   bool restart;     // set by the restart command, for the program to act on
+  bool held;        // the web editor changed something a moment ago, so the charger is left to it
+  uint32_t held_at;
+  bool unlocked;    // the web editor left the order lock open
   char json[8192];
 } chg_bridge_t;
 
@@ -48,6 +51,14 @@ bool chg_bridge_read_memories(chg_bridge_t *b);
  */
 void chg_bridge_command(chg_bridge_t *b, const char *name, const char *payload);
 void chg_bridge_detach(chg_bridge_t *b);
+/**
+ * A report of the web editor, passed on to the charger. NULL, or why there is no answer. For a few seconds after one that
+ * writes or gets no answer, the bridge leaves the charger alone: no polls, memory reads or MQTT stop and clear, which
+ * could come between the editor's steps.
+ */
+const char *chg_bridge_relay(chg_bridge_t *b, const uint8_t request[IC_REPORT_SIZE], uint8_t reply[IC_REPORT_SIZE]);
+/** The web editor went away: closes the order lock if it left it open. */
+void chg_bridge_relay_end(chg_bridge_t *b);
 /** True when a channel of a connected charger was working at the last look, or about to. */
 bool chg_bridge_running(const chg_bridge_t *b);
 /** True when both channels were ready at the last look. */

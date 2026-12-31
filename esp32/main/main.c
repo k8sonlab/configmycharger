@@ -1,5 +1,6 @@
 // iCharger bridge: reads a charger over USB and publishes what it reads to MQTT. See esp32/README.md.
 #include <stdio.h>
+#include <string.h>
 #include "driver/gpio.h"
 #include "esp_app_desc.h"
 #include "esp_log.h"
@@ -10,6 +11,8 @@
 #include "freertos/queue.h"
 #include "freertos/task.h"
 #include "nvs_flash.h"
+#include "freertos/semphr.h"
+#include "api.h"
 #include "app.h"
 #include "bridge.h"
 #include "config.h"
@@ -29,6 +32,31 @@ static volatile bool channel_running;
 static volatile uint32_t looks; // rounds of the bridge's task
 static QueueHandle_t commands;
 static char charger_text[48] = "none";
+static volatile bool charger_open, poll_now;
+static volatile bool relay_wanted, relay_ended;
+static uint8_t relay_request[IC_REPORT_SIZE], relay_reply[IC_REPORT_SIZE];
+static const char *relay_problem;
+static SemaphoreHandle_t relayed;
+
+// Called by the web server's one task, so there is one request at a time.
+const char *app_relay(const uint8_t *request, uint8_t *reply) {
+  memcpy(relay_request, request, sizeof relay_request);
+  relay_wanted = true;
+  xTaskNotifyGive(bridge_task_handle);
+  xSemaphoreTake(relayed, portMAX_DELAY);
+  memcpy(reply, relay_reply, sizeof relay_reply);
+  return relay_problem;
+}
+
+void app_relay_end(void) {
+  relay_ended = true;
+  if (bridge_task_handle) xTaskNotifyGive(bridge_task_handle);
+}
+
+bool app_charger_plugged(void) { return charger_open; }
+
+/** A read of the memories ends early for a request of the website, which may be a Stop. */
+static bool relay_waiting(void) { return relay_wanted; }
 
 void app_read_memories(void) {
   read_wanted = true;
@@ -38,12 +66,17 @@ void app_read_memories(void) {
 const char *app_charger_text(void) { return charger_text; }
 
 bool app_channel_running(void) {
+  if (api_in_use()) return true; // the bridge may not be looking, so this counts as working
   uint32_t before = looks;
+  poll_now = true;
   xTaskNotifyGive(bridge_task_handle);
   // Two rounds: one may have been under way already. A charger that does not answer makes this give up.
   for (int i = 0; i < 100 && looks - before < 2; i++) {
     vTaskDelay(pdMS_TO_TICKS(50));
-    if (looks - before == 1) xTaskNotifyGive(bridge_task_handle);
+    if (looks - before == 1) {
+      poll_now = true;
+      xTaskNotifyGive(bridge_task_handle);
+    }
   }
   return channel_running;
 }
@@ -67,9 +100,10 @@ static void bridge_task(void *unused) {
   static chg_bridge_t bridge;
   chg_bridge_init(&bridge, mqtt_send, NULL);
   bridge.live_ms = config.poll_seconds * 1000;
+  bridge.stopping = relay_waiting;
   chg_bridge_announce(&bridge);
   bool open = false, auto_pending = false;
-  int64_t told = 0;
+  int64_t told = 0, polled = 0;
   for (;;) {
     chg_link_t link;
     if (open && usb_link_gone()) {
@@ -79,8 +113,18 @@ static void bridge_task(void *unused) {
     }
     if (!open && usb_link_open(&link)) {
       open = true;
+      polled = 0;
       auto_pending = config.auto_read;
       chg_bridge_attach(&bridge, link, CHARGER_TIMEOUT_MS);
+    }
+    if (relay_wanted) {
+      relay_wanted = false;
+      relay_problem = chg_bridge_relay(&bridge, relay_request, relay_reply);
+      xSemaphoreGive(relayed);
+    }
+    if (relay_ended) {
+      relay_ended = false;
+      chg_bridge_relay_end(&bridge);
     }
     mqtt_command_t command;
     while (xQueueReceive(commands, &command, 0) == pdTRUE) {
@@ -96,18 +140,27 @@ static void bridge_task(void *unused) {
         esp_restart();
       }
     }
+    // A request of the website wakes this task too, so the time of the last look says when the next one is due.
+    bool due = poll_now || !polled || esp_timer_get_time() - polled >= config.poll_seconds * 1000000LL;
     if (read_wanted) {
       read_wanted = false;
       auto_pending = false;
       chg_bridge_read_memories(&bridge);
-    } else if (open && !chg_bridge_poll(&bridge)) {
-      // Silent for too long: open the connection again.
-      usb_link_close();
-      chg_bridge_detach(&bridge);
-      open = false;
-      vTaskDelay(pdMS_TO_TICKS(3000));
+    } else if (due) {
+      poll_now = false;
+      polled = esp_timer_get_time();
+      if (open && !chg_bridge_poll(&bridge)) {
+        // Silent for too long: open the connection again.
+        usb_link_close();
+        chg_bridge_detach(&bridge);
+        open = false;
+        vTaskDelay(pdMS_TO_TICKS(3000));
+      }
+      channel_running = chg_bridge_running(&bridge);
+      looks++;
     }
-    if (open && auto_pending && chg_bridge_idle(&bridge)) {
+    charger_open = open;
+    if (open && auto_pending && !api_in_use() && chg_bridge_idle(&bridge)) {
       auto_pending = false;
       chg_bridge_read_memories(&bridge);
     }
@@ -116,11 +169,12 @@ static void bridge_task(void *unused) {
       told = esp_timer_get_time();
       about();
     }
-    channel_running = chg_bridge_running(&bridge);
-    looks++;
     if (wifi_connected()) update_confirm();
     mqtt_catch_up();
-    ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(config.poll_seconds * 1000));
+    if (!relay_wanted) { // one may have come while the charger was being read
+      int64_t left = polled + config.poll_seconds * 1000000LL - esp_timer_get_time();
+      ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(left > 0 ? left / 1000 + 1 : 100));
+    }
   }
 }
 
@@ -156,6 +210,7 @@ void app_main(void) {
   esp_sntp_config_t sntp = ESP_NETIF_SNTP_DEFAULT_CONFIG(config.ntp_server);
   esp_netif_sntp_init(&sntp);
   commands = xQueueCreate(8, sizeof(mqtt_command_t));
+  relayed = xSemaphoreCreateBinary();
   mqtt_start(config.commands ? queue_command : NULL);
   usb_start();
   xTaskCreate(bridge_task, "bridge", 10240, NULL, 5, &bridge_task_handle);

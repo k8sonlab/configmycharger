@@ -1,9 +1,10 @@
 // Reading a charger over USB: Modbus inside 64-byte HID reports, as in src/core/usb.ts (see docs/usb.md).
 // Plain C with no ESP-IDF calls, so that it also runs in the tests on a computer.
 //
-// Three things can be written: the memory selection (chg_select_memory), the channel selection (chg_select_channel) and
-// the stop order (chg_stop_order, with its lock). There is no other write function, so nothing here can start anything
-// or change a setting or a memory.
+// The bridge itself writes the memory selection (chg_select_memory), the channel selection (chg_select_channel), the stop
+// order (chg_stop_order) and its lock. So nothing it does on its own, MQTT commands included, can start anything or
+// change a setting or a memory. Only chg_relay() can: it passes a request of the web editor on to the charger, which
+// starts, stops and writes as over USB, and it knows no other addresses than mayWrite() in src/core/usb.ts.
 #pragma once
 #include <stdbool.h>
 #include <stddef.h>
@@ -78,6 +79,13 @@ bool chg_info(chg_charger_t *c, chg_info_t *out);
 bool chg_select_channel(chg_charger_t *c, int index);
 /** Stops the selected channel; one that is stopped already has its results cleared. */
 bool chg_stop_order(chg_charger_t *c);
+/** Closes the order lock that a relayed request left open. */
+bool chg_lock_orders(chg_charger_t *c);
+/**
+ * Sends a whole report that the web editor made and returns the charger's answer to it, also a refusal. NULL, or why
+ * there is no answer. Only reads and the writes that the editor makes are sent.
+ */
+const char *chg_relay(chg_charger_t *c, const uint8_t request[IC_REPORT_SIZE], uint8_t reply[IC_REPORT_SIZE]);
 /** `channel` is 1 or 2. */
 bool chg_channel(chg_charger_t *c, int channel, chg_status_t *out);
 /** After a missed answer: waits until a late reply must have come, then checks that the same charger answers. */
