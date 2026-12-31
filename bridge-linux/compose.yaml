@@ -1,9 +1,9 @@
 services:
-  icharger2mqtt:
+  bridge-my-charger:
     build:
       context: ..
-      dockerfile: icharger2mqtt/Dockerfile
-    image: icharger2mqtt
+      dockerfile: bridge-linux/Dockerfile
+    image: bridge-my-charger
     restart: unless-stopped
     # A stop during a read of the memories first selects the memory that was selected before. With a charger that
     # answers badly that takes longer than Docker's usual 10 seconds.

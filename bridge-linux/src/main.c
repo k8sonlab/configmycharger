@@ -1,5 +1,5 @@
-// icharger2mqtt: the ESP32 bridge as a Linux program. It reads a charger over USB and publishes what it reads to MQTT,
-// with the same code, topics and messages as esp32/. See icharger2mqtt/README.md.
+// Bridge My Charger for Linux: the ESP32 bridge as a program. It reads a charger over USB and publishes what it reads to MQTT,
+// with the same code, topics and messages as esp32/. See bridge-linux/README.md.
 #include <pthread.h>
 #include <signal.h>
 #include <stdio.h>

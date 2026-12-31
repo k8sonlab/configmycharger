@@ -1,6 +1,6 @@
 # iCharger bridge for ESP32-S3
 
-Without a board, the same bridge runs as a [Docker container on Linux](../icharger2mqtt/README.md).
+Without a board, the same bridge runs as a [Docker container on Linux](../bridge-linux/README.md).
 
 Reads an iCharger over USB and publishes what it reads to your MQTT server: live values, states, alerts, the
 charger setup and the memories. By itself the only thing it writes is which memory is selected, which is needed to read

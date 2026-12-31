@@ -1,4 +1,4 @@
-# icharger2mqtt
+# Bridge My Charger for Linux
 
 Reads an iCharger over USB and publishes what it reads to your MQTT server, from a Docker container on a Linux computer
 such as a Raspberry Pi. It is the [ESP32 bridge](../esp32/README.md) without the board: the same code reads the
@@ -61,8 +61,8 @@ the `events` topic.
 ## Without Docker
 With `gcc` and the libmosquitto headers (Debian and Raspberry Pi OS: `libmosquitto-dev`), from the top of the repository:
 
-    gcc -std=gnu11 -O2 -I esp32/main/core -I icharger2mqtt/src esp32/main/core/charger.c esp32/main/core/bridge.c \
-      icharger2mqtt/src/main.c icharger2mqtt/src/mqtt.c icharger2mqtt/src/hidraw.c -lmosquitto -lm -o icharger2mqtt-bin
-    sudo MQTT_URL=mqtt://192.168.1.10 ./icharger2mqtt-bin
+    gcc -std=gnu11 -O2 -I esp32/main/core -I bridge-linux/src esp32/main/core/charger.c esp32/main/core/bridge.c \
+      bridge-linux/src/main.c bridge-linux/src/mqtt.c bridge-linux/src/hidraw.c -lmosquitto -lm -o bridge-my-charger
+    sudo MQTT_URL=mqtt://192.168.1.10 ./bridge-my-charger
 
 `sudo` is needed to open the charger, unless a udev rule gives your user access.

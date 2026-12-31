@@ -4,9 +4,12 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { SITE, end, startBrowser, stopBrowser, visit } from './harness.ts';
 
+/** The old address of the Bridge page, which only sends visitors on. */
+const MOVED = 'icharger2mqtt.html';
+
 /** Every page of web/, so that a new one is checked without being listed here. */
-const PAGES = readdirSync(new URL('../web', import.meta.url)).filter((f) => f.endsWith('.html')).sort();
-const WITH_SITE_HEADER = ['index.html', 'help.html', 'manual.html', 'icharger2mqtt.html', 'downloads.html'];
+const PAGES = readdirSync(new URL('../web', import.meta.url)).filter((f) => f.endsWith('.html') && f !== MOVED).sort();
+const WITH_SITE_HEADER = ['index.html', 'help.html', 'manual.html', 'bridge.html', 'downloads.html'];
 
 before(startBrowser);
 after(stopBrowser);
@@ -135,6 +138,15 @@ describe('every page', () => {
   });
 });
 
+describe('the old address of the Bridge page', () => {
+  test('goes on to the new one, at the same section', async () => {
+    const v = await visit();
+    await v.page.goto(`${SITE}/${MOVED}#telegram`);
+    await v.page.waitForURL(`${SITE}/bridge.html#telegram`);
+    await end(v);
+  });
+});
+
 describe('visit counter', () => {
   test('counts each view once, with only its name and the site the visitor came from', async () => {
     const v = await visit();
@@ -145,11 +157,11 @@ describe('visit counter', () => {
     assert.equal(v.counted[0]!.get('r'), 'https://forum.example');
 
     v.counted.length = 0;
-    for (const name of ['', 'manual.html', 'icharger2mqtt.html', 'downloads.html']) {
+    for (const name of ['', 'manual.html', 'bridge.html', 'downloads.html']) {
       await v.page.goto(`${SITE}/${name}`);
       await v.page.waitForLoadState('networkidle');
     }
-    assert.deepEqual(v.counted.map((q) => q.get('p')), ['/home', '/manual', '/icharger2mqtt', '/downloads']);
+    assert.deepEqual(v.counted.map((q) => q.get('p')), ['/home', '/manual', '/bridge', '/downloads']);
     await end(v);
   });
 

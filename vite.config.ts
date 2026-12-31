@@ -39,7 +39,7 @@ const SITE = 'Config My Charger';
 /** The name of the ESP32 bridge. Pages write it as %BRIDGE%. */
 const BRIDGE = 'Bridge My Charger';
 
-const PAGES = [['./', 'Home'], ['./editor.html', 'Editor'], ['./help.html', 'Guide'], ['./manual.html', 'Manual'], ['./icharger2mqtt.html', 'Bridge'], ['./downloads.html', 'Downloads']] as const;
+const PAGES = [['./', 'Home'], ['./editor.html', 'Editor'], ['./help.html', 'Guide'], ['./manual.html', 'Manual'], ['./bridge.html', 'Bridge'], ['./downloads.html', 'Downloads']] as const;
 
 const reference = settingsReference();
 
@@ -86,6 +86,6 @@ export default defineConfig({
   define: { __APP_VERSION__: JSON.stringify(VERSION) },
   build: {
     outDir: '../dist', emptyOutDir: true, target: 'es2022', modulePreload: { polyfill: false },
-    rolldownOptions: { input: ['index', 'editor', 'manual', 'icharger2mqtt', 'downloads', 'help', 'capture'].map((page) => fileURLToPath(new URL(`./web/${page}.html`, import.meta.url))) },
+    rolldownOptions: { input: ['index', 'editor', 'manual', 'bridge', 'icharger2mqtt', 'downloads', 'help', 'capture'].map((page) => fileURLToPath(new URL(`./web/${page}.html`, import.meta.url))) },
   },
 });

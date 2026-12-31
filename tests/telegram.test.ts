@@ -1,4 +1,4 @@
-// The Node-RED function that the icharger2mqtt page shows and offers as a file.
+// The Node-RED function that the Bridge page shows and offers as a file.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

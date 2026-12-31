@@ -1,4 +1,4 @@
-# Only the sources of icharger2mqtt go to Docker: never backups or private files.
+# Only the sources of the Linux bridge go to Docker: never backups or private files.
 *
 !esp32/main/core
-!icharger2mqtt/src
+!bridge-linux/src
