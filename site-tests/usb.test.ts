@@ -288,7 +288,7 @@ describe('over the network', () => {
 });
 
 /** A bridge with the FakeCharger behind it, picked over Web Bluetooth and speaking as esp32/main/ble.c does. */
-async function bleBridge(fake = new FakeCharger()) {
+async function bleBridge(fake = new FakeCharger(), unpaired = 0) {
   const v = await visit();
   const signIns: string[] = [];
   await v.page.exposeFunction('bleWrite', async (id: string, data: number[]) => {
@@ -296,6 +296,11 @@ async function bleBridge(fake = new FakeCharger()) {
       const text = new TextDecoder().decode(Uint8Array.from(data));
       signIns.push(text);
       return [...new TextEncoder().encode(text === 'admin:secret-password' ? 'ok' : 'Wrong user or password')];
+    }
+    if (data.length < 2) {
+      if (unpaired-- > 0) throw new Error('GATT Error: Not paired');
+      signIns.push('(pairing)');
+      return []; // ignored by the bridge
     }
     await fake.send(Uint8Array.from(data.slice(2)));
     const reply = await fake.receive();
@@ -358,6 +363,29 @@ describe('over Bluetooth', () => {
     await end(v);
   });
 
+  test('the password waits until the link has taken a write, as while the PIN is asked for', async () => {
+    const v = await bleBridge(new FakeCharger(), 1);
+    await v.signIn('secret-password');
+    await v.page.locator('#link-state', { hasText: 'Connected' }).waitFor();
+    assert.deepEqual(v.signIns, ['(pairing)', 'admin:secret-password']);
+    await end(v);
+  });
+
+  test('a failed try leaves its reason by the button, and the log with its steps', async () => {
+    const v = await bleBridge();
+    await v.signIn('not-the-password');
+    await v.page.locator('#ble-status', { hasText: 'Wrong user or password' }).waitFor();
+    await v.page.locator('#usb-log summary').click();
+    await v.page.locator('#usb-log pre', { hasText: 'Bluetooth: paired, signing in' }).waitFor();
+    await v.page.evaluate(() => {
+      (navigator as unknown as { bluetooth: { requestDevice(): Promise<never> } }).bluetooth.requestDevice =
+        async () => { throw new DOMException('User cancelled the requestDevice() chooser.', 'NotFoundError'); };
+    });
+    await v.signIn('secret-password');
+    await v.page.locator('#ble-status', { hasText: 'no bridge was picked' }).waitFor();
+    await end(v);
+  });
+
   test('a wrong password is told, and nothing reaches the charger', async () => {
     const v = await bleBridge();
     await v.signIn('not-the-password');
@@ -370,7 +398,8 @@ describe('over Bluetooth', () => {
     const v = await bleBridge();
     await v.signIn('secret-password');
     await v.page.locator('#link-state', { hasText: 'Connected' }).waitFor();
-    assert.deepEqual(v.signIns, ['admin:secret-password']);
+    // The password goes out only after a write that the bridge takes on a paired link alone.
+    assert.deepEqual(v.signIns, ['(pairing)', 'admin:secret-password']);
     assert.deepEqual(v.fake.writes, []);
     await v.page.click('#read-memories');
     await v.page.locator('.memories button.pick', { has: v.page.getByText('LiPo_test', { exact: true }) }).click();
