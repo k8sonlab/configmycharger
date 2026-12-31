@@ -11,7 +11,7 @@ import { FakeCharger } from '../tests/fake-charger.ts';
 export const SITE = 'https://configmycharger.app';
 const COUNTER = 'https://k8sonlab.goatcounter.com/count';
 const DIST = fileURLToPath(new URL('../dist', import.meta.url));
-const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png' };
+const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 
 export interface Visit {
   context: BrowserContext;
@@ -30,7 +30,8 @@ export async function startBrowser(): Promise<void> {
 export const stopBrowser = () => browser.close();
 
 export async function visit(options: BrowserContextOptions = {}): Promise<Visit> {
-  const context = await browser.newContext(options);
+  // Blocked unless a test asks: a service worker's requests pass by the route below. offline.test.ts covers it.
+  const context = await browser.newContext({ serviceWorkers: 'block', ...options });
   const counted: URLSearchParams[] = [];
   const problems: string[] = [];
   await context.route('**/*', async (route) => {

@@ -1,0 +1,123 @@
+// The installed app and offline use: the built site behind a real server on this computer, which a test can take down.
+// The other site tests block the service worker, because its requests would pass by their routes.
+
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { extname } from 'node:path';
+import { after, before, beforeEach, describe, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { chromium, type Browser, type Page } from 'playwright';
+
+const DIST = fileURLToPath(new URL('../dist', import.meta.url));
+const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webmanifest': 'application/manifest+json' };
+
+let browser: Browser;
+let server: Server;
+let site: string;
+let network: 'up' | 'down' | 'stalled' = 'up';
+const changed = new Map<string, string>(); // files of a later release
+
+before(async () => {
+  assert.ok(existsSync(`${DIST}/sw.js`), 'Build the site first: npm run test:site does it');
+  server = createServer((request, response) => {
+    if (network === 'down') return void request.socket.destroy();
+    if (network === 'stalled') return; // never answered
+    const path = new URL(request.url!, 'http://localhost').pathname.slice(1) || 'index.html';
+    const file = `${DIST}/${path}`;
+    if (!changed.has(path) && !existsSync(file)) return void response.writeHead(404).end();
+    response.writeHead(200, { 'content-type': TYPES[extname(path)] ?? 'application/octet-stream', 'cache-control': 'no-store' });
+    response.end(changed.get(path) ?? readFileSync(file));
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  site = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  browser = await chromium.launch();
+});
+
+after(async () => {
+  await browser.close();
+  server.closeAllConnections();
+  server.close();
+});
+
+beforeEach(() => {
+  network = 'up';
+  changed.clear();
+});
+
+/** Opens a page, the first of a new visitor, and waits until the site is stored. */
+async function installed(path: string): Promise<{ page: Page; problems: string[] }> {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  page.setDefaultTimeout(10_000);
+  const problems: string[] = [];
+  page.on('pageerror', (e) => problems.push(e.message));
+  await page.goto(`${site}${path}`);
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+    if (!navigator.serviceWorker.controller) await new Promise((resolve) => navigator.serviceWorker.addEventListener('controllerchange', resolve));
+  });
+  return { page, problems };
+}
+
+const storedVersions = (page: Page) => page.evaluate(() => caches.keys());
+
+describe('install and offline', () => {
+  test('the browser finds nothing that stops it installing the site', async () => {
+    const { page } = await installed('/');
+    const session = await page.context().newCDPSession(page);
+    const { installabilityErrors } = await session.send('Page.getInstallabilityErrors');
+    // A test browser's profile counts as private browsing, which is not the site's doing.
+    assert.deepEqual(installabilityErrors.map((e) => e.errorId).filter((id) => id !== 'in-incognito'), []);
+    const { errors } = await session.send('Page.getAppManifest');
+    assert.deepEqual(errors, []);
+    await page.context().close();
+  });
+
+  test('after one visit, the pages and the editor open without a network', async () => {
+    const { page, problems } = await installed('/');
+    network = 'down';
+    for (const path of ['/editor.html', '/help.html', '/help', '/manual.html', '/bridge.html', '/downloads.html', '/']) {
+      const response = await page.goto(`${site}${path}`);
+      assert.equal(response?.status(), 200, path);
+    }
+    await page.goto(`${site}/editor.html?trial`);
+    await page.getByRole('button', { name: 'Try it with DX8 defaults' }).click();
+    await page.locator('#app .editor').waitFor();
+    await page.goto(`${site}/help.html`);
+    assert.ok(await page.locator('img').first().evaluate(async (img: HTMLImageElement) => { img.loading = 'eager'; await img.decode(); return img.naturalWidth > 0; }));
+    assert.deepEqual(problems, []);
+    await page.context().close();
+  });
+
+  test('a network that does not answer does not keep a stored page waiting', async () => {
+    const { page } = await installed('/editor.html');
+    network = 'stalled';
+    await page.reload({ timeout: 30_000 });
+    await page.getByRole('button', { name: 'Try it with DX8 defaults' }).waitFor();
+    await page.context().close();
+  });
+
+  test('a new release shows when a page is opened again, and never reloads an open one', async () => {
+    const { page } = await installed('/');
+    const before = await storedVersions(page);
+    await page.evaluate(() => Object.assign(window, { stillOpen: true }));
+    changed.set('index.html', readFileSync(`${DIST}/index.html`, 'utf8').replace('big screen', 'bigger screen'));
+    changed.set('sw.js', readFileSync(`${DIST}/sw.js`, 'utf8').replace(/PREFIX \+ '[0-9a-f]+'/, "PREFIX + 'later'"));
+    await page.evaluate(async () => {
+      const taken = new Promise((resolve) => navigator.serviceWorker.addEventListener('controllerchange', resolve));
+      await (await navigator.serviceWorker.ready).update();
+      await taken;
+    });
+    await page.waitForFunction(async () => (await caches.keys()).join() === 'site-later');
+    assert.notDeepEqual(before, ['site-later']);
+    assert.equal(await page.evaluate(() => 'stillOpen' in window), true);
+    await page.reload();
+    assert.match(await page.locator('h1').innerText(), /bigger screen/);
+    network = 'down';
+    await page.reload();
+    assert.match(await page.locator('h1').innerText(), /bigger screen/);
+    await page.context().close();
+  });
+});

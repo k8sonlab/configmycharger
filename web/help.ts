@@ -1,5 +1,6 @@
 // The help page is plain HTML. Only the theme switch and the visit count need a script.
 
+import './pwa.ts';
 import { setUpTheme } from './theme.ts';
 import { countView } from './count.ts';
 
