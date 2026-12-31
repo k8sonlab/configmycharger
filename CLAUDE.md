@@ -23,6 +23,7 @@ A browser editor in `web/` uses the same core and also talks to a DX8 or DX12 ov
 
 ## Commands
 - `npm test` — run tests
+- `npm run test:site` — build the site and test it in Chromium (`site-tests/`); Playwright is a dev dependency
 - `npm run typecheck` — needs `npm install` first (typescript, @types/node)
 - `npm run dev` / `npm run build` — web editor
 - `node src/cli.ts show|export|import|set|move|diff ...` (see README)
