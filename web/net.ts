@@ -55,7 +55,7 @@ export function openBridge(address: string, user: string, password: string, gone
       clearTimeout(giveUp);
       wake?.();
       if (!signedIn) {
-        reject(new Error(said || `No bridge answered at ${host}. Check the address, that website control is on, that you are on the same network, and that the browser may reach it (Chrome or Edge ask once)`));
+        reject(new Error(said || `No bridge answered at ${host}. Check the address, that website control over network is on, that you are on the same network, and that the browser may reach it (Chrome or Edge ask once)`));
       } else if (!closed) gone(said);
     };
 

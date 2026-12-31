@@ -29,6 +29,8 @@ void config_load(void) {
   if (nvs_get_u8(nvs, "ble", &n) == ESP_OK) config.bluetooth = n;
   size_t pin = sizeof config.ble_pin;
   nvs_get_str(nvs, "blepin", config.ble_pin, &pin);
+  size_t called = sizeof config.ble_name;
+  nvs_get_str(nvs, "blename", config.ble_name, &called);
   nvs_close(nvs);
 }
 
@@ -45,6 +47,7 @@ bool config_save(void) {
   ok &= nvs_set_u8(nvs, "remote", config.remote) == ESP_OK;
   ok &= nvs_set_u8(nvs, "ble", config.bluetooth) == ESP_OK;
   ok &= nvs_set_str(nvs, "blepin", config.ble_pin) == ESP_OK;
+  ok &= nvs_set_str(nvs, "blename", config.ble_name) == ESP_OK;
   ok &= nvs_commit(nvs) == ESP_OK;
   nvs_close(nvs);
   return ok;

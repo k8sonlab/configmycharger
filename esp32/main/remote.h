@@ -12,7 +12,7 @@ void remote_start(void);
  * Signs in with "admin:PASSWORD"; `on` is the switch of this transport. NULL, or why not. A new sign-in takes over.
  * `alive`, if not NULL, says whether the connection is still there: one that left while it waited takes over nothing.
  */
-const char *remote_sign_in(remote_end_t end, int id, bool on, const char *given, bool (*alive)(int id));
+const char *remote_sign_in(remote_end_t end, int id, const bool *on, const char *given, bool (*alive)(int id));
 /** True if this connection is the one signed in. */
 bool remote_signed_in(remote_end_t end, int id);
 /**

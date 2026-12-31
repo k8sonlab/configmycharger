@@ -11,7 +11,7 @@ export const SERVICE = '6b1c0001-6f0a-4b5e-9a3d-1c2e7f8a9b10';
 export const SIGN_IN = '6b1c0002-6f0a-4b5e-9a3d-1c2e7f8a9b10';
 export const REPORT = '6b1c0003-6f0a-4b5e-9a3d-1c2e7f8a9b10';
 const SIGN_IN_MS = 90_000; // the person first types the PIN
-const RETRY_MS = 1500;
+const RETRY_MS = 5000; // long enough not to talk over the question for the PIN
 
 // Web Bluetooth is not in TypeScript's own DOM types. Only what is used here.
 interface Characteristic extends EventTarget {
@@ -31,15 +31,19 @@ export const bluetoothSupported = bluetooth !== undefined;
 const bytesOf = (c: Characteristic) => new Uint8Array(c.value!.buffer, c.value!.byteOffset, c.value!.byteLength).slice();
 
 /** Lets the person pick a bridge and signs in. Null when they pick none. `gone` runs when the connection ends afterwards. */
-export async function openBluetooth(password: string, gone: (why?: string) => void): Promise<OpenLink | null> {
+export async function openBluetooth(password: string, gone: (why?: string) => void, log: (line: string) => void = () => {}): Promise<OpenLink | null> {
   if (!bluetooth) throw new Error('This browser cannot use Bluetooth');
   let device: Device;
+  log('Bluetooth: choosing a bridge');
   try {
     device = await bluetooth.requestDevice({ filters: [{ services: [SERVICE] }] });
   } catch (e) {
-    if ((e as Error).name === 'NotFoundError') return null; // the person closed the list
+    log(`Bluetooth: ${(e as Error).name}: ${(e as Error).message}`);
+    // Closing the list is one reason for this error; no adapter, or Bluetooth switched off, is another.
+    if ((e as Error).name === 'NotFoundError' && /cancel/i.test((e as Error).message)) return null;
     throw e;
   }
+  log(`Bluetooth: connecting to ${(device as { name?: string }).name ?? 'the bridge'}`);
 
   let sequence = 0; // of the request under way, so that a late answer to an earlier one is not taken for it
   let reports: (Uint8Array | null)[] = []; // null: the bridge has no answer
@@ -50,6 +54,7 @@ export async function openBluetooth(password: string, gone: (why?: string) => vo
   let closed = false; // by the page itself
 
   const lost = () => {
+    log(`Bluetooth: the link ended${said ? `. ${said}` : ''}`);
     device.removeEventListener('gattserverdisconnected', lost);
     wake?.();
     signedIn?.();
@@ -79,7 +84,10 @@ export async function openBluetooth(password: string, gone: (why?: string) => vo
     report.addEventListener('characteristicvaluechanged', onReport);
     await signIn.startNotifications();
     await report.startNotifications();
-    // The first write brings up the question for the PIN, and fails on some systems until it is answered.
+    // The first write brings up the question for the PIN, and fails on some systems until it is answered. Some send it
+    // before the link is encrypted, so it holds nothing: the bridge takes it only once paired, and ignores it.
+    await report.writeValueWithResponse(new Uint8Array(1));
+    log('Bluetooth: paired, signing in');
     await signIn.writeValueWithResponse(new TextEncoder().encode(`admin:${password}`));
     return report;
   };
@@ -97,16 +105,18 @@ export async function openBluetooth(password: string, gone: (why?: string) => vo
         clearTimeout(timer);
         break;
       } catch (e) {
+        log(`Bluetooth: ${(e as Error).message}`);
         // A link the bridge has ended, as after a wrong PIN, is not opened again: each try would count.
         if (said || !device.gatt.connected || Date.now() + RETRY_MS >= until) throw e;
         await new Promise((done) => setTimeout(done, RETRY_MS));
       }
     }
     if (!open) throw new Error('No answer');
-  } catch {
+    log('Bluetooth: signed in');
+  } catch (e) {
     closed = true;
     device.gatt.disconnect();
-    throw new Error(said || 'Could not sign in over Bluetooth. Check the PIN and the password, that Bluetooth is switched on in the bridge\u2019s setup page, and that you are close to it. If the PIN changed, remove the bridge from your device\u2019s Bluetooth settings first');
+    throw new Error(said || 'Could not sign in over Bluetooth. Check the PIN and the password, that Bluetooth is switched on in the bridge\u2019s setup page, and that you are close to it. If the PIN changed, remove the bridge from your device\u2019s Bluetooth settings first (' + (e as Error).message + ')');
   }
   signedIn = null;
 
