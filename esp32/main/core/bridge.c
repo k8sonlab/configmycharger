@@ -11,6 +11,7 @@
 #define GIVE_UP_AFTER 5
 #define FRESH_MS 5000 // after a longer pause between two looks, anything may have happened
 #define STARTING_MS 5000
+#define SETTLE_MS 4000 // how long a stop may take to show
 
 // The run states of src/core/live.ts, as one value each.
 enum { READY, STARTING, CHARGING, DISCHARGING, BALANCING, BUSY, ERROR, QUESTION, STOPPED, FINISHED, NOT_RUNNING, OFFLINE };
@@ -341,6 +342,10 @@ bool chg_bridge_poll(chg_bridge_t *b) {
   return true;
 }
 
+bool chg_bridge_running(const chg_bridge_t *b) {
+  return b->attached && (b->channel[0].busy || b->channel[1].busy);
+}
+
 bool chg_bridge_idle(const chg_bridge_t *b) {
   return b->attached && b->identified && !b->channel[0].busy && !b->channel[1].busy
     && b->channel[0].state == READY && b->channel[1].state == READY;
@@ -506,4 +511,127 @@ bool chg_bridge_read_memories(chg_bridge_t *b) {
   const char *problem = read_all(b);
   event(b, problem ? "memories_failed" : "memories_read", problem);
   return !problem;
+}
+
+// ---------- commands ----------
+
+// The same stop and clear as stopChannel() and clearChannel() in src/core/usb.ts.
+
+static bool is_ready(const chg_status_t *s) { return s->run == 0 && s->current_a == 0; }
+static bool is_open(const chg_status_t *s) { return s->run == 1 && s->current_a == 0; } // a program, but nothing runs
+static bool is_over(const chg_status_t *s) { return s->run == 40 || s->run == 41; }    // finished or failed, on the screen
+static bool is_still(const chg_status_t *s) { return is_ready(s) || is_open(s) || is_over(s); }
+static bool is_dismissed(const chg_status_t *s) { return is_ready(s) || is_open(s); }
+
+static const char *look(chg_bridge_t *b, int n, chg_status_t *s) {
+  if (!AGAIN(chg_channel(&b->charger, n + 1, s))) return b->charger.error;
+  show_channel(b, n, s, now_ms(b) - b->channel[n].live_at >= b->live_ms);
+  return NULL;
+}
+
+static void wait_ms(chg_bridge_t *b, int ms) { b->charger.link.sleep_ms(b->charger.link.ctx, ms); }
+
+/** Gives the stop order to channel `n` (0 or 1) and waits until `done`. `starting`: a start may still be under way. */
+static const char *give_stop(chg_bridge_t *b, int n, bool (*done)(const chg_status_t *), bool starting, const char *otherwise) {
+  uint16_t selected;
+  if (!AGAIN(chg_read(&b->charger, IC_FN_HOLDING, IC_SELECT_CHANNEL_ADDRESS, 1, &selected))) return b->charger.error;
+  if (!chg_select_channel(&b->charger, n)) return b->charger.error;
+  // Orders are not repeated: a second stop would clear the results.
+  const char *problem = chg_stop_order(&b->charger) ? NULL : b->charger.error;
+  // A start under way shows no current for a second or two, so it is watched longer and stopped once more if it runs
+  // after all.
+  uint32_t sure = now_ms(b) + (starting ? SETTLE_MS * 3 / 4 : 0), end = now_ms(b) + SETTLE_MS;
+  bool again = starting, stopped = false;
+  while (!problem) {
+    chg_status_t s;
+    if ((problem = look(b, n, &s))) break;
+    if (done(&s)) {
+      stopped = true;
+      if ((int32_t)(now_ms(b) - sure) >= 0) break;
+    } else if (again && (stopped || (int32_t)(now_ms(b) - end) >= 0)) {
+      again = false;
+      end = now_ms(b) + SETTLE_MS;
+      if (!chg_stop_order(&b->charger)) problem = b->charger.error;
+    } else if ((int32_t)(now_ms(b) - end) >= 0) problem = otherwise;
+    wait_ms(b, 200);
+  }
+  if (!b->charger.failed && selected <= 1) chg_select_channel(&b->charger, selected);
+  return problem;
+}
+
+static const char *can_stop(chg_bridge_t *b) {
+  if (!b->attached) return "No charger is connected";
+  if (b->charger.failed && !chg_recover(&b->charger)) return b->charger.error;
+  if (!identify(b)) return b->charger.error;
+  for (size_t i = 0; b->model && i < sizeof b->model->stop_firmware / sizeof *b->model->stop_firmware; i++) {
+    if (b->model->stop_firmware[i] && b->model->stop_firmware[i] == b->info.firmware) return NULL;
+  }
+  return "Stopping over USB is not supported for this charger or its firmware yet";
+}
+
+/** Nothing is sent to a channel that is stopped already, because a second stop clears its results. */
+static const char *stop_channel(chg_bridge_t *b, int n) {
+  const char *problem = can_stop(b);
+  if (problem) return problem;
+  bool starting = b->channel[n].state == STARTING;
+  chg_status_t s;
+  if ((problem = look(b, n, &s))) return problem;
+  // A start that was just given may not show yet.
+  for (int i = 0; starting && is_ready(&s) && i < SETTLE_MS / 200; i++) {
+    wait_ms(b, 100);
+    if ((problem = look(b, n, &s))) return problem;
+  }
+  if (is_ready(&s) || s.run == 40 || (is_open(&s) && !starting)) return NULL;
+  return give_stop(b, n, is_still, starting, "The channel still runs");
+}
+
+/** Makes a stopped, finished or failed channel ready again. Refused while it runs. */
+static const char *clear_channel(chg_bridge_t *b, int n) {
+  const char *problem = can_stop(b);
+  if (problem) return problem;
+  if (b->channel[n].state == STARTING) return "The channel is starting, so nothing was cleared";
+  chg_status_t s;
+  if ((problem = look(b, n, &s))) return problem;
+  if (is_over(&s)) { // the first stop may only close the message
+    if ((problem = give_stop(b, n, is_dismissed, false, "The charger did not close the message"))) return problem;
+    if ((problem = look(b, n, &s))) return problem;
+  }
+  if (is_ready(&s)) return NULL;
+  if (!is_open(&s)) return "The channel is running, so nothing was cleared";
+  return give_stop(b, n, is_ready, false, "The channel did not go back to ready");
+}
+
+/** A whole number from 1 to `max` and nothing else, or 0. */
+static int number(const char *text, int max) {
+  int value = 0;
+  for (const char *p = text; *p; p++) {
+    if (*p < '0' || *p > '9' || (value = value * 10 + *p - '0') > max) return 0;
+  }
+  return value;
+}
+
+void chg_bridge_command(chg_bridge_t *b, const char *name, const char *payload) {
+  const char *problem = NULL;
+  int channel = 0, seconds = 0;
+  if (!strcmp(name, "read_memories")) {
+    if (!chg_bridge_read_memories(b)) problem = "See the memories_failed event";
+  } else if (!strcmp(name, "stop") || !strcmp(name, "clear")) {
+    if (!(channel = number(payload, 2))) problem = "The payload is the channel, 1 or 2";
+    else problem = name[0] == 's' ? stop_channel(b, channel - 1) : clear_channel(b, channel - 1);
+  } else if (!strcmp(name, "interval")) {
+    if (!(seconds = number(payload, 60))) problem = "The payload is the seconds, 1 to 60";
+    else b->live_ms = (uint32_t)seconds * 1000;
+  } else if (!strcmp(name, "restart")) {
+    b->restart = true;
+  } else problem = "Unknown command";
+  json_t j;
+  begin(b, &j);
+  json_str(&j, "type", "command");
+  json_str(&j, "command", name);
+  if (channel) json_int(&j, "channel", channel);
+  if (seconds) json_int(&j, "seconds", seconds);
+  json_bool(&j, "ok", !problem);
+  if (problem) json_str(&j, "message", problem);
+  json_close(&j, '}');
+  publish(b, "events", &j, false);
 }

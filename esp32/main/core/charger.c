@@ -70,15 +70,41 @@ bool chg_read_bytes(chg_charger_t *c, uint16_t address, int length, uint8_t *out
 
 static bool is_write_reply(const uint8_t *r, const uint8_t *pdu) { return r[3] == pdu[1] && r[4] == pdu[2] && r[6] == pdu[4]; }
 
+/** One register. Only for the functions below: each names the address and the value itself. */
+static bool write_register(chg_charger_t *c, uint16_t address, uint16_t value) {
+  const uint8_t pdu[8] = { WRITE, (uint8_t)(address >> 8), (uint8_t)address, 0, 1, 2, (uint8_t)(value >> 8), (uint8_t)value };
+  uint8_t r[IC_REPORT_SIZE];
+  return exchange(c, pdu, sizeof pdu, is_write_reply, r);
+}
+
+/** Writes a selection and reads it back. */
+static bool select_register(chg_charger_t *c, uint16_t address, int value, const char *what) {
+  uint16_t now;
+  if (!write_register(c, address, (uint16_t)value) || !chg_read(c, IC_FN_HOLDING, address, 1, &now)) return false;
+  if (now == value) return true;
+  snprintf(c->error, sizeof c->error, "The charger did not select %s", what);
+  return false;
+}
+
 bool chg_select_memory(chg_charger_t *c, int slot) {
   if (slot < 0 || slot >= IC_MAX_MEMORIES) return false;
-  const uint8_t pdu[8] = { WRITE, IC_SELECT_MEMORY_ADDRESS >> 8, IC_SELECT_MEMORY_ADDRESS & 0xff, 0, 1, 2, 0, (uint8_t)slot };
-  uint8_t r[IC_REPORT_SIZE];
-  uint16_t now;
-  if (!exchange(c, pdu, sizeof pdu, is_write_reply, r) || !chg_read(c, IC_FN_HOLDING, IC_SELECT_MEMORY_ADDRESS, 1, &now)) return false;
-  if (now == slot) return true;
-  snprintf(c->error, sizeof c->error, "The charger did not select memory %d", slot);
-  return false;
+  return select_register(c, IC_SELECT_MEMORY_ADDRESS, slot, "the memory");
+}
+
+bool chg_select_channel(chg_charger_t *c, int index) {
+  if (index != 0 && index != 1) return false;
+  return select_register(c, IC_SELECT_CHANNEL_ADDRESS, index, "the channel");
+}
+
+#define UNLOCK 0x55aa
+#define STOP 0
+
+bool chg_stop_order(chg_charger_t *c) {
+  if (!write_register(c, IC_ORDER_LOCK_ADDRESS, UNLOCK)) return false;
+  bool given = write_register(c, IC_ORDER_ADDRESS_GIVE, STOP);
+  // Locked again also after a refusal. After a missed answer nothing more is sent.
+  if (!c->failed && !write_register(c, IC_ORDER_LOCK_ADDRESS, 0)) return false;
+  return given;
 }
 
 bool chg_info(chg_charger_t *c, chg_info_t *out) {

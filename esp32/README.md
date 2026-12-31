@@ -3,8 +3,9 @@
 Without a board, the same bridge runs as a [Docker container on Linux](../icharger2mqtt/README.md).
 
 Reads an iCharger over USB and publishes what it reads to your MQTT server: live values, states, alerts, the
-charger setup and the memories. It does not change anything on the charger and takes no MQTT commands yet. The only
-thing it writes is which memory is selected, which is needed to read one.
+charger setup and the memories. By itself the only thing it writes is which memory is selected, which is needed to read
+one. It can also take a few [commands](#commands) over MQTT, which are off until you switch them on. It cannot start a
+charge or change a setting.
 
 **Experimental.** Tried on an ESP32-S3 board with an idle DX12 (firmware 1.19): Wi-Fi, MQTT, live values, the charger
 setup and the memories worked. Not tried: a running charge or discharge, a DX8, a balance lead and a server with TLS.
@@ -22,17 +23,28 @@ The S3 is needed: the C3 Super Mini has no USB host.
 - The usual board is an ESP32-S3FH4R2 (4 MB flash). The firmware needs 4 MB and no PSRAM.
 - USB D- is GPIO19 and D+ is GPIO20. The log comes out of the **TX** pin (GPIO43) at 115200 baud, not over USB.
 
+## Download
+The [releases](https://github.com/k8sonlab/icharger-dx-editor/releases) named `esp32-v…` have two files:
+
+- `icharger-bridge-esp32s3-VERSION-full.bin` for a new board, written over USB at `0x0` (see below). It overwrites any
+  settings.
+- `icharger-bridge-esp32s3-VERSION-update.bin` for a bridge that runs already, sent from its setup page. Never write this
+  one over USB at `0x0` or `0x10000`.
+
 ## Flashing
 Take 5 V off the pins. Hold **BOOT**, plug the board into the computer, let go. Then either
 
 - in Chrome or Edge, open <https://espressif.github.io/esptool-js/>, connect, and write `icharger-bridge-s3.bin` at address `0x0`, or
-- `python -m esptool --chip esp32s3 write_flash 0x0 icharger-bridge-s3.bin`
+- `python -m esptool --chip esp32s3 write_flash 0x0 icharger-bridge-s3.bin` (or the `-full.bin` file of a release)
 
 To build it yourself, with [ESP-IDF](https://docs.espressif.com/projects/esp-idf/) 5.5:
 
     cd esp32
     idf.py build
-    idf.py merge-bin -o icharger-bridge-s3.bin   # written to build/
+    idf.py merge-bin -o icharger-bridge-s3.bin   # written to build/; for a new board, it overwrites the settings
+    cd build                                     # and the two parts for updating over USB:
+    python -m esptool --chip esp32s3 merge_bin -o icharger-bridge-s3-boot.bin 0x0 bootloader/bootloader.bin 0x8000 partition_table/partition-table.bin
+    python -m esptool --chip esp32s3 merge_bin --target-offset 0x10000 -o icharger-bridge-s3-usb.bin 0x10000 ota_data_initial.bin 0x20000 icharger_bridge.bin
 
 ## Setup
 1. Without settings the bridge opens the Wi-Fi network `icharger-bridge-xxxx`, password `icharger-setup`.
@@ -40,10 +52,42 @@ To build it yourself, with [ESP-IDF](https://docs.espressif.com/projects/esp-idf
 3. Enter your Wi-Fi (2.4 GHz), the MQTT server, the topic prefix and a password for this page. Save. The time server is
    `pool.ntp.org` unless you give your own.
 
+**Send to MQTT** on the page is on. Switched off, the bridge needs no server: it joins the Wi-Fi, reads the charger and
+serves its page, and publishes nothing. Commands then do not work either.
+
 The page is then at the address your router gives the bridge (also in the `bridge` topic), user `admin`. When the Wi-Fi
 cannot be joined for a minute, the setup network opens again. Holding **BOOT** for five seconds erases all settings.
 
 The page is plain HTTP, and the settings, passwords included, are stored unencrypted on the board.
+
+## Updating and backup
+A new version can be sent from the setup page: **Update**, choose the `-update.bin` file of a release (after a build,
+`build/icharger_bridge.bin`), and the bridge restarts with it. The settings stay.
+
+- It needs a password on the page, and is refused while a channel is running.
+- An upload that breaks off, or a file that is damaged or not the bridge's, leaves the running version in place.
+- A new version is on trial until the bridge is on the Wi-Fi or you have opened its page. If it crashes, is unplugged
+  before that, or gets neither within three minutes, the version before comes back.
+
+The setup page can also save the settings to a file (**Download the settings**) and restore them, also on a board that
+was just flashed: join its setup network and use **Restore**. The file holds the Wi-Fi, MQTT and page passwords in
+readable form.
+
+### Moving a board with room for one program
+A board whose setup page has no **Update** was flashed with a build from before release 0.1. It is moved over USB once. The settings are at `0x9000`
+(length `0x6000`) in both layouts and can stay where they are. Hold **BOOT**, plug the board into the computer, let go,
+and write these two parts (built as under [Flashing](#flashing)), without erasing the flash:
+
+    python -m esptool --chip esp32s3 write_flash 0x0 icharger-bridge-s3-boot.bin 0x10000 icharger-bridge-s3-usb.bin
+
+To keep a copy of the settings first:
+
+    python -m esptool --chip esp32s3 read_flash 0x9000 0x6000 settings.bin
+
+and, if they were lost, put them back with `write_flash 0x9000 settings.bin`. That file holds the passwords too.
+
+On a board that has the two slots already, `write_flash 0x10000 icharger-bridge-s3-usb.bin` updates it over USB. Do not
+write the update file there.
 
 ## Reading the memories
 Reading selects each memory on the charger in turn. That most likely froze one DX8 whose screen was in use, so it happens
@@ -79,11 +123,33 @@ Only that one has been seen; a number the manual does not list comes without `te
 `live` and `events` carry `time`, in milliseconds since 1970, once the clock has been set from the time server. Until
 then they have none.
 
-Events that happen while the server cannot be reached are kept (the last 32) and sent afterwards. `cmd/` is reserved for
-commands; nothing listens there yet.
+Events that happen while the server cannot be reached are kept (the last 32) and sent afterwards.
 
 **For monitoring:** alert on `ch/+/alert` with `active` true, and also on `status` being `offline` or `charger` having
 `responding` false: silence otherwise looks like all is well.
+
+## Commands
+Switch on "Take commands from MQTT" on the setup page (off at first). Then publish to `PREFIX/cmd/NAME`:
+
+| Topic | Payload | What it does |
+|---|---|---|
+| `cmd/stop` | `1` or `2` | stops that channel; a channel that is stopped already is left as it is |
+| `cmd/clear` | `1` or `2` | makes a stopped, finished or failed channel ready again; refused while it runs |
+| `cmd/read_memories` | anything | reads the setup and the memories again; both channels must be ready |
+| `cmd/interval` | `1` to `60` | seconds between live values, kept after a restart |
+| `cmd/restart` | anything | restarts the bridge |
+
+For example `mosquitto_pub -t icharger/cmd/stop -m 1`. Do not set the retain flag: a command that was stored on the
+server is ignored. A command sent while the bridge is offline is lost. Each one is answered on `events`:
+
+    {"type":"command","command":"stop","channel":1,"ok":true,"time":1798662171871}
+    {"type":"command","command":"clear","channel":1,"ok":false,"message":"The channel is running, so nothing was cleared","time":1798662171871}
+
+`stop` and `clear` work on a DX8 or DX12 with firmware 1.19, the ones the web editor's Stop was tried with. From the
+bridge they have only been run against the fake charger, so try them first with a small pack and stay at the charger.
+There is no way to start a charge.
+
+**Anyone who can publish to your MQTT server can send these.** Give the server a user and a password.
 
 ## Messages
 Examples from the code run against the fake charger, not from a real one. `time` (ms since 1970) is on `live` and `events`
@@ -137,7 +203,7 @@ A change to `error` also has `error` (the code) and `text`; a change to `questio
 ### `bridge` and `charger`
 
 ```json
-{"version":"0.1.0","ip":"192.168.1.50","rssi":-58,"uptime_s":3600,"free_heap":180000,"restart_reason":1}
+{"version":"0.1","ip":"192.168.1.50","rssi":-58,"uptime_s":3600,"free_heap":180000,"restart_reason":1}
 {"connected":true,"responding":true,"model":"DX8","id":166,"firmware":"1.19","memoriesSupported":true}
 ```
 

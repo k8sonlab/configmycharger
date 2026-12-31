@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "esp_app_desc.h"
 #include "esp_http_server.h"
 #include "esp_system.h"
 #include "freertos/FreeRTOS.h"
@@ -11,6 +12,7 @@
 #include "app.h"
 #include "config.h"
 #include "mqtt_link.h"
+#include "update.h"
 #include "wifi.h"
 
 #define BODY_MAX 16384
@@ -81,14 +83,19 @@ static esp_err_t page(httpd_req_t *req) {
     "<h1>iCharger bridge</h1><p>Wi-Fi: ");
   chunk(req, wifi_connected() ? "connected" : "not connected");
   chunk(req, "<br>MQTT: ");
-  chunk(req, mqtt_connected() ? "connected" : "not connected");
+  chunk(req, !config.mqtt ? "off" : mqtt_connected() ? "connected" : "not connected");
   chunk(req, "<br>Charger: ");
   escaped(req, app_charger_text());
+  chunk(req, "<br>Version: ");
+  escaped(req, esp_app_get_description()->version);
   chunk(req, "</p><form method=post action=/read><button>Read memories now</button></form>"
     "<p>Both channels must be ready. Leave the charger's screen alone while it reads.</p>"
     "<h2>Settings</h2><form method=post action=/save>");
   input(req, "Wi-Fi name (2.4 GHz)", "ssid", "text", config.wifi_ssid, "");
   input(req, "Wi-Fi password", "wpass", "password", "", config.wifi_password[0] ? "unchanged" : "");
+  chunk(req, "<label>Send to MQTT <select name=mqtt><option value=on>On</option><option value=off");
+  if (!config.mqtt) chunk(req, " selected");
+  chunk(req, ">Off</option></select></label>");
   input(req, "MQTT server", "uri", "text", config.mqtt_uri, "mqtt://192.168.1.10:1883 or mqtts://host:8883");
   input(req, "MQTT user", "muser", "text", config.mqtt_user, "");
   input(req, "MQTT password", "mpass", "password", "", config.mqtt_password[0] ? "unchanged" : "");
@@ -103,8 +110,28 @@ static esp_err_t page(httpd_req_t *req) {
   chunk(req, "<label><input type=checkbox name=auto value=1");
   if (config.auto_read) chunk(req, " checked");
   chunk(req, "> Also read the memories when a charger is plugged in and idle</label>");
+  chunk(req, "<label><input type=checkbox name=cmds value=1");
+  if (config.commands) chunk(req, " checked");
+  chunk(req, "> Take commands from MQTT (stop and clear a channel, read memories, restart). Anyone who can publish to "
+    "your server can then send them</label>");
   input(req, "Password for this page (user: admin, 8 characters or more)", "admin", "password", "", config.admin_password[0] ? "unchanged" : "required");
-  chunk(req, "<button>Save and restart</button></form>");
+  chunk(req, "<button>Save and restart</button></form>"
+    "<h2>Backup</h2><p><a href=/backup>Download the settings</a>. The file holds your Wi-Fi, MQTT and page passwords "
+    "in readable form, so keep it private. This page is plain HTTP, so use it on a network you trust.</p>"
+    "<p><label>Restore from a backup file <input type=file id=file></label><button onclick=restore()>Restore and restart</button></p>"
+    // The file is what the settings form sends, so it goes to the same place and is checked the same way.
+    "<script>async function restore(){const f=document.getElementById('file').files[0];if(!f)return alert('Choose the file first');"
+    "const r=await fetch('/save',{method:'POST',body:await f.text()});alert(await r.text())}</script>");
+  if (config.admin_password[0] && update_possible()) {
+    chunk(req, "<h2>Update</h2><p><label>Update file of a release (ends in -update.bin) <input type=file id=program accept=.bin></label>"
+      "<button onclick=update()>Update and restart</button></p><p id=sending></p>"
+      "<script>async function update(){const f=document.getElementById('program').files[0];if(!f)return alert('Choose the file first');"
+      "const s=document.getElementById('sending');s.textContent='Sending. Keep the bridge powered.';"
+      "try{const r=await fetch('/update',{method:'POST',body:f});alert(await r.text())}"
+      "catch(e){alert('The upload stopped. The bridge keeps the version it has.')}s.textContent=''}</script>");
+  }
+  // Someone who signed in and got this page can reach the bridge, so a new version is fit to stay.
+  if (config.admin_password[0]) update_confirm();
   return httpd_resp_sendstr_chunk(req, NULL);
 }
 
@@ -183,10 +210,13 @@ static esp_err_t save(httpd_req_t *req) {
   if (!next->mqtt_user[0]) next->mqtt_password[0] = 0;
   next->poll_seconds = form_value(body, "poll", number, sizeof number) ? atoi(number) : 0;
   next->auto_read = form_value(body, "auto", number, sizeof number);
+  next->commands = form_value(body, "cmds", number, sizeof number);
+  // Without the field, as in a backup from before the switch, it stays on.
+  next->mqtt = !form_value(body, "mqtt", number, sizeof number) || strcmp(number, "off");
   size_t prefix = strlen(next->mqtt_prefix);
   if (!next->ntp_server[0]) strcpy(next->ntp_server, "pool.ntp.org");
   if (!problem && !next->wifi_ssid[0]) problem = "Give the Wi-Fi name";
-  if (!problem && strncmp(next->mqtt_uri, "mqtt://", 7) && strncmp(next->mqtt_uri, "mqtts://", 8)) problem = "The server starts with mqtt:// or mqtts://";
+  if (!problem && next->mqtt && strncmp(next->mqtt_uri, "mqtt://", 7) && strncmp(next->mqtt_uri, "mqtts://", 8)) problem = "The server starts with mqtt:// or mqtts://";
   if (!problem && (!prefix || next->mqtt_prefix[prefix - 1] == '/' || strpbrk(next->mqtt_prefix, "+#"))) problem = "The prefix may not be empty, end in / or hold + or #";
   if (!problem && (next->poll_seconds < 1 || next->poll_seconds > 60)) problem = "Seconds: 1 to 60";
   if (!problem && strlen(next->admin_password) < 8) problem = "The page password needs 8 characters or more";
@@ -198,6 +228,56 @@ static esp_err_t save(httpd_req_t *req) {
   free(next);
   if (problem) return refuse(req, problem);
   httpd_resp_sendstr(req, "Saved. The bridge restarts now.");
+  vTaskDelay(pdMS_TO_TICKS(1000));
+  esp_restart();
+  return ESP_OK;
+}
+
+/** `name=value` as a form sends it. */
+static void pair(httpd_req_t *req, const char *name, const char *value) {
+  chunk(req, name);
+  chunk(req, "=");
+  for (const unsigned char *s = (const unsigned char *)value; *s; s++) {
+    char code[4];
+    if (isalnum(*s) || strchr("-._", *s)) snprintf(code, sizeof code, "%c", *s);
+    else snprintf(code, sizeof code, "%%%02X", *s);
+    chunk(req, code);
+  }
+  chunk(req, "&");
+}
+
+/** All settings, passwords included, in a file that the restore button sends back to /save. */
+static esp_err_t backup(httpd_req_t *req) {
+  if (!allowed(req)) return ESP_OK;
+  httpd_resp_set_type(req, "text/plain; charset=utf-8");
+  httpd_resp_set_hdr(req, "Content-Disposition", "attachment; filename=icharger-bridge-backup.txt");
+  httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+  pair(req, "ssid", config.wifi_ssid);
+  pair(req, "wpass", config.wifi_password);
+  pair(req, "mqtt", config.mqtt ? "on" : "off");
+  pair(req, "uri", config.mqtt_uri);
+  pair(req, "muser", config.mqtt_user);
+  pair(req, "mpass", config.mqtt_password);
+  pair(req, "prefix", config.mqtt_prefix);
+  pair(req, "ntp", config.ntp_server);
+  pair(req, "ca", config.mqtt_ca);
+  pair(req, "admin", config.admin_password);
+  if (config.auto_read) pair(req, "auto", "1");
+  if (config.commands) pair(req, "cmds", "1");
+  char seconds[8];
+  snprintf(seconds, sizeof seconds, "%d", config.poll_seconds);
+  pair(req, "poll", seconds);
+  return httpd_resp_sendstr_chunk(req, NULL);
+}
+
+static esp_err_t update(httpd_req_t *req) {
+  if (!allowed(req) || !same_site(req)) return ESP_OK;
+  // Without a password of its own the page is open to anyone on the setup network.
+  const char *problem = config.admin_password[0] ? NULL : "Set a password for this page first";
+  if (!problem && app_channel_running()) problem = "A channel is running. Update when both are done";
+  problem = update_receive(req, problem);
+  if (problem) return refuse(req, problem);
+  httpd_resp_sendstr(req, "Updated. The bridge restarts now. Open this page again within three minutes.");
   vTaskDelay(pdMS_TO_TICKS(1000));
   esp_restart();
   return ESP_OK;
@@ -221,6 +301,8 @@ void web_start(void) {
     { .uri = "/", .method = HTTP_GET, .handler = page },
     { .uri = "/save", .method = HTTP_POST, .handler = save },
     { .uri = "/read", .method = HTTP_POST, .handler = read_memories },
+    { .uri = "/backup", .method = HTTP_GET, .handler = backup },
+    { .uri = "/update", .method = HTTP_POST, .handler = update },
   };
-  for (int i = 0; i < 3; i++) ESP_ERROR_CHECK(httpd_register_uri_handler(server, &routes[i]));
+  for (size_t i = 0; i < sizeof routes / sizeof *routes; i++) ESP_ERROR_CHECK(httpd_register_uri_handler(server, &routes[i]));
 }

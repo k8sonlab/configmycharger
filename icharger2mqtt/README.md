@@ -4,8 +4,9 @@ Reads an iCharger over USB and publishes what it reads to your MQTT server, from
 such as a Raspberry Pi. It is the [ESP32 bridge](../esp32/README.md) without the board: the same code reads the
 charger, so the [topics and messages](../esp32/README.md#topics) are the same and either one can take the other's place.
 
-It does not change anything on the charger and takes no MQTT commands yet. The only thing it writes is which memory is
-selected, which is needed to read one.
+By itself the only thing it writes is which memory is selected, which is needed to read one. With `COMMANDS=1` it takes
+the same [MQTT commands](../esp32/README.md#commands) as the ESP32 bridge: stop and clear a channel, read the memories,
+change the interval and restart. It cannot start a charge or change a setting.
 
 **Not tried on a charger yet.** DX8 and DX12 are read in full; another model only gives its live values.
 
@@ -36,6 +37,7 @@ From this folder:
 | `MQTT_CA` | the public ones | path in the container of a private certificate authority (PEM; add it under `volumes` in `compose.yaml`) |
 | `POLL_SECONDS` | `2` | how often the channels are read |
 | `AUTO_READ` | `0` | `1` reads the memories when a charger is plugged in and idle |
+| `COMMANDS` | `0` | `1` takes commands on `PREFIX/cmd/...`; anyone who can publish to your server can then send them |
 | `ICHARGER_DEVICE` | the first charger | a certain device, such as `/dev/hidraw2` |
 
 One container reads one charger. For a second one, run another with its own `ICHARGER_DEVICE` and `MQTT_PREFIX`.
@@ -50,6 +52,8 @@ Both channels must be ready, and reading stops when one is started, or when the 
 the `events` topic.
 
 ## Differences from the ESP32 bridge
+- An interval set by `cmd/interval` lasts until the container restarts. `cmd/restart` ends the program, and Docker starts
+  it again.
 - `bridge` has only `version` and `uptime_s`.
 - Stopping the container marks the channels `offline` and `status` `offline`.
 - There is no setup page: everything is set with the variables above.
