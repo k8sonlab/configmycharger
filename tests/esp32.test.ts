@@ -15,6 +15,7 @@ import { FIELDS, appliesTo, fieldFor, findOption } from '../src/core/fields.ts';
 import { DX8_SYSTEM, getSystem } from '../src/core/system.ts';
 import { firmwareText } from '../src/core/usb.ts';
 import { FakeCharger } from './fake-charger.ts';
+import { captureCharger, type Capture } from '../src/core/capture.ts';
 
 test('the generated tables of the ESP32 bridge match src/core', () => {
   assert.equal(readFileSync(OUTPUT, 'utf8'), generate(), 'run: npm run esp32:fields');
@@ -29,7 +30,7 @@ async function withBridge(work: (charger: FakeCharger, run: (command: string) =>
   const dir = mkdtempSync(join(tmpdir(), 'bridge-'));
   const binary = join(dir, 'host');
   const core = join(esp32, 'main/core');
-  execFileSync('gcc', ['-std=gnu11', '-Wall', '-Wextra', '-I', core, join(core, 'charger.c'), join(core, 'bridge.c'), join(esp32, 'test/host.c'), '-lm', '-o', binary]);
+  execFileSync('gcc', ['-std=gnu11', '-Wall', '-Wextra', '-I', core, join(core, 'charger.c'), join(core, 'bridge.c'), join(core, 'capture.c'), join(esp32, 'test/host.c'), '-lm', '-o', binary]);
   const child = spawn(binary, { stdio: ['pipe', 'pipe', 'inherit'] });
   const charger = new FakeCharger();
   let messages: Message[] = [];
@@ -437,4 +438,94 @@ test('a lock that the charger did not acknowledge is sent again when the web edi
   await run('wait 6000');
   await run('poll');
   assert.equal((await run('running')).ok, false);
+}));
+
+/** The same charger, set up the same way, captured by the web page's code and by the bridge's. */
+async function bothCaptures(prepare: (charger: FakeCharger) => void) {
+  const fake = new FakeCharger();
+  prepare(fake);
+  const web = await captureCharger(new UsbCharger(fake, 20), 'test', '2026-01-01T00:00:00.000Z');
+  let bridge: Capture | null = null;
+  let writes: [number, number][] = [];
+  await withBridge(async (charger, run) => {
+    prepare(charger);
+    await run('attach');
+    bridge = JSON.parse((await run('capture')).answer) as Capture;
+    writes = charger.writes;
+  });
+  return { web, bridge: bridge!, writes, webWrites: fake.writes };
+}
+
+const unknownModel = (charger: FakeCharger) => {
+  charger.input.set(0, 64);
+  for (let i = 1; i <= 6; i++) charger.input.set(i, 0x5e5e); // the serial number
+  for (const c of [0x100, 0x200]) charger.input.set(c + 55, 0);
+};
+
+test('the bridge captures a charger as the web page does', { skip }, async () => {
+  const { web, bridge, writes, webWrites } = await bothCaptures(unknownModel);
+  assert.deepEqual(bridge.problems, []);
+  assert.deepEqual(bridge, web);
+  assert.deepEqual(writes, webWrites);
+  assert.ok(writes.every(([address]) => address === 0x8001));
+});
+
+test('the bridge captures without selecting a memory while a channel is in use', { skip }, async () => {
+  const { web, bridge, writes } = await bothCaptures((charger) => { unknownModel(charger); charger.input.set(0x200 + 55, 7); });
+  assert.deepEqual(bridge, web);
+  assert.equal(writes.length, 0);
+});
+
+test('the bridge captures what a charger answers in part', { skip }, async () => {
+  const { web, bridge } = await bothCaptures((charger) => {
+    unknownModel(charger);
+    charger.input.set(9, 0xb3); // an odd setup size
+    charger.input.set(10, 0); // a memory size that is not believed
+  });
+  assert.equal(bridge.setup?.length, 0xb3 * 2);
+  assert.equal(bridge.blocks?.[0]?.length, 0x100);
+  assert.deepEqual(bridge, web);
+});
+
+test('the bridge selects nothing when the selected memory cannot be read', { skip }, async () => {
+  const { web, bridge, writes } = await bothCaptures((charger) => {
+    unknownModel(charger);
+    const send = charger.send.bind(charger);
+    charger.send = async (q) => {
+      if (q[2] === 3 && q[3] === 0x80 && q[4] === 1) charger.replies.push(Uint8Array.of(4, 0x30, 0x83, 2));
+      else await send(q);
+    };
+  });
+  assert.equal(writes.length, 0);
+  assert.equal(bridge.selected, null);
+  assert.deepEqual(bridge, web);
+});
+
+test('a capture that does not fit keeps what it can and says what is left out', { skip }, () => withBridge(async (charger, run) => {
+  unknownModel(charger);
+  await run('attach');
+  const whole = (await run('capture')).answer;
+  const { ok, answer } = await run(`capture ${whole.length + 4000}`);
+  const file = JSON.parse(answer) as Capture;
+  assert.ok(ok);
+  assert.ok(file.memories.length < (JSON.parse(whole) as Capture).memories.length);
+  assert.match(file.problems.join(), /file is full/);
+  assert.equal(charger.selected, 2);
+}));
+
+test('the warning that the selection was left changed is kept when the problems are full', { skip }, () => withBridge(async (charger, run) => {
+  unknownModel(charger);
+  charger.bak[0x0a00] = 40; // a list of 40 memories
+  for (let i = 0; i < 40; i++) charger.bak[0x0a02 + i] = i;
+  const send = charger.send.bind(charger);
+  charger.send = async (q) => {
+    const address = (q[3]! << 8) | q[4]!;
+    if (q[2] === 3 && address === 0x8c00) charger.replies.push(Uint8Array.of(4, 0x30, 0x83, 2)); // no memory can be read
+    else await send(q);
+    if (q[2] === 0x10 && charger.writes.length === 30) charger.input.set(0x100 + 55, 7); // then a program starts
+  };
+  await run('attach');
+  const file = JSON.parse((await run('capture')).answer) as Capture;
+  assert.equal(file.problems.length, 24);
+  assert.match(file.problems.at(-1)!, /Selecting the earlier memory again/);
 }));
