@@ -9,7 +9,7 @@ import { FIELDS, FIELD_BY_KEY, fieldFor, isExported, parseFieldInput, staleVolta
 import { batteryType, getDisplayName, isSameName, getField, hasMemory, listRecords, setField, setName, setSystem, recordOffset, RECORD_SIZE, type Bak } from './bak.ts';
 import { isKnownCharger } from './review.ts';
 import { getSystem, type SystemField } from './system.ts';
-import type { Change } from './csv.ts';
+import { currentsOf, reportCurrents, type Change } from './csv.ts';
 
 export const FORMAT = 'icharger-dx-memories';
 export const FORMAT_VERSION = 3; // 1 and 2 held the LiPo voltage under battery types whose own place was not known
@@ -73,6 +73,8 @@ export function applyJson(bak: Bak, text: string): Change[] {
     }
     const settings = m['settings'] ?? {};
     if (!isObject(settings)) throw new Error(`Slot ${slot}: settings must be an object`);
+    const currents = currentsOf(bak, slot);
+    const mine = changes.length;
     const entries = Object.entries(settings).sort(([a], [b]) => Number(b === 'channel_mode') - Number(a === 'channel_mode'));
     for (const [key, value] of entries) {
       const f = FIELD_BY_KEY.get(key);
@@ -86,6 +88,7 @@ export function applyJson(bak: Bak, text: string): Change[] {
       catch (e) { throw new Error(`Slot ${slot}: ${(e as Error).message}`); }
       changes.push({ slot, column: key, from: have.toFixed(f.decimals), to: want.toFixed(f.decimals) });
     }
+    reportCurrents(bak, slot, currents, changes, mine);
   }
   return changes;
 }

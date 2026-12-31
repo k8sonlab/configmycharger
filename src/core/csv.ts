@@ -5,8 +5,8 @@
 // so an unedited CSV produces a byte-identical .bak. raw_hex is informational and is
 // never written back; every byte not covered by a field or the name is left untouched.
 
-import { FIELDS, fieldFor, importOrder, isExported, parseFieldInput, staleVoltage } from './fields.ts';
-import { batteryType, getDisplayName, isSameName, getField, hasMemory, listRecords, setField, setName, recordOffset, RECORD_SIZE, type Bak } from './bak.ts';
+import { FIELDS, FIELD_BY_KEY, fieldFor, importOrder, isExported, parseFieldInput, staleVoltage } from './fields.ts';
+import { batteryType, getDisplayName, isSameName, getField, hasMemory, listRecords, setField, setName, recordOffset, CURRENTS, RECORD_SIZE, type Bak } from './bak.ts';
 
 // ";" and tab split cells too in some spreadsheets, so a cell holding one is quoted.
 function quote(v: string): string {
@@ -70,6 +70,24 @@ export function parseCsv(input: string): string[][] {
 export interface Change { slot: number | null; column: string; from: string; to: string }
 
 /** Applies edits from CSV text onto `bak` (mutates it). Throws on the first invalid cell. */
+/**
+ * Reports what an import did to a memory's currents from how they were to how they are now: leaving synchronous
+ * mode lowers them, whether or not the file names them. `from` is how many changes there were before this memory.
+ */
+export function reportCurrents(bak: Bak, slot: number, before: readonly number[], changes: Change[], from: number): void {
+  currentsOf(bak, slot).forEach((now, i) => {
+    const key = CURRENTS[i]!;
+    const at = changes.findIndex((c, n) => n >= from && c.column === key);
+    const { decimals } = FIELD_BY_KEY.get(key)!;
+    const change = { slot, column: key, from: before[i]!.toFixed(decimals), to: now.toFixed(decimals) };
+    if (now === before[i]) { if (at >= 0) changes.splice(at, 1); }
+    else if (at >= 0) changes[at] = change;
+    else changes.push(change);
+  });
+}
+
+export const currentsOf = (bak: Bak, slot: number): number[] => CURRENTS.map((key) => getField(bak, slot, FIELD_BY_KEY.get(key)!));
+
 export function applyCsv(bak: Bak, csvText: string): Change[] {
   const rows = parseCsv(csvText);
   if (rows.length === 0) throw new Error('CSV is empty');
@@ -90,6 +108,8 @@ export function applyCsv(bak: Bak, csvText: string): Change[] {
       throw new Error(`Row ${n + 2}: invalid slot "${row[col('slot')]}"`);
     }
 
+    const currents = currentsOf(bak, slot);
+    const mine = changes.length;
     const nameIdx = col('name');
     if (nameIdx >= 0) {
       const want = unguardName(row[nameIdx] ?? '');
@@ -117,6 +137,7 @@ export function applyCsv(bak: Bak, csvText: string): Change[] {
         changes.push({ slot, column: f.key, from: have.toFixed(f.decimals), to: want.toFixed(f.decimals) });
       }
     }
+    reportCurrents(bak, slot, currents, changes, mine);
   }
   return changes;
 }

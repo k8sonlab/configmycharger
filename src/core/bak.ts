@@ -187,7 +187,7 @@ export function batteryType(bak: Bak, slot: number): string {
   return bak.charger.types[t] ?? `Type ${t}`;
 }
 
-const CURRENTS: readonly string[] = ['charge_current_A', 'discharge_current_A'];
+export const CURRENTS: readonly string[] = ['charge_current_A', 'discharge_current_A'];
 
 /** The field as one memory has it: fieldFor(), and the higher current of a memory that uses both channels. */
 export function memoryField(bak: Bak, slot: number, def: FieldDef): FieldDef {

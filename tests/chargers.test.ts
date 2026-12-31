@@ -140,6 +140,20 @@ test('a DX12 takes 50 A only in synchronous mode', () => {
     assert.equal(getField(target, 0, FIELD_BY_KEY.get('charge_current_A')!), 50);
   }
 
+  // Imports report the currents that leaving synchronous mode lowers, named in the file or not.
+  const sync = () => parseBak(bak.bytes.slice());
+  const reduced = [
+    { slot: 0, column: 'channel_mode', from: '1', to: '0' },
+    { slot: 0, column: 'charge_current_A', from: '50.00', to: '30.00' },
+    { slot: 0, column: 'discharge_current_A', from: '40.00', to: '30.00' },
+  ];
+  assert.deepEqual(applyCsv(sync(), 'slot,channel_mode\n0,0\n'), reduced);
+  const json = JSON.parse(exportJson(sync(), { appVersion: 'test' }));
+  json.memories = [{ slot: 0, settings: { channel_mode: 0 } }];
+  assert.deepEqual(applyJson(sync(), JSON.stringify(json)), reduced);
+  // A current the file also sets is reported once, from what the memory held.
+  assert.deepEqual(applyCsv(sync(), 'slot,channel_mode,charge_current_A\n0,0,20\n')[1], { slot: 0, column: 'charge_current_A', from: '50.00', to: '20.00' });
+
   setField(bak, 0, 'channel_mode', 0);
   assert.equal(getField(bak, 0, FIELD_BY_KEY.get('charge_current_A')!), 30);
   assert.equal(getField(bak, 0, FIELD_BY_KEY.get('discharge_current_A')!), 30);
