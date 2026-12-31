@@ -16,6 +16,8 @@ typedef struct {
   bool mqtt;                // publish to the MQTT server; on unless switched off
   bool commands;            // take commands from MQTT
   bool remote;              // let the web editor use the charger over the network; off unless switched on
+  bool bluetooth;           // let the web editor use the charger over Bluetooth; off unless switched on
+  char ble_pin[7];          // the six digits asked for when a device is paired
   bool auto_read;           // read the memories when a charger is plugged in and idle
 } config_t;
 
@@ -24,3 +26,5 @@ extern config_t config;
 void config_load(void);
 bool config_save(void);
 void config_erase(void);
+/** Forgets the paired Bluetooth devices, while Bluetooth is not running. */
+void config_forget_devices(void);

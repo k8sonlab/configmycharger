@@ -22,6 +22,7 @@
       <li><a href="#convert">Move memories to another charger</a></li>
       <li><a href="#usb">Connect over USB</a></li>
       <li><a href="#network">Connect over your network</a></li>
+      <li><a href="#bluetooth">Connect over Bluetooth</a></li>
       <li><a href="#live">Live values, Start and Stop</a></li>
       <li><a href="#app">Install as an app, and offline</a></li>
       <li><a href="#problems">When something goes wrong</a></li>
@@ -62,7 +63,7 @@
     <p>Experimental means that no edited file has been restored on that charger yet. No DX6 backup has been seen at all. A file from a charger or firmware the editor does not know opens view only.</p>
     <p>On a DX12, a memory whose <strong>Channel mode</strong> is Synchronous takes a charge and discharge current of up to 50 A, otherwise 30 A. Changing the mode back lowers a higher current to 30 A. A current above 30 A has not been tried on a DX12, from a file or over USB. Check it on the charger before you connect a battery.</p>
     <p>On a DX12 the regenerative discharge voltage limit goes from 2 to 50 V. The DX12 manual (V1.0.3) gives 36.5 V as the maximum, and a value above that has not been tried on a DX12, from a file or over USB. Check it on the charger before you discharge.</p>
-    <p>Backup files work in any current browser. USB needs Chrome or Edge on a computer. It has not been tried on a phone, and it does not work on an iPhone. Without a cable, an ESP32 bridge can connect you <a href="#network">over your network</a>.</p>
+    <p>Backup files work in any current browser. USB needs Chrome or Edge on a computer. It has not been tried on a phone, and it does not work on an iPhone. Without a cable, an ESP32 bridge can connect you <a href="#network">over your network</a> or <a href="#bluetooth">over Bluetooth</a>.</p>
     <p>The <strong>Beta</strong> button in the editor lists what has been tried on a real charger.</p>
   </section>
 
@@ -104,6 +105,20 @@
     <p class="care">The network is not encrypted, so use a password that you use nowhere else, and keep the bridge off networks you do not trust. Never forward its port to the internet. If Wi-Fi drops while a channel runs, the page cannot stop it: the charger goes on by its own settings. Stay at the charger.</p>
   </section>
 
+  <section id="bluetooth">
+    <h2>Connect over Bluetooth (ESP32 bridge)</h2>
+    <p>The same as over your network, but with no network at all, such as at the flying field. It needs bridge firmware 0.6 and has not been tried on a board yet. Until it has, the button only shows once you have opened <a href="./manage.html?bluetooth">the editor with Bluetooth</a>; the browser then keeps it.</p>
+    <ol>
+      <li>Once, at home: open the bridge&rsquo;s setup page, open <strong>Bluetooth</strong>, switch on <strong>Let the website use the charger over Bluetooth</strong>, give a PIN of six digits, save, and restart the bridge. It is off at first.</li>
+      <li>Also once, with a connection: open the editor on the phone or computer you will take with you, and <a href="#app">install it as an app</a> if you like. It then opens without internet.</li>
+      <li>Near the bridge, under <strong>Live over Bluetooth</strong>, give the password of the setup page and press <strong>Connect over Bluetooth</strong>. Pick the bridge in the browser&rsquo;s list.</li>
+      <li>The first time, the device asks for the PIN.</li>
+    </ol>
+    <p>It needs Chrome or Edge on Android, Windows, macOS or ChromeOS. It does not work on an iPhone or iPad. One browser is connected at a time, over Bluetooth or the network: a new sign-in takes over.</p>
+    <p>After three pairings in a row without success, the bridge is not to be found for a while, longer each time. Restarting it ends the wait. After a new PIN, remove the bridge from your device&rsquo;s Bluetooth settings and connect again.</p>
+    <p class="care">Choose a PIN and a password that are not easy to guess. If Bluetooth drops while a channel runs, for instance because you walk away, the page cannot stop it: the charger goes on by its own settings. Stay at the charger.</p>
+  </section>
+
   <section id="live">
     <h2>Live values, Start and Stop (firmware 1.19)</h2>
     <p>The <strong>Live</strong> tab shows both channels about once a second. It can:</p>
@@ -123,7 +138,7 @@
       <li>The channel that takes a regenerative discharge of the other one: the current and the voltage limit.</li>
     </ul>
     <p>Read the memories first. For a run that you did not start from this page, choose what is running and with which memory, as the charger does not tell. The memory&rsquo;s values are the limits: no more current than saved there, a discharge no lower than its voltage, a regenerative output no higher than its voltage limit. Nothing is changed unless the charger reports the values that the page expects, so a wrong choice, or a value that you already changed on the charger, is refused. This has not been tried on a charger, so start by lowering the current and stay at the charger.</p>
-    <p class="care">Stay at the charger and never leave a battery unattended. Stop on this page works only while it is connected, by cable or over the network, so be ready to use the charger&rsquo;s own button.</p>
+    <p class="care">Stay at the charger and never leave a battery unattended. Stop on this page works only while it is connected, by cable, over the network or over Bluetooth, so be ready to use the charger&rsquo;s own button.</p>
     <p>Starting and stopping has been tried with 1S LiPo batteries only, not with larger packs or a balance lead.</p>
   </section>
 
@@ -151,13 +166,13 @@
   <section id="app">
     <h2>Install as an app, and offline</h2>
     <p>The site can be installed like an app, and then opens in its own window. On Android, open it in Chrome and choose <strong>&#8942; &rarr; Add to Home screen &rarr; Install</strong>. In Chrome or Edge on a computer, use the install button in the address bar or the browser&rsquo;s menu. On an iPhone or iPad, choose <strong>Share &rarr; Add to Home Screen</strong> in Safari.</p>
-    <p>After one visit with a connection, the pages and the editor also open without one, installed or not. Editing and saving backup files works offline, and so does USB where the browser supports it. A bridge on your network needs that network, but no internet. Links to other sites, such as firmware downloads, need the internet.</p>
+    <p>After one visit with a connection, the pages and the editor also open without one, installed or not. Editing and saving backup files works offline, and so does USB where the browser supports it. A bridge on your network needs that network, but no internet, and a bridge over Bluetooth needs neither. Links to other sites, such as firmware downloads, need the internet.</p>
     <p>With a connection you get the newest version each time you open a page. A page that is already open is never reloaded for you, so close and reopen the app to update it.</p>
   </section>
 
   <section id="privacy">
     <h2>Your data</h2>
-    <p>Files are read and changed in your browser and are never uploaded. The browser stores a copy of the site&rsquo;s own pages so that they open offline; your files and memories are not part of it. Over your network, the password and what is read from and written to the charger go between your browser and your own bridge, and nowhere else. The browser remembers the bridge&rsquo;s address. When you open a backup file that holds the charger&rsquo;s serial number, it is shown at the top of the page, so cover it in a screenshot you share. The serial number is not kept when you use USB.</p>
+    <p>Files are read and changed in your browser and are never uploaded. The browser stores a copy of the site&rsquo;s own pages so that they open offline; your files and memories are not part of it. Over your network or Bluetooth, the password and what is read from and written to the charger go between your browser and your own bridge, and nowhere else. The browser remembers the bridge&rsquo;s address. When you open a backup file that holds the charger&rsquo;s serial number, it is shown at the top of the page, so cover it in a screenshot you share. The serial number is not kept when you use USB.</p>
     <p>Visits to the published page are counted with <a href="https://www.goatcounter.com/help/privacy" target="_blank" rel="noreferrer">GoatCounter</a>, without cookies. It is told which view you opened (home, guide, manual, bridge, downloads, or the editor&rsquo;s start, memories, charger setup or live view) with the charger model it shows, the charger model when you open a backup or connect a charger, and the address of the site you came from. It is told nothing else about your file or charger: no memories, settings, file names or serial number. Like any web server it also sees your IP address and browser name. The page runs no script of theirs, and its security policy lets it contact only that counting address besides its own site. If your browser blocks the counter, the editor works the same.</p>
   </section>
 </main>

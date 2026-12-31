@@ -12,6 +12,7 @@
 #include "mbedtls/base64.h"
 #include "api.h"
 #include "app.h"
+#include "ble.h"
 #include "capture.h"
 #include "config.h"
 #include "mqtt_link.h"
@@ -22,9 +23,11 @@
 
 // The settings that are only read at the start, as they were then.
 static char started_ssid[33], started_password[65], started_name[33];
+static bool started_bluetooth;
 
 static bool needs_restart(void) {
-  return strcmp(started_ssid, config.wifi_ssid) || strcmp(started_password, config.wifi_password) || strcmp(started_name, config.name);
+  return strcmp(started_ssid, config.wifi_ssid) || strcmp(started_password, config.wifi_password) || strcmp(started_name, config.name)
+    || started_bluetooth != config.bluetooth;
 }
 
 /** Without an admin password yet, the page is open: there is nothing to protect. */
@@ -184,12 +187,13 @@ static esp_err_t page(httpd_req_t *req) {
   page_start(req);
   if (strstr(req->uri, "?saved")) chunk(req, "<p class=care role=status>Saved.</p>");
   if (needs_restart())
-    chunk(req, "<section><p class=care>The new Wi-Fi settings and device name are used after a restart.</p>"
+    chunk(req, "<section><p class=care>The new Wi-Fi settings, device name and Bluetooth switch are used after a restart.</p>"
       "<form method=post action=/restart><button class=primary>Restart now</button></form></section>");
   chunk(req, "<section><h2>Status</h2><dl>");
   status(req, "Wi-Fi", wifi_connected() ? "connected" : "not connected", wifi_connected());
   status(req, "MQTT", !config.mqtt ? "off" : mqtt_connected() ? "connected" : "not connected", config.mqtt && mqtt_connected());
   status(req, "Website", !config.remote ? "off" : api_in_use() ? "connected" : "not connected", api_in_use());
+  status(req, "Bluetooth", !config.bluetooth ? "off" : !ble_running() ? "after a restart" : ble_in_use() ? "connected" : "not connected", ble_in_use());
   bool timed = time_synced(); // read once: the answer may arrive meanwhile
   status(req, "Time", timed ? "synced" : "not synced", timed);
   status(req, "Charger", app_charger_text(), strcmp(app_charger_text(), "none") && strcmp(app_charger_text(), "not answering"));
@@ -236,6 +240,17 @@ static esp_err_t page(httpd_req_t *req) {
     "<p class=care>Whoever has the password can then start and stop channels and change memories and the charger setup. "
     "If the network drops during a charge, the website cannot stop it: the charger goes on by its own settings.</p>"
     "<p class=note>On the editor, press Connect over network and give this bridge's IP address, user admin and the password.</p>");
+  chunk(req, GROUP_END);
+  group(req, "Bluetooth", false);
+  chunk(req, "<label class=check><input type=checkbox name=ble value=1");
+  if (config.bluetooth) chunk(req, " checked");
+  chunk(req, "><span>Let the website use the charger over Bluetooth, with a PIN and this page's password</span></label>");
+  input(req, "Bluetooth PIN, six digits", "bpin", "password", "", config.ble_pin[0] ? "unchanged" : "");
+  chunk(req, "<p class=care>Whoever has the PIN and the password, within radio range, can then start and stop channels and "
+    "change memories and the charger setup. If Bluetooth drops during a charge, the website cannot stop it: the charger goes "
+    "on by its own settings.</p>"
+    "<p class=note>On the editor, press Connect over Bluetooth. Your phone or computer asks for the PIN the first time. "
+    "Changing the PIN forgets the paired devices.</p>");
   chunk(req, GROUP_END);
   group(req, "Charger and time", false);
   input(req, "Time server (NTP), name or address", "ntp", "text", config.ntp_server, "pool.ntp.org");
@@ -328,6 +343,11 @@ static esp_err_t restarting(httpd_req_t *req, const char *answer) {
   return ESP_OK;
 }
 
+static bool pin_ok(const char *pin) {
+  if (strlen(pin) != 6 || strspn(pin, "0123456789") != 6) return false;
+  return strcmp(pin, "123456") && strspn(pin + 1, (char[]){ pin[0], 0 }) != 5;
+}
+
 static esp_err_t save(httpd_req_t *req) {
   if (!allowed(req) || !same_site(req)) return ESP_OK;
   if (req->content_len >= BODY_MAX) return refuse(req, "Too long");
@@ -363,6 +383,12 @@ static esp_err_t save(httpd_req_t *req) {
   SECRET("wpass", wifi_password)
   SECRET("mpass", mqtt_password)
   SECRET("admin", admin_password)
+  // Without the field, as in a backup from before Bluetooth, the PIN stays.
+  if (strstr(body, "bpin=") == body || strstr(body, "&bpin=")) {
+    if (!form_value(body, "bpin", secret, sizeof secret) || (secret[0] && !pin_ok(secret))) problem = "The Bluetooth PIN: six digits, not all the same and not 123456";
+    else if (secret[0]) strcpy(next->ble_pin, secret);
+  }
+  next->bluetooth = form_value(body, "ble", number, sizeof number);
   // Without the field, as in a backup from before there was a name, it stays.
   if (strstr(body, "name=") == body || strstr(body, "&name=")) TEXT("name", name)
   // A password is not carried over to another network, or kept without a user.
@@ -379,15 +405,22 @@ static esp_err_t save(httpd_req_t *req) {
   if (!next->ntp_server[0]) strcpy(next->ntp_server, "pool.ntp.org");
   if (!next->name[0]) strcpy(next->name, DEFAULT_NAME);
   if (!problem && !host_name(next->name)) problem = "The device name: up to 32 letters, digits or -, not starting or ending with -";
-  if (!problem && !next->wifi_ssid[0]) problem = "Give the Wi-Fi name";
+  // A bridge used over Bluetooth alone needs no Wi-Fi: its page stays on its own network.
+  if (!problem && !next->wifi_ssid[0] && !next->bluetooth) problem = "Give the Wi-Fi name";
+  if (!problem && next->bluetooth && !next->ble_pin[0]) problem = "Give a Bluetooth PIN of six digits";
   if (!problem && next->mqtt && strncmp(next->mqtt_uri, "mqtt://", 7) && strncmp(next->mqtt_uri, "mqtts://", 8)) problem = "The server starts with mqtt:// or mqtts://";
   if (!problem && (!prefix || next->mqtt_prefix[prefix - 1] == '/' || strpbrk(next->mqtt_prefix, "+#"))) problem = "The prefix may not be empty, end in / or hold + or #";
   if (!problem && (next->poll_seconds < 1 || next->poll_seconds > 60)) problem = "Seconds: 1 to 60";
   if (!problem && strlen(next->admin_password) < 8) problem = "The page password needs 8 characters or more";
   if (!problem) {
-    bool sign_out = !next->remote || strcmp(next->admin_password, config.admin_password);
+    bool password = strcmp(next->admin_password, config.admin_password);
+    bool pin = strcmp(next->ble_pin, config.ble_pin);
+    bool sign_out = !next->remote || password;
+    bool ble_out = !next->bluetooth || password || pin;
     app_apply(next);
-    if (sign_out) api_sign_out(req->handle);
+    if (sign_out) api_sign_out();
+    if (ble_out) ble_sign_out();
+    if (pin) ble_forget();
     if (!config_save()) problem = "Could not store the settings";
   }
   free(body);
@@ -442,6 +475,8 @@ static esp_err_t backup(httpd_req_t *req) {
   if (config.auto_read) pair(req, "auto", "1");
   if (config.commands) pair(req, "cmds", "1");
   if (config.remote) pair(req, "remote", "1");
+  if (config.bluetooth) pair(req, "ble", "1");
+  pair(req, "bpin", config.ble_pin);
   char seconds[8];
   snprintf(seconds, sizeof seconds, "%d", config.poll_seconds);
   pair(req, "poll", seconds);
@@ -494,6 +529,7 @@ void web_start(void) {
   strcpy(started_ssid, config.wifi_ssid);
   strcpy(started_password, config.wifi_password);
   strcpy(started_name, config.name);
+  started_bluetooth = config.bluetooth;
   httpd_config_t c = HTTPD_DEFAULT_CONFIG();
   c.stack_size = 8192;
   c.lru_purge_enable = true;
