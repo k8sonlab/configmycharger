@@ -22,7 +22,8 @@ import { openBridge } from './net.ts';
 import { bluetoothSupported, openBluetooth } from './ble.ts';
 import { RUN_NAME, modifyPlan, type ModifyPlan, type RunKind } from '../src/core/modify.ts';
 import { logUsb, setUpUsbLog } from './usblog.ts';
-import { QUESTION, canClear, controlText, errorText, follow, hasFailed, isAsking, isKnownStatus, stateText, timeText, type Seen } from '../src/core/live.ts';
+import { alertPerson, alertSwitches, alertsOn, keepScreen, primeAlerts } from './alerts.ts';
+import { QUESTION, canClear, controlText, endedBy, errorText, follow, hasFailed, isAsking, isKnownStatus, stateText, timeText, type Seen } from '../src/core/live.ts';
 import { addSample, recordingCsv, type Recording } from '../src/core/record.ts';
 import { drawCells, drawCharts } from './chart.ts';
 import { PROGRAM_NAME, canBeStarted, planStart, type Program } from '../src/core/start.ts';
@@ -87,7 +88,7 @@ interface Picked { slot: number; kind: RunKind; cells: number /* counted at a st
 interface Amps extends ModifyPlan { note: string /* about the last change; the form is drawn anew with the page */ }
 
 /** What the Live tab knows of a channel. `busy`: an order was given and its result is awaited. */
-interface LiveChannel { picked?: Picked | undefined; amps?: Amps | undefined; seen: Seen | null; busy: 'start' | 'stop' | 'clear' | 'amps' | null; problem: string; now: ChannelStatus | null; job: string /* what was started from here */; cells: string /* set in its memory */; reply: string /* to the last question */ }
+interface LiveChannel { picked?: Picked | undefined; amps?: Amps | undefined; seen: Seen | null; busy: 'start' | 'stop' | 'clear' | 'amps' | null; problem: string; now: ChannelStatus | null; job: string /* what was started from here */; cells: string /* set in its memory */; reply: string /* to the last question */; errorTold?: boolean /* an alert for an error, since the last order */ }
 interface Connection {
   usb: UsbCharger;
   bridge?: Bridge; // through a bridge, not a cable
@@ -173,6 +174,9 @@ function disconnect(): void {
   void old?.close().catch(() => {}); // it may be unplugged already
 }
 
+/** For a connection that ended without being asked to. */
+const alertLost = () => alertPerson('lost', 'Charger connection lost', 'A channel may still be running. Check the charger.', 'connection');
+
 /** The connection is gone, so nothing can be written any more. Edits stay visible. */
 function lostCharger(s: Session): void {
   s.live = false;
@@ -221,6 +225,7 @@ async function readWatched(): Promise<void> {
     if (mine.usb.usable) byId('read-status').textContent = text;
     else {
       disconnect();
+      alertLost();
       notice(text);
       render();
     }
@@ -263,6 +268,7 @@ function connectBluetooth(password: string): Promise<void> {
 
 async function connect(open: Opener, bridge?: Bridge): Promise<void> {
   if (connection) return;
+  primeAlerts();
   const request = ++openRequest;
   const line = bridge === 'network' ? 'net-status' : bridge === 'bluetooth' ? 'ble-status' : 'usb-status';
   const status = byId(line);
@@ -273,6 +279,7 @@ async function connect(open: Opener, bridge?: Bridge): Promise<void> {
       if (!mine || connection !== mine) return;
       logUsb(bridge ? `The connection to the bridge ended. ${why ?? ''}` : 'The computer lost the USB device');
       connection = null;
+      alertLost();
       const edited = session !== null && hasUnsaved();
       if (session) lostCharger(session);
       const reason = why ? ` ${why}.` : '';
@@ -341,7 +348,7 @@ async function pollLive(mine: Connection): Promise<void> {
   let answered = '';
   let first = 0; // the channel asked first
   while (connection === mine) {
-    if ((recording(mine) || ((session?.live || mine.watching) && !document.hidden)) && !mine.reading && !writing) {
+    if ((recording(mine) || alertsOn() || ((session?.live || mine.watching) && !document.hidden)) && !mine.reading && !writing) {
       // Each channel is shown by itself: one that gives no usable answer does not hold back the other one.
       const failed: number[] = [];
       let error: Error | null = null;
@@ -382,6 +389,7 @@ async function pollLive(mine: Connection): Promise<void> {
           continue;
         }
         disconnect();
+        alertLost();
         if (session) lostCharger(session);
         notice(`Live values stopped. ${error.message}. A channel may still be running, so check the charger.`);
         render();
@@ -574,6 +582,7 @@ async function changeAmps(index: number, amperes: string, volts: string): Promis
   if (to === amps.now && toMV === amps.mv) return;
   const what = `${to} A${toMV === amps.mv ? '' : ` and ${toMV / 1000} V${amps.direction === 'output' ? '' : ' per cell'}`}`;
   own.busy = 'amps';
+  own.errorTold = false;
   own.problem = '';
   (byId(`amps-go-${n}`) as HTMLButtonElement).disabled = true;
   const say = (text: string) => {
@@ -606,11 +615,13 @@ async function changeAmps(index: number, amperes: string, volts: string): Promis
       : error.stopped ? `CH-${n} was stopped. ${error.message}.`
         : `CH-${n} may be running. Stop it with the button on the charger. ${error.message}.`;
     if (error instanceof StartError) {
+      // As after a start: the stop takes an error off the charger, maybe before it was read.
+      if (own.busy === 'amps' && connection === mine && !own.errorTold) alertPerson('error', `CH-${n}: the change went wrong`, own.problem, `channel-${n}`);
       own.picked = own.amps = undefined;
       if (error.stopped) own.seen = { state: 'stopped', since: Date.now(), at: Date.now() };
     }
     if (!mine.usb.usable) {
-      if (connection === mine) disconnect();
+      if (connection === mine) { disconnect(); alertLost(); }
       if (session) lostCharger(session);
       notice(own.problem || `${error.message}.`);
       render();
@@ -629,6 +640,10 @@ function showChannel(mine: Connection, index: number, c: ChannelStatus): void {
   const own = mine.channels[index]!;
   const now = Date.now();
   const before = own.seen?.state;
+  const ended = endedBy(own.now, c);
+  if (ended === 'finished') alertPerson('finished', `CH-${n} finished`, `${c.capacityMAh} mAh in ${timeText(c.timeS)}.`, `channel-${n}`);
+  if (ended === 'error') own.errorTold = true;
+  if (ended === 'error') alertPerson('error', `CH-${n} stopped with an error`, `${errorText(c.error) || `Error ${c.error}`}. Check the charger.`, `channel-${n}`);
   own.seen = follow(own.seen, c, now);
   own.now = c;
   recordings[index] = addSample(recordings[index]!, c, now, links);
@@ -742,6 +757,7 @@ function showQuestion(mine: Connection, index: number, c: ChannelStatus): void {
       for (const b of buttons) b.disabled = false;
       if (!mine.usb.usable && connection === mine) {
         disconnect();
+        alertLost();
         if (session) lostCharger(session);
         notice(`CH-${n} may be running. Check the charger. ${(e as Error).message}.`);
         render();
@@ -782,7 +798,7 @@ async function order(index: number, what: 'stop' | 'clear'): Promise<void> {
     own.problem = `${advice}${(e as Error).message}.`;
     logUsb(`CH-${n} ${what}: ${(e as Error).message}`);
     if (!mine.usb.usable) {
-      if (connection === mine) disconnect();
+      if (connection === mine) { disconnect(); alertLost(); }
       if (session) lostCharger(session);
       notice(own.problem);
       render();
@@ -863,6 +879,7 @@ async function startNow(index: number, slot: number, program: Program, cells: nu
   const plan = planStart(s.original, slot, program, own.now);
   if (plan.problems.length || plan.cells !== cells || own.seen?.state !== 'ready') { checkPanel(index, slot, program); return; }
   own.busy = 'start';
+  own.errorTold = false;
   own.problem = '';
   own.job = `${getDisplayName(s.original, slot).name || '(no name)'}: ${plan.rows.filter(([label]) => /^(Program|Charge to|Bring to|Discharge to)$/.test(label)).map(([label, value]) => (label === 'Program' ? value : `to ${value}`)).join(' ')}`;
   own.cells = plan.counted ? `${plan.cells}S` : plan.rows.find(([label]) => label === 'Cells')?.[1] ?? '';
@@ -881,6 +898,7 @@ async function startNow(index: number, slot: number, program: Program, cells: nu
     logUsb(`CH-${n} start: ${(e as Error).message}`);
     error = e as Error;
   }
+  const asked = own.busy !== 'start'; // the person pressed Stop meanwhile
   if (own.busy === 'start') own.busy = null; // a stop that was asked for meanwhile ends by itself
   if (error) {
     if (!(error instanceof StartError)) own.job = '';
@@ -888,8 +906,10 @@ async function startNow(index: number, slot: number, program: Program, cells: nu
     own.problem = !(error instanceof StartError) ? `Nothing was started. ${error.message}.`
       : error.stopped ? `CH-${n} was stopped again. ${error.message}.`
         : `CH-${n} may be running. Stop it with the button on the charger. ${error.message}.`;
+    // The start was undone by a stop, which also takes an error off the charger before it is read.
+    if (error instanceof StartError && !asked && connection === mine && !own.errorTold) alertPerson('error', `CH-${n} did not start properly`, own.problem, `channel-${n}`);
     if (!mine.usb.usable) {
-      if (connection === mine) disconnect();
+      if (connection === mine) { disconnect(); alertLost(); }
       if (session) lostCharger(session);
       notice(own.problem);
       render();
@@ -910,6 +930,7 @@ function liveView(): HTMLElement {
       ? `Read about once a second. ${starts(usb) ? '' : 'Start on the charger. '}Stop works here only while this page is connected, so stay near the charger\u2019s own button and never leave a battery unattended.${connection?.bridge ? ` If the ${connection.bridge === 'network' ? 'network' : 'Bluetooth link'} drops, this page cannot stop a channel: the charger goes on by its own settings.` : ''}`
       : 'Read about once a second. Use the charger itself to start and stop, and never leave a battery unattended.'),
     el('p', { class: 'hint' }, 'The graphs hold what this page has read of a run. They are lost when you close or reload it, so save what you want to keep.'),
+    alertSwitches(el),
     el('p', { id: 'link-state', class: 'hint' }, 'Reading\u2026'),
     el('div', { id: 'live', class: 'channels' }, channelView(0), channelView(1)));
 }
@@ -1809,7 +1830,7 @@ async function writeMemories(s: Session, writes: MemoryWrite[], undoing = false)
   if (undoing) {
     s.lastWrite = s.lastWrite?.filter((w) => !done.some((d) => d.slot === w.slot));
   } else if (done.length) s.lastWrite = done;
-  if (connection === mine && !mine.usb.usable) disconnect();
+  if (connection === mine && !mine.usb.usable) { disconnect(); alertLost(); }
   if (connection !== mine) lostCharger(s);
   render();
 
@@ -1948,6 +1969,7 @@ function openAddress(): void {
 
 function render(): void {
   refresh = null; // this render covers it
+  keepScreen(!!connection);
   const s = session;
   const app = byId('app');
   const scroll = document.querySelector('.memories')?.scrollTop ?? 0;

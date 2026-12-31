@@ -73,3 +73,19 @@ self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET' || !event.request.url.startsWith(self.registration.scope)) return;
   event.respondWith(answer(event));
 });
+
+// Alerts (web/alerts.ts) are shown by the page. It asks which window it is, to have a tap bring it forward.
+self.addEventListener('message', (event) => {
+  if (event.data === 'who') event.ports[0]?.postMessage(event.source.id);
+});
+
+// A tap on an alert brings the window it came from forward, or another one if that is closed. None is loaded again.
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  // Also windows this worker does not control yet, as on a first visit. Of the others, only this site's copy counts.
+  event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((all) => {
+    const pages = all.filter((p) => p.url.startsWith(self.registration.scope));
+    const page = all.find((p) => p.id === event.notification.data) ?? pages.find((p) => p.url.includes('/manage')) ?? pages[0];
+    return page ? page.focus() : self.clients.openWindow('./manage.html');
+  }));
+});

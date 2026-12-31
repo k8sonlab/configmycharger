@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { errorText, isKnownStatus, stateText, timeText, type Seen } from '../src/core/live.ts';
+import { endedBy, errorText, isKnownStatus, stateText, timeText, type Seen } from '../src/core/live.ts';
 import type { ChannelStatus } from '../src/core/usb.ts';
 
 test('time is shown as on the charger', () => {
@@ -25,4 +25,13 @@ test('the state of a channel follows what it does, not only its number', () => {
   assert.equal(stateText(seen('running'), at(99)), 'Status 99');
   assert.equal(isKnownStatus(17), true);
   assert.equal(isKnownStatus(99), false);
+});
+
+test('an end or an error is told once, when it is seen to happen', () => {
+  const at = (run: number) => ({ run, currentA: 0, error: 0, question: 0 }) as ChannelStatus;
+  assert.equal(endedBy(at(7), at(40)), 'finished');
+  assert.equal(endedBy(at(7), at(41)), 'error');
+  assert.equal(endedBy(null, at(40)), null); // already over at the first look
+  assert.equal(endedBy(at(40), at(40)), null);
+  assert.equal(endedBy(at(7), at(1)), null); // stopped by the person
 });

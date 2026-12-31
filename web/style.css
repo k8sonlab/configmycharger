@@ -175,6 +175,8 @@ table.cells { width: calc(100% - 1.2rem); margin: .3rem .6rem; font-variant-nume
 .channel > .hint { margin: .2rem .6rem; }
 .channel .row { grid-template-columns: minmax(0, 1fr); }
 .channel .row > label { padding-top: 0; }
+.alerts { display: flex; flex-wrap: wrap; column-gap: .5rem; }
+.alerts > p { flex-basis: 100%; margin: .3rem .6rem 0; }
 .graph-on { display: flex; align-items: center; gap: .45rem; margin: .5rem .6rem 0; width: fit-content; cursor: pointer; }
 .cell-detail { margin: .6rem .6rem 0; }
 .cell-detail summary { cursor: pointer; font-weight: 600; }

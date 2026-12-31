@@ -9,6 +9,7 @@ import { extname } from 'node:path';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { chromium, type Browser, type Page } from 'playwright';
+import { plugIn } from './harness.ts';
 
 const DIST = fileURLToPath(new URL('../dist', import.meta.url));
 const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webmanifest': 'application/manifest+json' };
@@ -93,6 +94,28 @@ describe('install and offline', () => {
     await page.locator('#app .editor').waitFor();
     await page.goto(`${site}/help.html`);
     assert.ok(await page.locator('img').first().evaluate(async (img: HTMLImageElement) => { img.loading = 'eager'; await img.decode(); return img.naturalWidth > 0; }));
+    assert.deepEqual(problems, []);
+    await page.context().close();
+  });
+
+  test('an alert goes through the worker\u2019s registration, and remembers the window it came from', async () => {
+    const { page, problems } = await installed('/help.html');
+    // Whether a test machine can put a notification on a screen varies, so the call is noted instead.
+    await page.addInitScript(() => {
+      const shown: unknown[] = [];
+      Object.assign(window, { shown });
+      Object.defineProperty(Notification, 'permission', { get: () => 'granted' });
+      ServiceWorkerRegistration.prototype.showNotification = async (title, options) => { shown.push({ title, tag: options?.tag, from: options?.data }); };
+    });
+    await plugIn(page);
+    await page.goto(`${site}/manage.html`);
+    await page.click('#connect');
+    await page.check('#alerts-on');
+    await page.waitForFunction(() => (window as unknown as { shown: unknown[] }).shown.length > 0);
+    const [first] = await page.evaluate(() => (window as unknown as { shown: { title: string; tag: string; from: unknown }[] }).shown);
+    assert.equal(first?.title, 'Alerts are on');
+    assert.match(first.tag, /^\w+ alerts-on$/);
+    assert.ok(typeof first.from === 'string' && first.from.length > 0, 'the worker named the window');
     assert.deepEqual(problems, []);
     await page.context().close();
   });
