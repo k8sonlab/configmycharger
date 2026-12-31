@@ -3,6 +3,7 @@ private/
 *.bak
 *.BAK
 *.csv
+!esp32/partitions.csv
 *.CSV
 !samples/*.bak
 dist/

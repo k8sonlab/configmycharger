@@ -56,7 +56,7 @@ describe('every page', () => {
           continue;
         }
         const file = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
-        assert.ok(PAGES.includes(file), `${href} is no page of the site`);
+        assert.ok(PAGES.includes(file) || file === 'telegram-function.js', `${href} is no page of the site`); // the one file offered for download
         if (url.hash) {
           const html = readFileSync(fileURLToPath(new URL(`../dist/${file}`, import.meta.url)), 'utf8');
           assert.ok(html.includes(`id="${url.hash.slice(1)}"`), `${href} has no such section`);
