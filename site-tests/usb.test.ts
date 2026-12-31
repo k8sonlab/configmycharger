@@ -359,6 +359,18 @@ describe('over Bluetooth', () => {
     await end(v);
   });
 
+  test('a browser without it shows what is needed, and asks for no password', async () => {
+    const v = await visit();
+    await v.page.addInitScript(() => { Object.defineProperty(navigator, 'bluetooth', { configurable: true, value: undefined }); });
+    await v.page.goto(`${SITE}/manage.html`);
+    assert.equal(await v.page.locator('#ble-connect').isDisabled(), true);
+    assert.equal(await v.page.locator('#ble-password').count(), 0);
+    const card = await v.page.textContent('.way.bluetooth') ?? '';
+    assert.match(card, /firmware 0\.6\.1 or newer/);
+    assert.match(card, /Needs Chrome or Edge on Android/);
+    await end(v);
+  });
+
   test('a failed try leaves its reason by the button, and the log with its steps', async () => {
     const v = await bleBridge();
     await v.signIn('not-the-password');
