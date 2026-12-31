@@ -28,6 +28,13 @@ static volatile int64_t heard, wrote;
 
 bool api_in_use(void) { return signed_in >= 0 && esp_timer_get_time() - heard < IN_USE_US; }
 
+void api_sign_out(httpd_handle_t server) {
+  if (signed_in < 0) return;
+  httpd_sess_trigger_close(server, signed_in);
+  signed_in = -1;
+  app_relay_end();
+}
+
 void api_closed(httpd_handle_t server, int socket) {
   if (socket == signed_in) {
     signed_in = -1;

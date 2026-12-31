@@ -8,3 +8,5 @@ void api_register(httpd_handle_t server);
 void api_closed(httpd_handle_t server, int socket);
 /** True while a signed-in browser has sent something a moment ago. */
 bool api_in_use(void);
+/** Ends the signed-in browser's connection, for a new password or website control switched off. */
+void api_sign_out(httpd_handle_t server);

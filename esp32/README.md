@@ -51,8 +51,13 @@ To build it yourself, with [ESP-IDF](https://docs.espressif.com/projects/esp-idf
 ## Setup
 1. Without settings the bridge opens the Wi-Fi network `icharger-bridge-xxxx`, password `icharger-setup`.
 2. Join it and open <http://192.168.4.1>.
-3. Enter your Wi-Fi (2.4 GHz), the MQTT server, the topic prefix and a password for this page. Save. The time server is
-   `pool.ntp.org` unless you give your own.
+3. Enter your Wi-Fi (2.4 GHz), the MQTT server, the topic prefix and a password for this page, and **Save**. Then
+   **Restart now**. The time server is `pool.ntp.org` unless you give your own.
+
+The settings are in groups that open on a click. **Save** takes them into use at once: only the Wi-Fi name, its password
+and the device name wait for a restart, and the page then offers **Restart now**. **Restart the bridge** is at the
+bottom of the page at any time. When the MQTT server cannot be used, the page says why under Status: a refused user or
+password, a name that is not found, a server that does not answer, or a certificate that does not match.
 
 **Device name** is what your router's DHCP list shows for the bridge, `icharger-bridge` unless you give your own (up
 to 32 letters, digits and hyphens). Give each bridge its own when you have more than one.
@@ -125,7 +130,7 @@ All under your prefix (default `icharger`). Channels are `ch/1` and `ch/2`.
 
 | Topic | Retained | Content |
 |---|---|---|
-| `status` | yes | `online` or `offline` (set by the server when the bridge is gone) |
+| `status` | yes | `online` or `offline` (set by the server when the bridge is gone; the bridge also says it before new MQTT settings) |
 | `bridge` | yes | firmware version, address, signal, uptime, free memory; every 30 s |
 | `charger` | yes | `connected`, `responding`, `model`, `firmware` |
 | `ch/N/state` | yes | `ready`, `starting`, `charging`, `discharging`, `balancing`, `busy`, `question`, `error`, `stopped`, `finished`, `not_running`, `offline` |
