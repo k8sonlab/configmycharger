@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium, type Browser, type BrowserContext, type BrowserContextOptions, type Page } from 'playwright';
 import { FakeCharger } from '../tests/fake-charger.ts';
 
-export const SITE = 'https://icharger-editor.k8sonlab.eu';
+export const SITE = 'https://configmycharger.app';
 const COUNTER = 'https://k8sonlab.goatcounter.com/count';
 const DIST = fileURLToPath(new URL('../dist', import.meta.url));
 const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png' };
