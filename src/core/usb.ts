@@ -752,7 +752,7 @@ export class UsbCharger {
 
   private async pullAll(progress: (done: number, total: number) => void, running: boolean, odd: number[]): Promise<UsbSnapshot> {
     const info = await this.info();
-    if (!info.model) throw new Error(`This model (ID ${info.deviceId}) is not known yet, so only its ID was read. USB works with: ${CHARGERS.filter((c) => c.usb).map((c) => c.name).join(', ')}. Report this number to the team, with a .bak file, to add support`);
+    if (!info.model) throw new Error(`This model (ID ${info.deviceId}) is not known yet, so only its ID was read. USB works with: ${CHARGERS.filter((c) => c.usb).map((c) => c.name).join(', ')}. Send us a file from this charger, with this number, to add support`);
     if (info.systemBytes !== SYSTEM_BYTES || info.memoryBytes !== MEMORY_BYTES) {
       throw new Error(`This ${info.model} (firmware ${firmwareText(info.firmware)}) stores its memories in another layout`);
     }

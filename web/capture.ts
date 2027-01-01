@@ -45,9 +45,9 @@ async function run(): Promise<void> {
     show(capture);
     const nothing = !capture.info && !capture.setup && !capture.list && !capture.memories.length && !capture.channels.some(Boolean);
     status.textContent = unplugged ? 'The charger was unplugged. Plug it in and try again.'
-      : nothing ? 'The charger answered nothing. Save the file and send it anyway, or unplug the cable and try again.'
-      : capture.problems.length ? 'Done, but not everything could be read. Save the file and send it anyway.'
-      : 'Done. Save the file and send it.';
+      : nothing ? 'The charger answered nothing. Save the file and upload it anyway, or unplug the cable and try again.'
+      : capture.problems.length ? 'Done, but not everything could be read. Save the file and upload it anyway.'
+      : 'Done. Save the file and upload it.';
   } catch (e) {
     status.textContent = `${(e as Error).message}.`;
   } finally {

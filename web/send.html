@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Send your charger file - %SITE%</title>
+<meta name="description" content="Help support your Junsi iCharger: send a backup file or a USB capture, in three steps.">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+%HEADER%
+<main class="page">
+  <section>
+    <h1>Send us your charger file</h1>
+    <p class="lead">Is your charger not supported yet, or not fully? A file from it helps. Pick one of the two ways below. Both is even better.</p>
+  </section>
+
+  <div class="cards">
+    <div class="card" id="backup">
+      <h2>1. A backup file</h2>
+      <p><strong>You need:</strong> the charger, an SD card and any computer or phone that can read it.</p>
+      <ol>
+        <li>On the charger, open <strong>System Menu &rarr; Save &amp; Load Config &rarr; Save Configuration to SD card</strong>. The names may differ a little on your model.</li>
+        <li>Put the card in your computer and find the <code>.bak</code> file (on a DX8 it is in <code>Junsi\DX8\System</code>).</li>
+        <li>Upload it under <strong>Upload your Backup</strong>.</li>
+      </ol>
+      <p><a class="button primary" href="https://tally.so/r/yXxAv0" target="_blank" rel="noreferrer">Upload the backup</a></p>
+      <p class="hint">This helps the editor open and change files from your charger.</p>
+    </div>
+
+    <div class="card" id="capture">
+      <h2>2. A USB capture</h2>
+      <p><strong>You need:</strong> the charger, its USB cable and Chrome or Edge on a computer.</p>
+      <ol>
+        <li>Disconnect all batteries from the charger.</li>
+        <li>Open the capture page, press <strong>Connect and read</strong>, then <strong>Save the file</strong>. It changes no settings.</li>
+        <li>Upload the file under <strong>Upload Capture file</strong>.</li>
+      </ol>
+      <p><a class="button primary" href="./capture.html">Open the capture page</a> <a class="button" href="https://tally.so/r/yXxAv0" target="_blank" rel="noreferrer">Upload the capture</a></p>
+      <p class="hint">This helps the site talk to your charger over USB. With an ESP32 bridge, <a href="./bridge.html#capture">the bridge can save the file too</a>.</p>
+    </div>
+  </div>
+
+  <section>
+    <h2>Asked to help with a greyed setting?</h2>
+    <ol>
+      <li>Save a backup.</li>
+      <li>Change <strong>one</strong> setting on the charger and save again, under a new name that says what you changed, such as <code>beep-off.bak</code>. Note the old and new value in the name if you can.</li>
+      <li>Upload both files. Send the form once for each.</li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>What is in the files</h2>
+    <p class="care">A backup holds your <strong>memory names</strong>, your settings and maybe the charger&rsquo;s <strong>serial number</strong>. A capture holds your memory names and settings, but no serial number.</p>
+    <p>The upload goes to Tally, an outside form service, and is seen by the person who runs this site. Nothing is sent until you press Submit there.</p>
+  </section>
+</main>
+%FOOTER%
+<script type="module" src="./site.ts"></script>
+</body>
+</html>
