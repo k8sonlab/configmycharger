@@ -1393,7 +1393,9 @@ function setupRow(s: Session, d: SystemField, unused = false, label: Child | Chi
 /** The four input sources share one panel: pick one, and see its limits. */
 function inputSources(s: Session): HTMLElement {
   const fields = s.bak.charger.system!;
-  const source = s.source ?? 1;
+  // The S6 has one input, the others four.
+  const sources = [1, 2, 3, 4].filter((n) => fields.some((d) => d.key.startsWith(`input${n}_`)));
+  const source = s.source !== undefined && sources.includes(s.source) ? s.source : 1;
   const of = (n: number) => fields.filter((d) => d.key.startsWith(`input${n}_`));
   const value = (bak: Bak, key: string) => { const d = fields.find((f) => f.key === key)!; return formatSystem(d, getSystem(bak.bytes, d)); };
   const pick = (n: number) => {
@@ -1407,7 +1409,7 @@ function inputSources(s: Session): HTMLElement {
   const on = value(s.bak, `input${source}_regen`) === 'On';
   return el('fieldset', { class: 'group' },
     el('legend', {}, 'Input limit'),
-    el('div', { class: 'sources', role: 'group', 'aria-label': 'Input source' }, ...[1, 2, 3, 4].map(pick)),
+    sources.length > 1 ? el('div', { class: 'sources', role: 'group', 'aria-label': 'Input source' }, ...sources.map(pick)) : '',
     // As on the charger, the regeneration limits are greyed out while it is off. Their values stay in the file.
     ...of(source).map((d) => setupRow(s, d, !on && d.key.includes('_regen_'))));
 }
