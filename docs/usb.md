@@ -46,7 +46,8 @@ not compared with the screen yet), 4 current (10 mA, signed), 5 input and 6 outp
 without the serial number, both channels (also their whole blocks of 256 registers, to find values such as the
 charge of each cell, which the DX12 shows on its screen but which is not among the known 58), the setup, the list and every listed memory, using the sizes the charger
 reports, and saves them as a JSON file to send by hand. The only write is the memory selection, which is put back; it
-is left out when a channel does not read as ready. What is refused or missing is named in the file. It has not been run
+is left out when a channel does not read as ready. A charger that refuses channel 2 outright (code 2) is taken to have one channel,
+and a memory list that is shorter than the DX8's is read in smaller parts. What is refused or missing is named in the file. It has not been run
 on any charger yet. Selecting memories while the charger's screen is used most likely froze a DX8, so the page asks to leave the
 charger alone, and checks that both channels are still ready before each selection. A `.bak` saved by the same charger on the same day lets the two layouts be compared.
 

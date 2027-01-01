@@ -549,3 +549,37 @@ test('the warning that the selection was left changed is kept when the problems 
   assert.equal(file.problems.length, 24);
   assert.match(file.problems.at(-1)!, /Selecting the earlier memory again/);
 }));
+
+test('the bridge captures a charger with one channel and a shorter list as the web page does', { skip }, async () => {
+  const { web, bridge, writes, webWrites } = await bothCaptures((charger) => {
+    unknownModel(charger);
+    const send = charger.send.bind(charger);
+    charger.send = async (q) => {
+      const address = (q[3]! << 8) | q[4]!;
+      const none = (q[2] === 4 && address >= 0x200 && address < 0x300) || (q[2] === 3 && address >= 0x8800 && address < 0x8c00 && address + q[6]! > 0x8811);
+      if (none) charger.replies.push(Uint8Array.of(4, 0x30, q[2]! | 0x80, 2));
+      else await send(q);
+    };
+  });
+  assert.equal(bridge.channels[1], null);
+  assert.ok(bridge.memories.length > 0);
+  assert.deepEqual(bridge, web);
+  assert.deepEqual(writes, webWrites);
+});
+
+test('the bridge keeps a second channel that answered and is refused later', { skip }, async () => {
+  for (const status of [0, 0x8000]) {
+    const { web, bridge, writes } = await bothCaptures((charger) => {
+      unknownModel(charger);
+      charger.input.set(0x200 + 55, status);
+      const send = charger.send.bind(charger);
+      let reads = 0;
+      charger.send = async (q) => {
+        if (q[2] === 4 && q[3] === 2 && q[4] === 0 && ++reads > 1) charger.replies.push(Uint8Array.of(4, 0x30, 0x84, 2));
+        else await send(q);
+      };
+    });
+    assert.equal(writes.length, 0, `status ${status}`);
+    assert.deepEqual(bridge, web);
+  }
+});
