@@ -576,7 +576,7 @@ export class UsbCharger {
         if (problem) throw new Error(problem);
         const ready = async () => { if (!isReady(await this.channel(channel))) throw new Error(`Channel ${channel} is not ready`); };
         await ready();
-        await this.assertList(list);
+        await this.assertList(chargerOf(info.deviceId)!, list);
         await this.selectMemory(slot);
         const uncounted = (m: Uint8Array) => { const out = Uint8Array.from(m); out.fill(0, RUN_COUNTER, RUN_COUNTER + 2); return out; };
         if (!same(uncounted(await this.readBytes(MEMORY, MEMORY_BYTES)), uncounted(memory))) throw new Error('This memory was changed on the charger since it was read. Connect again to get the current version');
@@ -824,8 +824,8 @@ export class UsbCharger {
   private async replaceMemory(slot: number, expected: Uint8Array, next: Uint8Array): Promise<void> {
     if (expected.length !== MEMORY_BYTES || next.length !== MEMORY_BYTES) throw new Error('A memory has another size than expected');
     if (!isUserMemory(expected) || !isUserMemory(next)) throw new Error('Built-in memories are not written');
-    await this.assertWritable();
-    if (!listed(await this.readBytes(ORDER, ORDER_BYTES)).includes(slot)) throw new Error(`The charger has no memory ${slot}. Connect again to get the current list`);
+    const charger = await this.assertWritable();
+    if (!listed(await this.readBytes(ORDER, layoutOf(charger.usb!.id).list)).includes(slot)) throw new Error(`The charger has no memory ${slot}. Connect again to get the current list`);
     const [selected] = await this.read(READ_HOLDING, SELECT_MEMORY, 1);
     let started = false; // from the first byte sent on, a failure is a WriteError
     let ordered = false; // from here on the stored memory may have changed
@@ -860,11 +860,13 @@ export class UsbCharger {
    */
   writeSystem(expected: Uint8Array, next: Uint8Array, putBack = false): Promise<void> {
     return this.alone(async () => {
-      if (expected.length !== SYSTEM_BYTES || next.length !== SYSTEM_BYTES) throw new Error('The charger setup has another size than expected');
       const [old, wanted] = [Uint8Array.from(expected), Uint8Array.from(next)]; // the caller may go on editing
-      const problem = setupProblem(await this.assertWritable(), old, wanted, putBack);
+      const charger = await this.assertWritable();
+      const size = layoutOf(charger.usb!.id).system;
+      if (old.length !== size || wanted.length !== size) throw new Error('The charger setup has another size than expected');
+      const problem = setupProblem(charger, old, wanted, putBack);
       if (problem) throw new Error(problem);
-      if (!same(await this.readBytes(SYSTEM, SYSTEM_BYTES), old)) {
+      if (!same(await this.readBytes(SYSTEM, size), old)) {
         throw new Error('The charger setup was changed on the charger since it was read. Connect again to get the current version');
       }
       await this.saveBlock(SYSTEM, SAVE_SYSTEM, old, wanted, 'setup');
@@ -874,7 +876,7 @@ export class UsbCharger {
   private async assertWritable(): Promise<Charger> {
     const info = await this.info();
     const charger = chargerOf(info.deviceId);
-    if (!charger || !canWrite(info) || info.systemBytes !== SYSTEM_BYTES || info.memoryBytes !== MEMORY_BYTES) {
+    if (!charger || !canWrite(info) || !knownLayout(info)) {
       throw new Error('Writing is not supported for this charger or its firmware yet');
     }
     await this.assertIdle();
@@ -900,8 +902,8 @@ export class UsbCharger {
       const slot = extraSlot(before, after);
       if (!same(listWith(before, listed(after)), after)) throw new Error('The new list changes more than one memory');
       if (memory.length !== MEMORY_BYTES || !isUserMemory(memory)) throw new Error('Only a memory of your own can be added');
-      await this.assertWritable();
-      await this.assertList(before);
+      const charger = await this.assertWritable();
+      await this.assertList(charger, before);
       const [selected] = await this.read(READ_HOLDING, SELECT_MEMORY, 1);
       try {
         await this.selectMemory(slot);
@@ -925,8 +927,8 @@ export class UsbCharger {
       const slot = extraSlot(after, before);
       if (!same(listWith(before, listed(after)), after)) throw new Error('The new list changes more than one memory');
       if (memory.length !== MEMORY_BYTES || !isUserMemory(memory)) throw new Error('Built-in memories cannot be deleted');
-      await this.assertWritable();
-      await this.assertList(before);
+      const charger = await this.assertWritable();
+      await this.assertList(charger, before);
       const other = listed(after)[0]!;
       const [selected] = await this.read(READ_HOLDING, SELECT_MEMORY, 1);
       try {
@@ -949,14 +951,14 @@ export class UsbCharger {
       const [old, next] = [Uint8Array.from(before), Uint8Array.from(after)]; // the caller may go on editing
       const sorted = (list: Uint8Array) => String(listed(list).sort((a, b) => a - b));
       if (sorted(old) !== sorted(next) || !same(listWith(old, listed(next)), next)) throw new Error('The new list changes more than the order');
-      await this.assertWritable();
-      await this.assertList(old);
+      const charger = await this.assertWritable();
+      await this.assertList(charger, old);
       await this.saveBlock(ORDER, SAVE_LIST, old, next, 'list');
     });
   }
 
-  private async assertList(expected: Uint8Array): Promise<void> {
-    if (!same(await this.readBytes(ORDER, ORDER_BYTES), expected)) {
+  private async assertList(charger: Charger, expected: Uint8Array): Promise<void> {
+    if (!same(await this.readBytes(ORDER, layoutOf(charger.usb!.id).list), expected)) {
       throw new Error('The memory list was changed on the charger since it was read. Connect again to get the current version');
     }
   }

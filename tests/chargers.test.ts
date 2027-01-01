@@ -217,7 +217,7 @@ test('an S6 is told by its header: a shorter file, 32 memories, 6 cells, 40 A an
   assert.deepEqual(layoutProblems(bak), []);
   assert.equal(isKnownCharger(bak), true);
   assert.equal(bak.charger.untried, true);
-  assert.deepEqual(bak.charger.usb?.write, []); // live values only
+  assert.deepEqual([bak.charger.usb?.write, bak.charger.usb?.start], [[2103], []]); // no start or stop
   const slot = bak.order.find((s) => batteryType(bak, s) === 'LiPo')!;
   setField(bak, slot, 'charge_current_A', 40);
   assert.throws(() => setField(bak, slot, 'charge_current_A', 41));

@@ -153,7 +153,7 @@
         <li>You see the live values. Nothing on the charger is changed.</li>
         <li>Press <strong>Read the memories</strong> to edit them. Leave the charger&rsquo;s screen and buttons alone until this is done. It can be done while a channel runs on a DX8 or DX12 with firmware 1.19, although on a DX12 that has not been tried.</li>
       </ol>
-      <p>To change something, edit it and press <strong>Review and write</strong>. Both channels must be ready. The page offers a backup first, then reads back what it wrote. <strong>Undo last write</strong> works until you close the page. You can add, edit, move and delete your own memories. Built-in memories cannot be changed over USB.</p>
+      <p>To change something, edit it and press <strong>Review and write</strong>. Both channels must be ready (an S6 has one). The page offers a backup first, then reads back what it wrote. <strong>Undo last write</strong> works until you close the page. You can add, edit, move and delete your own memories. Built-in memories cannot be changed over USB.</p>
       <p>The editor stays blank when another site shows it inside its own page. Open it in its own tab.</p>
       <p><strong>Save USB backup</strong> stores what was read. It opens in the editor again, but it is not a <code>.bak</code> and cannot be restored yet. To have something you can restore, also make a backup to the SD card.</p>
     </section>
@@ -269,12 +269,12 @@
         <thead><tr><th scope="col">Charger</th><th scope="col">Backup file</th><th scope="col">USB</th></tr></thead>
         <tbody>
           <tr><th scope="row">DX8, DX12</th><td>Edit</td><td>Read and write with firmware 1.19, read only with other firmware</td></tr>
-          <tr><th scope="row">DX6</th><td>Under testing</td><td>Read only, under testing</td></tr>
+          <tr><th scope="row">DX6</th><td>Under testing</td><td>Memories and setup, under testing</td></tr>
           <tr><th scope="row">406 Duo, 4010 Duo</th><td>Under testing</td><td>Not yet</td></tr>
-          <tr><th scope="row">S6</th><td>Under testing</td><td>Read only, under testing</td></tr>
+          <tr><th scope="row">S6</th><td>Under testing</td><td>Memories and setup, under testing</td></tr>
         </tbody>
       </table>
-      <p>Under testing means that no edited file has been restored on that charger yet. No DX6 backup has been seen at all, and no DX6 has been connected over USB. An S6 can be read over USB, worked out from captures with no battery, so check what you see against its screen. A file from a charger or firmware the editor does not know opens view only. For a model it does not know, the page shows a number. To add support, <a href="./send.html">send us a file from it</a> and give that number as the model.</p>
+      <p>Under testing means that no edited file has been restored on that charger yet. No DX6 backup has been seen at all, and no DX6 has been connected over USB. Writing memories and the charger setup over USB has not been tried on a DX6 or an S6, and neither can be started from the page. Save a backup to the SD card first and check on the screen what you wrote. The S6 was worked out from captures with no battery. A file from a charger or firmware the editor does not know opens view only. For a model it does not know, the page shows a number. To add support, <a href="./send.html">send us a file from it</a> and give that number as the model.</p>
       <p>On a DX12, a memory whose <strong>Channel mode</strong> is Synchronous takes a charge and discharge current of up to 50 A, otherwise 30 A. Changing the mode back lowers a higher current to 30 A. A current above 30 A has not been tried on a DX12, from a file or over USB. Check it on the charger before you connect a battery.</p>
       <p>On a DX12 the regenerative discharge voltage limit goes from 2 to 50 V. The DX12 manual (V1.0.3) gives 36.5 V as the maximum, and a value above that has not been tried on a DX12, from a file or over USB. Check it on the charger before you discharge.</p>
       <p>Backup files work in any current browser. USB needs Chrome or Edge on a computer. It has not been tried on a phone, and it does not work on an iPhone. Without a cable, an ESP32 bridge can connect you <a href="#network">over your network</a> or <a href="#bluetooth">over Bluetooth</a>.</p>

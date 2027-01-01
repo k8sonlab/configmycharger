@@ -8,10 +8,14 @@ DX12, both on firmware 1.19 (2026-12-23). The code is `src/core/usb.ts` (protoco
 |---|---|---|---|
 | DX8 | 0xA6 | 1.19 | read and write |
 | DX12 | 0xA7 | 1.19 | read and write |
-| DX6 | 0xA5 (guess) | none | read only |
-| S6 | 0xA2 | none (2103 captured) | read only |
+| DX6 | 0xA5 (guess) | none (1109 allowed) | read and write, untried |
+| S6 | 0xA2 | 2103 captured | read and write, writing untried |
 
-The DX6 entry was added at the owner's request before any DX6 was connected: the ID is guessed from the other two. A DX6 with another ID is not read, and the page shows its number. Confirm the ID before adding a firmware under `write`, `stop` or `start`.
+The DX6 entry was added at the owner's request before any DX6 was connected: the ID is guessed from the other two. A DX6 with another ID is not read, and the page shows its number. Confirm the ID before adding a firmware under `stop` or `start`.
+
+Writing memories, the list and the setup is switched on for the DX6 (firmware 1.19) and the S6 (2.13) by the owner's call,
+before either was written to. It is refused unless the device ID, firmware, setup size and memory size are the expected
+ones, and every write is read back as on the DX8. Starting and stopping stay off.
 
 This is the `usb` entry of each profile in `src/core/chargers.ts`. The start page takes its list from there. The DX12 answers
 at the same addresses with the same block sizes, its built-in memories read like the DX8's, and every setup value was within

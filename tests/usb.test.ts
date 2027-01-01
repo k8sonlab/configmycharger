@@ -47,7 +47,7 @@ test('USB: nothing is written while a channel is in use', async () => {
   }
 });
 
-test('USB: a DX6 is read and never written to', async () => {
+test('USB: a DX6 is read, and written only with firmware 1.19', async () => {
   const dx6 = new FakeCharger();
   dx6.input.set(0, 0xa5);
   dx6.selected = 2;
@@ -58,7 +58,8 @@ test('USB: a DX6 is read and never written to', async () => {
   assert.deepEqual(dx6.writes, [[0x8001, 0], [0x8001, 1], [0x8001, 2], [0x8001, 2]]);
   assert.equal(dx6.selected, 2);
   const id = { deviceId: 0xa5, firmware: 1109 };
-  assert.deepEqual([canWrite(id), canStop(id), canStart(id)], [false, false, false]);
+  assert.deepEqual([canWrite(id), canStop(id), canStart(id)], [true, false, false]);
+  assert.equal(canWrite({ deviceId: 0xa5, firmware: 1110 }), false);
 });
 
 test('USB: an unknown model or another layout is not pulled', async () => {
@@ -337,7 +338,7 @@ test('USB write: refused before anything but the selection is written', async ()
   await refused((f) => f.input.set(0x204, 100), /Channel 2 is in use/);
   await refused((f) => { f.bak[RECORDS_OFFSET + RECORD_SIZE + 0x30]! ^= 1; }, /changed on the charger/);
   await refused((f) => f.input.set(7, 1110), /not supported/);
-  await refused((f) => f.input.set(0, 0xa5), /not supported/);
+  await refused((f) => f.input.set(0, 0x40), /not supported/); // a model that is not known
   await refused(() => {}, /has no memory 3/, 3);
   await refused(() => {}, /changed on the charger/, 0); // another memory than the one that was edited
 });
@@ -604,7 +605,7 @@ test('USB setup: refused before anything is written', async () => {
   await refused((f) => f.input.set(0x204, 100), /Channel 2 is in use/);
   await refused((f) => { f.bak[0x2a0]! ^= 1; }, /changed on the charger/);
   await refused((f) => f.input.set(7, 1110), /not supported/);
-  await refused((f) => f.input.set(0, 0xa5), /not supported/);
+  await refused((f) => f.input.set(0, 0x40), /not supported/); // a model that is not known
   await refused((f) => f.input.set(9, 0xb8), /not supported/);
   await refused((_, a) => { a.next[0xa0]! ^= 1; }, /not known settings/);
   await refused((_, a) => { a.next.set([900 & 0xff, 900 >> 8], 0x04); }, /Fan on temperature: must be between/);
@@ -1301,6 +1302,34 @@ test('USB: an S6 is read with its shorter setup and list, as an S6 backup lays t
   const bak = snapshotToBak(snapshot);
   assert.deepEqual([bak.charger.id, bak.bytes.length, bak.order], ['S6', 0x3a00, [1, 0, 2]]);
   assert.deepEqual(importSnapshot(exportSnapshot(snapshot, 'test', '2026-01-01T00:00:00.000Z')), snapshot);
-  assert.equal(canWrite(snapshot), false);
   assert.ok(f.writes.every(([address]) => address === 0x8001));
+});
+
+test('USB write: an S6 takes a memory, its shorter setup and list, and nothing with another size or firmware', async () => {
+  const f = s6();
+  const usb = new UsbCharger(f, 20);
+  const s = await usb.pull();
+  assert.deepEqual([canWrite(s), canStop(s), canStart(s)], [true, false, false]);
+
+  const { old, next, stored } = edit(f);
+  await usb.writeMemory(1, old, next);
+  assert.deepEqual(stored(), next);
+
+  const setup = Uint8Array.from(s.system);
+  setup[0x0a] = 5; // fan off delay
+  await usb.writeSystem(s.system, setup);
+  assert.deepEqual(f.bak.slice(0x200, 0x29c), setup);
+
+  const moved = listWith(s.order, [0, 1, 2]);
+  await usb.writeOrder(s.order, moved);
+  assert.deepEqual(f.bak.slice(ORDER_OFFSET, ORDER_OFFSET + 34), moved);
+
+  const writes = f.writes.length;
+  await assert.rejects(usb.writeSystem(new Uint8Array(0xb4), new Uint8Array(0xb4)), /another size/);
+  f.input.set(9, 0xb4); // not the block an S6 has
+  await assert.rejects(usb.writeMemory(1, next, old), /not supported/);
+  f.input.set(9, 156);
+  f.input.set(7, 2104);
+  await assert.rejects(usb.writeMemory(1, next, old), /not supported/);
+  assert.equal(f.writes.length, writes);
 });
