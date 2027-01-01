@@ -4,7 +4,7 @@
 // nothing unless the charger reports the current and the voltage of that memory, so a wrong choice is refused.
 
 import { batteryType, getField, type Bak } from './bak.ts';
-import { FIELD_BY_KEY, VOLTAGES, fieldFor, type BatteryType } from './fields.ts';
+import { FIELD_BY_KEY, VOLTAGES, appliesTo, fieldFor, type BatteryType } from './fields.ts';
 import { canBeStarted, planStart } from './start.ts';
 import type { ChannelStatus } from './usb.ts';
 
@@ -30,7 +30,8 @@ export interface ModifyPlan {
  */
 export function modifyPlan(bak: Bak, slot: number, kind: RunKind, now: ChannelStatus, cells = 0): ModifyPlan | string {
   if (!canBeStarted(bak, slot)) return 'Only runs of a lithium memory can be changed from here';
-  const value = (key: string) => getField(bak, slot, FIELD_BY_KEY.get(key)!);
+  // A setting the model does not have is taken as 0, as in planStart(): its bytes may hold anything.
+  const value = (key: string) => (appliesTo(FIELD_BY_KEY.get(key)!, batteryType(bak, slot), bak.charger) ? getField(bak, slot, FIELD_BY_KEY.get(key)!) : 0);
   if (value('channel_mode') !== 0) return 'This memory uses both channels together (synchronous). Change it on the charger';
   const type = batteryType(bak, slot) as BatteryType;
   if (kind === 'output') {

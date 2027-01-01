@@ -82,6 +82,17 @@ describe('every page', () => {
     await end(v);
   });
 
+  test('every page has the same footer', async () => {
+    const v = await visit();
+    const footers = new Map<string, string>();
+    for (const name of PAGES) {
+      await v.page.goto(`${SITE}/${name}`);
+      footers.set(name, await v.page.locator('footer').innerHTML());
+    }
+    for (const [name, footer] of footers) assert.equal(footer, footers.get('index.html'), name);
+    await end(v);
+  });
+
   test('every page leads to the Manage page with a button that is in view on a phone', async () => {
     const v = await visit({ viewport: { width: 360, height: 700 } });
     for (const name of [...WITH_SITE_HEADER, 'manage.html']) {
