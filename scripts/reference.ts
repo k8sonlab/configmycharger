@@ -2,7 +2,7 @@
 // so that the manual lists what the editor knows and nothing else.
 
 import { BATTERY_TYPES, FIELDS, TABS, VOLTAGES, fieldFor, appliesTo, formatValue, type FieldDef } from '../src/core/fields.ts';
-import { DX8, S6 } from '../src/core/chargers.ts';
+import { CHARGERS, DX12, DX6, DX8, S6, type Charger } from '../src/core/chargers.ts';
 import { DX8_SYSTEM, S6_SYSTEM, formatSystem, type SystemField } from '../src/core/system.ts';
 
 const esc = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -64,29 +64,66 @@ function chargerSetup(): string {
     table(['Setting', 'Values'], DX8_SYSTEM.filter((f) => f.section === section).map((f) => [f.label, systemValues(f)]))}`).join('\n');
 }
 
-// Where the S6 and the DX8 differ, from their profiles, so this follows what the editor does.
-function s6Memory(): string {
+// The limits that differ between chargers, from their profiles, so this follows what the editor does.
+const DUOS = CHARGERS.filter((c) => c.id.endsWith('DUO'));
+const UNKNOWN = 'Not in the editor';
+
+function memoryLimit(f: FieldDef, type: (typeof BATTERY_TYPES)[number], charger: Charger): string {
+  if (!charger.types.includes(type)) return 'No such type';
+  // The Duo profiles leave out what has not been worked out; on the others, left out means the charger lacks it.
+  if (!appliesTo(f, type, charger)) return DUOS.includes(charger) ? UNKNOWN : 'Not offered';
+  const d = fieldFor(f, type, charger);
+  if (d.unmapped) return UNKNOWN;
+  if (d.options) {
+    // A long list of cell counts is shortened to its ends.
+    return d.options.length > 12 ? `${d.options[0]!.label}, or ${d.options[1]!.label} to ${d.options.at(-1)!.label}` : values(d);
+  }
+  const range = values({ ...d, voltage: undefined });
+  const sync = (f.key === 'charge_current_A' || f.key === 'discharge_current_A') && charger.syncCurrentA;
+  return sync ? `${range} (${sync} A with both channels together)` : range;
+}
+
+function memoryLimits(shown: readonly Charger[]): string {
   const groups = new Map<string, { row: string[]; types: string[] }>();
   for (const f of FIELDS) {
     for (const type of BATTERY_TYPES) {
       if (!appliesTo(f, type, DX8)) continue;
-      const dx8 = fieldFor(f, type, DX8);
-      const s6 = fieldFor(f, type, S6);
-      // A long list of cell counts is shortened to its ends.
-      const limits = (d: FieldDef) => (d.options && d.options.length > 12
-        ? `${d.options[0]!.label}, or ${d.options[1]!.label} to ${d.options.at(-1)!.label}`
-        : d.options ? values(d) : values({ ...d, voltage: undefined }));
-      const own = appliesTo(f, type, S6) ? limits(s6) : 'Not offered';
-      if (own === limits(dx8)) continue;
-      const row = [dx8.section ? `${dx8.section}: ${dx8.label}` : dx8.label, limits(dx8), own];
+      const known = CHARGERS.map((c) => memoryLimit(f, type, c)).filter((v) => v !== UNKNOWN && v !== 'No such type');
+      if (new Set(known).size < 2) continue;
+      const own = fieldFor(f, type, DX8);
+      const cells = shown.map((c) => memoryLimit(f, type, c));
+      if (cells.every((v) => v === UNKNOWN || v === 'No such type')) continue; // nothing to say about these chargers
+      const row = [own.section ? `${own.section}: ${own.label}` : own.label, ...cells];
       const key = JSON.stringify(row);
       const group = groups.get(key) ?? { row, types: [] };
       group.types.push(type);
       groups.set(key, group);
     }
   }
-  return table(['Setting', 'DX8', 'S6', 'Battery types'], [...groups.values()].map((g) => [...g.row, g.types.length === BATTERY_TYPES.length ? 'All' : g.types.join(', ')]));
+  return table(['Setting', ...shown.map((c) => c.name), 'Battery types'], [...groups.values()].map((g) => [...g.row, g.types.length === BATTERY_TYPES.length ? 'All' : g.types.join(', ')]));
 }
+
+// The input sources all have the same limits, so the first stands for them.
+function setupLimits(shown: readonly Charger[]): string {
+  const range = (c: Charger, key: string) => {
+    const def = c.system?.find((d) => d.key === key);
+    return def ? systemValues(def) : UNKNOWN;
+  };
+  const rows = DX8_SYSTEM.filter((d) => !/^input[234]_/.test(d.key))
+    .filter((d) => new Set([DX6, DX8, DX12, S6].map((c) => range(c, d.key)).filter((v) => v !== UNKNOWN)).size > 1)
+    .map((d) => [d.section.startsWith('Input limit') ? `Input: ${d.label}` : d.label, ...shown.map((c) => range(c, d.key))]);
+  return table(['Charger setup', ...shown.map((c) => c.name)], rows);
+}
+
+const dxSeries = (): string => `<section id="dx">
+<h2>DX series</h2>
+<p>The DX6, DX8 and DX12 have two channels each. The DX6 is under testing here: no DX6 backup has been seen, so its layout is assumed to be the DX8&rsquo;s.</p>
+<h3>Memory limits</h3>
+<p>The limits that are not the same on every charger. The others are in <a href="#memory">Memory settings</a>.</p>
+${memoryLimits([DX6, DX8, DX12])}
+<h3>Charger setup limits</h3>
+${setupLimits([DX6, DX8, DX12])}
+</section>`;
 
 function s6Setup(): string {
   const sections = [...new Set(S6_SYSTEM.map((f) => f.section))];
@@ -94,8 +131,8 @@ function s6Setup(): string {
     table(['Setting', 'Values', 'In the editor'], S6_SYSTEM.filter((f) => f.section === section).map((f) => [f.label, systemValues(f), f.writable ? 'Can be changed' : 'Shown only']))}`).join('\n');
 }
 
-const s6 = (): string => `<section id="s6">
-<h2>iCharger S6</h2>
+const sSeries = (): string => `<section id="s">
+<h2>S series</h2>
 <p>The S6 is under testing here: its layout was worked out from one backup, no edited file has been restored on an S6 yet, and it cannot be connected over USB. Check every changed setting on the charger before you connect a battery.</p>
 <h3>The charger</h3>
 <p>From the <a href="https://www.mttec.de/download/Junsi/S6/S6_User_Manual_en.pdf">S6 user manual</a> (V1.0.4).</p>
@@ -111,12 +148,20 @@ ${table(['What', 'S6'], [
   ['Power supply', 'Up to 26.5 V and 40 A'],
   ['Memories', '10 built-in and up to 22 of your own'],
 ])}
-<h3>Memory settings that differ from the DX8</h3>
-<p>Everything not listed here is as in <a href="#memory">Memory settings</a>. With one channel, the S6 cannot run both channels together or discharge into a second one.</p>
-${s6Memory()}
+<h3>Memory limits</h3>
+<p>The limits that are not the same on every charger. With one channel, the S6 cannot run both channels together or discharge into a second one.</p>
+${memoryLimits([S6])}
+<h3>Charger setup limits</h3>
+${setupLimits([S6])}
 <h3>Charger setup</h3>
 <p>The settings of an S6 file that the editor knows. It does not know where the S6 keeps its output power limits or anti-sparking, and it knows one input limit. The S6 has no USB PD.</p>
 ${s6Setup()}
+</section>`;
+
+const duoSeries = (): string => `<section id="duo">
+<h2>406 Duo and 4010 Duo</h2>
+<p>Under testing here: no edited Duo file has been restored on a charger yet. &ldquo;${UNKNOWN}&rdquo; means the setting has not been worked out for the Duos, not that the charger lacks it.</p>
+${memoryLimits(DUOS)}
 </section>`;
 
 export const settingsReference = (): string => `<section id="voltages">
@@ -126,12 +171,14 @@ ${voltages()}
 </section>
 <section id="memory">
 <h2>Memory settings</h2>
-<p>Grouped like the tabs of a memory. Ranges are for the DX8; other models have their own current and power limits. See <a href="#s6">iCharger S6</a> for that one.</p>
+<p>Grouped like the tabs of a memory. Ranges are for the DX8; the other models&rsquo; limits are under <a href="#dx">DX series</a>, <a href="#s">S series</a> and <a href="#duo">406 Duo and 4010 Duo</a>.</p>
 ${memorySettings()}
 </section>
 <section id="setup">
-<h2>Charger setup (DX8)</h2>
-<p>Settings for the whole charger. The S6 has its own list under <a href="#s6">iCharger S6</a>.</p>
+<h2>Charger setup (DX series)</h2>
+<p>Settings for the whole charger. These are the DX8&rsquo;s ranges: see <a href="#dx">DX series</a> for the DX6 and DX12, and <a href="#s">S series</a> for the S6.</p>
 ${chargerSetup()}
 </section>
-${s6()}`;
+${dxSeries()}
+${sSeries()}
+${duoSeries()}`;

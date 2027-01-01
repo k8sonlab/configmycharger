@@ -12,8 +12,10 @@ test('the manual lists every memory setting and charger setting', () => {
   assert.doesNotMatch(html, /undefined|NaN|\[object/);
 });
 
-test('the manual says where the S6 differs', () => {
-  const s6 = settingsReference().split('<section id="s6">')[1]!;
-  assert.match(s6, /Channel mode<\/th><td>Asynchronous, Synchronous<\/td><td>Not offered/);
-  assert.match(s6, /Regenerative mode<\/th><td>Off, To input, To channel<\/td><td>Off, To input<\/td>/);
+test('the manual gives the limits of each series', () => {
+  const [, dx, s, duo] = settingsReference().split(/<section id="(?:dx|s|duo)">/);
+  assert.match(dx!, /Charge current<\/th><td>0.05 A to 32.00 A<\/td><td>0.05 A to 30.00 A<\/td><td>0.05 A to 30.00 A \(50 A with both/);
+  assert.match(s!, /Channel mode<\/th><td>Not offered/);
+  assert.match(s!, /Regenerative mode<\/th><td>Off, To input<\/td>/);
+  assert.match(duo!, /Charge current<\/th><td>0.05 A to 40.00 A<\/td><td>0.05 A to 40.00 A/);
 });
