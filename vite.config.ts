@@ -47,6 +47,17 @@ const PAGES = [['./', 'Home'], ['./bridge.html', 'Bridge'], ['./downloads.html',
 /** The Node-RED function, shown on the Bridge page and offered as a file from web/public. */
 const telegram = readFileSync(new URL('./web/public/telegram-function.js', import.meta.url), 'utf8').replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
+/** Light, dark or automatic, as three small icons. Radio buttons, so the keyboard and screen readers treat them as one choice. */
+const THEMES = [
+  ['light', 'Light', '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4 1.4"/>'],
+  ['dark', 'Dark', '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/>'],
+  ['auto', 'Automatic', '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>'],
+] as const;
+
+const themeSwitch = `<div id="theme" class="theme" role="radiogroup" aria-label="Light or dark mode">
+${THEMES.map(([value, name, icon]) => `    <label title="${name}"><input type="radio" name="theme" value="${value}" aria-label="${name}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icon}</svg></label>`).join('\n')}
+  </div>`;
+
 /** The header and footer that the plain pages share. They write them as %HEADER% and %FOOTER%. */
 function shared(html: string, path: string): string {
   const here = path.endsWith('/index.html') ? './' : `./${path.split('/').pop()}`;
@@ -59,18 +70,16 @@ function shared(html: string, path: string): string {
   const header = `<header class="top">
   <a class="brand home" href="./"><strong>%SITE%</strong></a>
   ${nav}
-  <select id="theme" aria-label="Light or dark mode">
-    <option value="auto">Theme: Auto</option>
-    <option value="light">Theme: Light</option>
-    <option value="dark">Theme: Dark</option>
-  </select>
+  <div class="end">
+  ${themeSwitch}
   ${manage}
+  </div>
 </header>`;
   const footer = `<footer>
   <p><strong>%SITE%</strong> by K8sOnLab &copy; 2026 &middot; Independent, free and open-source project. <strong>Not affiliated with or endorsed by Junsi or iCharger.</strong> Use at your own risk.</p>
   <p><a href="https://github.com/k8sonlab/configmycharger" rel="noreferrer">Source code</a> &middot; AGPL-3.0 &middot; Version ${VERSION}</p>
 </footer>`;
-  return html.replace('%TELEGRAM%', () => telegram).replace('%HEADER%', header).replace('%NAV%', `${nav}\n  ${manage}`).replace('%FOOTER%', footer).replaceAll('%MANAGE%', MANAGE).replaceAll('%BRIDGE%', BRIDGE).replaceAll('%SITE%', SITE).replaceAll('%ESP32%', esp32Version());
+  return html.replace('%TELEGRAM%', () => telegram).replace('%HEADER%', header).replace('%NAV%', `${nav}\n  <div class="end">${manage}</div>`).replace('%THEME%', themeSwitch).replace('%FOOTER%', footer).replaceAll('%MANAGE%', MANAGE).replaceAll('%BRIDGE%', BRIDGE).replaceAll('%SITE%', SITE).replaceAll('%ESP32%', esp32Version());
 }
 
 export default defineConfig({

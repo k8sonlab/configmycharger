@@ -38,7 +38,15 @@ button:disabled { opacity: .5; cursor: default; }
 .badge { display: inline-block; padding: .05rem .45rem; border: 1px solid var(--line); border-radius: 999px; font-size: .8rem; font-weight: 600; white-space: nowrap; }
 .badge.unknown { border-color: currentColor; }
 .badge[hidden] { display: none; }
-#convert, #theme { padding: .42rem .6rem; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: inherit; font: inherit; }
+#convert { padding: .42rem .6rem; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: inherit; font: inherit; }
+.theme { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 999px; }
+.theme label { position: relative; display: grid; place-items: center; width: 2rem; height: 1.7rem; border-radius: 999px; color: var(--soft); }
+.theme input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.theme svg { width: 1rem; height: 1rem; pointer-events: none; }
+.theme label:hover { color: var(--ink); }
+.theme label:has(:checked) { background: var(--pick); color: var(--accent); }
+.theme label:has(:focus-visible) { outline: 2px solid var(--accent); }
+.menu .theme { justify-self: start; margin: .2rem .35rem; }
 .actions { display: flex; flex-wrap: wrap; gap: .5rem; }
 .top .actions { margin-left: auto; }
 .menu { position: fixed; inset: auto; margin: 0; min-width: 13rem; max-height: calc(100dvh - 5rem); overflow-y: auto; padding: .35rem; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--ink); box-shadow: 0 8px 24px rgb(0 0 0 / .18); }
@@ -281,7 +289,7 @@ a.button { text-decoration: none; }
 
 @media (max-width: 860px) {
   .top .actions { gap: .35rem; }
-  .top button, .top .button, #convert, #theme { padding: .35rem .6rem; font-size: .9rem; }
+  .top button, .top .button, #convert { padding: .35rem .6rem; font-size: .9rem; }
   .workspace { grid-template-columns: minmax(0, 1fr); padding: .75rem; }
   .watch { padding: .75rem; }
   .sources { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -298,11 +306,13 @@ a.button { text-decoration: none; }
 
 /* The plain pages: home, guide, ESP32 bridge and downloads. */
 a.home { color: inherit; text-decoration: none; }
-nav.site { display: flex; flex-wrap: wrap; gap: .2rem; margin-right: auto; }
+nav.site { display: flex; flex-wrap: wrap; gap: .2rem; }
 nav.site a { padding: .35rem .7rem; border-radius: 6px; color: var(--soft); text-decoration: none; font-weight: 600; }
 nav.site a:hover { background: var(--pick); }
 nav.site a[aria-current] { color: var(--ink); background: var(--pick); }
-.top a.button.manage { margin-left: auto; white-space: nowrap; }
+/* The theme switch and the Manage button stay together at the right, also when the header wraps. */
+.top .end { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: .5rem 1rem; margin-left: auto; }
+.top a.button.manage { white-space: nowrap; }
 .page { width: 100%; max-width: 62rem; margin: 0 auto; padding: 2.5rem 1.25rem 3.5rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2.5rem; }
 .page section { display: grid; grid-template-columns: minmax(0, 1fr); gap: .8rem; }
 .page a:not(.button) { color: var(--accent); }

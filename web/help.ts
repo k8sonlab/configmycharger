@@ -6,7 +6,7 @@ import './manual.ts';
 import { setUpTheme } from './theme.ts';
 import { countView } from './count.ts';
 
-setUpTheme(document.getElementById('theme') as HTMLSelectElement);
+setUpTheme(document.getElementById('theme')!);
 
 const tabs = document.querySelectorAll<HTMLAnchorElement>('.help .tabs a');
 
