@@ -361,3 +361,15 @@ describe('backup editor', () => {
     await end(v);
   });
 });
+
+describe('settings not yet worked out', () => {
+  test('a Duo shows them greyed out with no value, and says how to help privately', async () => {
+    const v = await editor({ name: 'duo.bak', bytes: syntheticDuoBak() });
+    await v.page.click('#tab-Options');
+    const row = v.page.locator('.row.gap', { hasText: 'Channel mode' });
+    assert.equal(await row.locator('input').isDisabled(), true);
+    assert.equal(await row.locator('input').inputValue(), 'Not known yet');
+    assert.match(await v.page.locator('.gap-note').textContent() ?? '', /Do not attach the backup there/);
+    await end(v);
+  });
+});

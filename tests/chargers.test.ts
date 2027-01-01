@@ -260,3 +260,14 @@ test('the Duos offer storage cycle modes for NiMH and NiCd, and the 4010 balance
   const over = FIELD_BY_KEY.get('balance_over_charge_mV')!;
   assert.equal(fieldFor(over, 'LiPo', duo4010!).max, 50);
 });
+
+test('every setting a Duo lacks is listed as a gap, and no other charger lists one it can edit', () => {
+  for (const id of ['406DUO', '4010DUO']) {
+    const duo = CHARGERS.find((c) => c.id === id)!;
+    for (const [key, f] of Object.entries(duo.fields)) {
+      // The five Show switches share one row.
+      if (f.absent) assert.ok(duo.gaps!.some((g) => g.label === (key.startsWith('show_') ? 'Programs shown on the charger' : FIELD_BY_KEY.get(key)!.label)), key);
+    }
+    assert.equal(duo.setupGaps!.some((g) => duo.system!.some((d) => d.section === g.where && d.label === g.label)), false);
+  }
+});
