@@ -27,7 +27,7 @@ import { QUESTION, canClear, controlText, endedBy, errorText, follow, hasFailed,
 import { addSample, recordingCsv, type Recording } from '../src/core/record.ts';
 import { drawCells, drawCharts } from './chart.ts';
 import { PROGRAM_NAME, canBeStarted, planStart, type Program } from '../src/core/start.ts';
-import { canReadRunning, MEMORY_BYTES, SYSTEM_BYTES, SYSTEM_OFFSET, UsbCharger, WriteError, StartError, canStart, canStop, canWrite, startNumberProblem, exportSnapshot, firmwareText, importSnapshot, listWith, modelOf, snapshotToBak, type ChannelStatus, type UsbInfo, type UsbSnapshot } from '../src/core/usb.ts';
+import { channelsOf, knownLayout, canReadRunning, MEMORY_BYTES, SYSTEM_BYTES, SYSTEM_OFFSET, UsbCharger, WriteError, StartError, canStart, canStop, canWrite, startNumberProblem, exportSnapshot, firmwareText, importSnapshot, listWith, modelOf, snapshotToBak, type ChannelStatus, type UsbInfo, type UsbSnapshot } from '../src/core/usb.ts';
 import { cautions, isKnownCharger, layoutProblems, listChanges, unexpectedChanges } from '../src/core/review.ts';
 
 declare const __APP_VERSION__: string;
@@ -248,10 +248,12 @@ async function readWatched(): Promise<void> {
 function watchView(info: UsbInfo): HTMLElement {
   return el('div', { class: 'watch' },
     el('p', {}, `${info.model}, firmware ${firmwareText(info.firmware)}. Connected. Only live values are read, and nothing on the charger is changed until you use a button here.`),
-    el('p', { class: 'hint' }, `Read the memories to edit them or to start one. This selects each memory on the charger for a moment, so leave the charger's screen and buttons alone until it is done. ${readsRunning(info) ? 'If a channel is running, it is stopped when reading disturbs it.' : 'Both channels must be ready.'}`),
+    el('p', { class: 'hint' }, knownLayout(info)
+      ? `Read the memories to edit them or to start one. This selects each memory on the charger for a moment, so leave the charger's screen and buttons alone until it is done. ${readsRunning(info) ? 'If a channel is running, it is stopped when reading disturbs it.' : 'Both channels must be ready.'}`
+      : `Live values of the ${info.model} are under testing, so check them against the charger\u2019s screen. Its memories cannot be read over USB yet: open a backup file for those.`),
     liveView(),
     el('div', { class: 'buttons' },
-      el('button', { type: 'button', id: 'read-memories', class: 'primary', disabled: true, onclick: () => void readWatched() }, 'Read the memories'),
+      knownLayout(info) && el('button', { type: 'button', id: 'read-memories', class: 'primary', disabled: true, onclick: () => void readWatched() }, 'Read the memories'),
       el('button', { type: 'button', id: 'disconnect', onclick: () => { disconnect(); notice(null); render(); } }, 'Disconnect')),
     el('p', { id: 'read-status', class: 'hint', role: 'status' }));
 }
@@ -312,6 +314,7 @@ async function connect(open: Opener, bridge?: Bridge): Promise<void> {
     links++;
     // Only reads: the charger may be in use on its own screen. Reading the memories selects each one, so that waits for a click.
     const info = await usb.info();
+    mine.channels.length = channelsOf(info.deviceId);
     logUsb(`Connected: ${info.model ?? `unknown ID ${info.deviceId}`}, firmware ${firmwareText(info.firmware)}, hardware ${info.hardware}`);
     countModel(CHARGERS.find((c) => c.name === info.model), 'usb');
     unknownModel = !info.model;
@@ -365,7 +368,7 @@ async function pollLive(mine: Connection): Promise<void> {
       const failed: number[] = [];
       let error: Error | null = null;
       let got = 0;
-      for (const i of [first, 1 - first]) {
+      for (const i of [first, 1 - first].filter((i) => i < mine.channels.length)) {
         try {
           const c = await mine.usb.channel(i + 1);
           got++;
@@ -944,7 +947,7 @@ function liveView(): HTMLElement {
     el('p', { class: 'hint' }, 'The graphs hold what this page has read of a run. They are lost when you close or reload it, so save what you want to keep.'),
     alertSwitches(el),
     el('p', { id: 'link-state', class: 'hint' }, 'Reading\u2026'),
-    el('div', { id: 'live', class: 'channels' }, channelView(0), channelView(1)));
+    el('div', { id: 'live', class: 'channels' }, channelView(0), usb && channelsOf(usb.deviceId) === 2 && channelView(1)));
 }
 
 /** Text typed into the focused field that has not been stored yet; that happens when the field loses focus. */

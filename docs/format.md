@@ -88,7 +88,9 @@ From one backup (2027-01-01). Order table, record layout and type numbers are th
 - The header is not the DX8's: A2 00 01 00 01 00, then zeros (no serial number). A2 (162) looks like the model number the charger would give over USB (DX8 166, DX12 167); not confirmed, no S6 has been connected.
 - Global block at 0x200: there is no USB PD at 0x208, so the settings after it sit two bytes below the DX8's places (one input source at 0x22E). Output power limits and anti-sparking are not located.
 - Limits (S6 manual V1.0.4): 6S, Pb 12S, 40 A, NiMH and NiCd discharge 25 V, Power output 2-26.5 V and 1-40 A, regeneration to the input only.
-- Not checked: a one-setting diff or restoring a written file.
+- A one-setting diff (2027-01-01): one memory's charge current, 12 A to 10 A, changed only that record's +0x62, and header bytes 0x2C-0x2F from 0 to FF FF FF 0F (meaning not known; the editor leaves them as they are). The memory was second in the list, which matches the order table.
+- The 156-byte setup an S6 gives over USB is byte for byte 0x200-0x29B of its backup.
+- Not checked: restoring a written file.
 
 ## 406 Duo and 4010 Duo
 From one backup of each (2026-12-23). Size, order table, record layout, name handling and field offsets match the DX8 as far as checked: built-in memories hold the same defaults, and cell counts, capacities and currents agree with the memory names.

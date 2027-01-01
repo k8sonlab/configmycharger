@@ -115,6 +115,11 @@ const SLOW_MS = 500; // an answer that took longer is worth a line in the log
 /** The profile of a device ID, if a charger with it has been read before. */
 const chargerOf = (deviceId: number): Charger | undefined => CHARGERS.find((c) => c.usb?.id === deviceId);
 
+export const channelsOf = (deviceId: number): 1 | 2 => chargerOf(deviceId)?.usb?.channels ?? 2;
+
+/** Whether the setup and the memories have the sizes this program knows. */
+export const knownLayout = (c: { systemBytes: number; memoryBytes: number }) => c.systemBytes === SYSTEM_BYTES && c.memoryBytes === MEMORY_BYTES;
+
 /** 1109 is shown as 1.19 on the charger. */
 export const firmwareText = (v: number) => `${Math.floor(v / 1000)}.${Math.floor((v % 1000) / 100)}${v % 100}`;
 
@@ -411,6 +416,7 @@ export class UsbCharger {
 
   /** `channel` is 1 or 2. */
   async channel(channel: number): Promise<ChannelStatus> {
+    if (this.known === null) await this.info(); // how many cells to take depends on the model
     let r = await this.read(READ_INPUT, channel * 0x100, 58);
     // The charger now and then answers with its "no value" mark instead of a status.
     for (let i = 0; i < 3 && r[55] === 0x8000; i++) {
@@ -418,7 +424,8 @@ export class UsbCharger {
       r = await this.read(READ_INPUT, channel * 0x100, 58);
     }
     if (r[55] === 0x8000) throw new Error(`Channel ${channel} gave no status`);
-    const cells = Array.from({ length: 16 }, (_, i) => i).filter((i) => r[11 + i]! > 0 && r[11 + i]! < 6000);
+    const most = chargerOf(this.known!)?.usb?.cells;
+    const cells = Array.from({ length: most ?? 16 }, (_, i) => i).filter((i) => r[11 + i]! > 0 && r[11 + i]! < 6000);
     const mOhm = (v: number) => (v === 0x8000 ? 0 : v / 10);
     const control = r[54] === 0x8000 ? null : r[54]!;
     const status = `status ${r[55]}, control ${control ?? 'none'}, error ${r[56]}, ${cells.length} cells`;
@@ -429,14 +436,14 @@ export class UsbCharger {
       cellsMV: cells.map((i) => r[11 + i]!), question: r[55] !== 0 && s16(r[4]!) === 0 ? r[57]! & 0xff : 0, // the high byte holds something else, also without a question
       timeS: ((r[1]! << 16) | r[0]!) / 1000, powerW: ((r[3]! << 16) | r[2]!) / 100,
       cellsMOhm: cells.map((i) => mOhm(r[35 + i]!)), packMOhm: mOhm(r[51]!), lineMOhm: mOhm(r[52]!),
-      balancing: r.slice(27, 35).some((v) => v !== 0 && v !== 0x8000),
+      balancing: r.slice(27, most ? 27 + Math.ceil(most / 2) : 35).some((v) => v !== 0 && v !== 0x8000),
       // A byte for each cell, the low byte of register 27 first, as Data Explorer reads it. Not seen on a charger yet.
       cellsBalancing: cells.map((i) => { const v = r[27 + (i >> 1)]!; return v !== 0x8000 && ((i & 1 ? v >> 8 : v) & 0xff) !== 0; }), cycles: r[53] === 0x8000 ? 0 : r[53]!, control,
     };
   }
 
   private async assertIdle(): Promise<void> {
-    for (const n of [1, 2]) {
+    for (let n = 1; n <= channelsOf(this.known ?? -1); n++) {
       const c = await this.channel(n);
       if (!isReady(c)) throw new ChannelInUseError(n);
     }
@@ -753,7 +760,7 @@ export class UsbCharger {
   private async pullAll(progress: (done: number, total: number) => void, running: boolean, odd: number[]): Promise<UsbSnapshot> {
     const info = await this.info();
     if (!info.model) throw new Error(`This model (ID ${info.deviceId}) is not known yet, so only its ID was read. USB works with: ${CHARGERS.filter((c) => c.usb).map((c) => c.name).join(', ')}. Send us a file from this charger, with this number, to add support`);
-    if (info.systemBytes !== SYSTEM_BYTES || info.memoryBytes !== MEMORY_BYTES) {
+    if (!knownLayout(info)) {
       throw new Error(`This ${info.model} (firmware ${firmwareText(info.firmware)}) stores its memories in another layout`);
     }
     if (!running || !this.mayUse(canReadRunning, info)) await this.assertIdle();

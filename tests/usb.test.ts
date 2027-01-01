@@ -6,7 +6,7 @@ import { canClear, controlText, errorText, follow, isKnownStatus, stateText, typ
 import { FIELD_BY_KEY, fieldFor } from '../src/core/fields.ts';
 import { isKnownCharger } from '../src/core/review.ts';
 import { getSystem } from '../src/core/system.ts';
-import { ChannelInUseError, MEMORY_BYTES, UsbCharger, WriteError, canWrite, exportSnapshot, firmwareText, importSnapshot, listWith, snapshotToBak, startNumberProblem, StartError, type ChannelStatus, type HidLink, type ModifyRequest, type StartRequest, canStop, canStart } from '../src/core/usb.ts';
+import { channelsOf, knownLayout, ChannelInUseError, MEMORY_BYTES, UsbCharger, WriteError, canWrite, exportSnapshot, firmwareText, importSnapshot, listWith, snapshotToBak, startNumberProblem, StartError, type ChannelStatus, type HidLink, type ModifyRequest, type StartRequest, canStop, canStart } from '../src/core/usb.ts';
 import { FakeCharger } from './fake-charger.ts';
 import { syntheticSetupBak } from './helpers.ts';
 
@@ -64,7 +64,7 @@ test('USB: a DX6 is read and never written to', async () => {
 test('USB: an unknown model or another layout is not pulled', async () => {
   const other = new FakeCharger();
   other.input.set(0, 0x40);
-  await assert.rejects(new UsbCharger(other).pull(), /ID 64\) is not known.*DX8, DX12, DX6\. Send us a file/);
+  await assert.rejects(new UsbCharger(other).pull(), /ID 64\) is not known.*DX8, DX12, DX6, S6\. Send us a file/);
   const layout = new FakeCharger();
   layout.input.set(10, 0xc4);
   await assert.rejects(new UsbCharger(layout).pull(), /another layout/);
@@ -224,7 +224,7 @@ test('USB: a DX12 is read with its own limits, and keeps its model in a USB back
 });
 
 test('USB: nothing but the selection is written to a firmware that writing was not tried on', async () => {
-  for (const c of CHARGERS.filter((x) => x.usb)) {
+  for (const c of CHARGERS.filter((x) => x.usb && !x.usb.channels)) { // the S6's memories are not read at all
     const fake = new FakeCharger();
     fake.input.set(0, c.usb!.id);
     fake.input.set(7, 1108);
@@ -1257,4 +1257,26 @@ test('USB amps: a regen output that turns round or passes its voltage is stopped
     fake.send = (q) => { if (fake.modified) fake.input.set(at, value); return send(q); };
     await assert.rejects(change(), (e) => e instanceof StartError && message.test(e.message));
   }
+});
+
+test('an S6 has one channel, 6 cells and no memories to read over USB', async () => {
+  const f = new FakeCharger();
+  f.input.set(0, 162);
+  f.input.set(9, 156);
+  // As captured: garbage past the 6th cell, and in the balancing registers past it.
+  for (let r = 0x111; r < 0x11b; r++) f.input.set(r, 3904);
+  for (let r = 0x11e; r < 0x123; r++) f.input.set(r, 3904);
+  f.input.set(0x10b, 3800);
+  const usb = new UsbCharger(f, 20);
+  const info = await usb.info();
+  assert.equal(info.model, 'S6');
+  assert.equal(channelsOf(info.deviceId), 1);
+  assert.equal(knownLayout(info), false);
+  assert.ok(!canWrite(info) && !canStop(info) && !canStart(info));
+  assert.deepEqual((await new UsbCharger(f, 20).channel(1)).cellsMV, [3800]); // also when nothing was asked before
+  const c = await usb.channel(1);
+  assert.deepEqual(c.cellsMV, [3800]);
+  assert.equal(c.balancing, false);
+  await assert.rejects(usb.pull(), /another layout/);
+  assert.equal(f.writes.length, 0);
 });
