@@ -55,7 +55,7 @@ npm run build    # static site in dist/, can be served from any web host
 Use Chrome or Edge on a computer. "Connect to a USB charger" first reads only the live values of each channel, so it
 is safe while the charger is in use. "Read the memories" then reads the memories and the charger setup. That selects
 each memory on the charger for a moment, so leave its screen and buttons alone until it is done. It needs both
-channels ready, except on a DX8 or DX12 with firmware 1.19 or newer, where it can be done while a channel runs. "Save USB
+channels ready, except with the firmware listed above as read and write, where it can be done while a channel runs (tried on a DX8 only). "Save USB
 backup" stores what was read; it opens again in the editor, but it is not a `.bak` and cannot be restored yet.
 
 Newer firmware is taken to only fix things, so it is accepted like the tried one, and the page says it is newer.
@@ -73,7 +73,7 @@ With the firmware listed above as read and write you can also:
 
 Tried on a charger: writing memories on a DX8 and DX12; writing one setup value on each; moving a memory on a DX12;
 and starting and stopping with 1S LiPos on both. Not tried: moving memories on a DX8, packs of more than one cell or
-with a balance lead, other lithium types, and reading memories during a charge on a DX12. How it works:
+with a balance lead, other lithium types, and reading memories during a charge on a DX12, DX6 or S6. How it works:
 `docs/usb.md`.
 
 ## MQTT

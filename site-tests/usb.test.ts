@@ -512,7 +512,7 @@ test('an S6 shows one channel', async () => {
   await v.page.locator('#link-state', { hasText: 'Connected' }).waitFor();
   assert.equal(await v.page.getByText('under testing').count(), 0);
   assert.equal(await v.page.locator('#live .channel').count(), 1);
-  await v.page.getByText('The channel must be ready').waitFor();
+  await v.page.getByText('If a channel is running, it is stopped when reading disturbs it.').waitFor();
   assert.equal(await v.page.locator('#no-cells-1').isVisible(), true);
   assert.equal(fake.writes.length, 0);
   if (process.env.SHOT) await v.page.screenshot({ path: process.env.SHOT, fullPage: true });
@@ -566,5 +566,29 @@ test('an S6 says before a start that starting was not tried on it', async () => 
   assert.equal(await v.page.locator('#start-2').count(), 0);
   assert.equal(fake.started.length, 0);
   if (process.env.SHOT) await v.page.screenshot({ path: process.env.SHOT, fullPage: true });
+  await end(v);
+});
+
+test('an S6 that still holds the results of a run says why its memories cannot be read', async () => {
+  const fake = s6();
+  fake.input.set(0x137, 1).set(7, 2000); // stopped, with its results, on a firmware that needs a ready channel
+  const v = await connect(fake);
+  await v.page.locator('#read-why', { hasText: 'Not running' }).waitFor();
+  assert.equal(await v.page.locator('#read-memories').isDisabled(), true);
+  await v.page.locator('#read-why', { hasText: 'Clear it on the charger' }).waitFor();
+  fake.input.set(0x137, 0);
+  await v.page.locator('#read-memories:not([disabled])').waitFor();
+  assert.equal(await v.page.locator('#read-why').textContent(), '');
+  await end(v);
+});
+
+test('an S6 memories can be read while its channel runs, with a word that this is untried', async () => {
+  const fake = s6();
+  fake.input.set(0x137, 7).set(0x104, 100).set(0x106, 3900);
+  const v = await connect(fake);
+  await v.page.getByText('Reading during a run, and that stop, have not been tried on a real S6').waitFor();
+  await v.page.click('#read-memories');
+  await v.page.locator('#memories-tab').waitFor();
+  assert.equal(fake.writes.filter(([a]) => a === 0x8004).length, 0);
   await end(v);
 });

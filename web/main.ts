@@ -254,11 +254,12 @@ function watchView(info: UsbInfo): HTMLElement {
     el('p', {}, `${info.model}, firmware ${firmwareText(info.firmware)}. Connected. Only live values are read, and nothing on the charger is changed until you use a button here.`),
     !!CHARGERS.find((c) => c.name === info.model)?.untried && el('p', { class: 'hint' }, `USB with the ${info.model} is under testing, so check what you see against the charger\u2019s screen.`),
     untriedFirmware(info) && el('p', { class: 'hint' }, `Firmware ${firmwareText(info.firmware)} is newer than the editor was tried with, so check what you see against the charger\u2019s screen.${canStop(info) ? ' Starting a channel from this page is off.' : ''}`),
-    knownLayout(info) && el('p', { class: 'hint' }, `Read the memories to ${canStart(info) ? 'edit them or to start one' : canWrite(info) ? 'edit them' : 'look at them'}. This selects each memory on the charger for a moment, so leave the charger's screen and buttons alone until it is done. ${readsRunning(info) ? 'If a channel is running, it is stopped when reading disturbs it.' : channelsOf(info.deviceId) === 1 ? 'The channel must be ready.' : 'Both channels must be ready.'}`),
+    knownLayout(info) && el('p', { class: 'hint' }, `Read the memories to ${canStart(info) ? 'edit them or to start one' : canWrite(info) ? 'edit them' : 'look at them'}. This selects each memory on the charger for a moment, so leave the charger's screen and buttons alone until it is done. ${readsRunning(info) ? `If a channel is running, it is stopped when reading disturbs it.${startUntried(info.deviceId) ? ` Reading during a run, and that stop, have not been tried on a real ${info.model}.` : ''}` : channelsOf(info.deviceId) === 1 ? 'The channel must be ready.' : 'Both channels must be ready.'}`),
     liveView(),
     el('div', { class: 'buttons' },
       knownLayout(info) && el('button', { type: 'button', id: 'read-memories', class: 'primary', disabled: true, onclick: () => void readWatched() }, 'Read the memories'),
       el('button', { type: 'button', id: 'disconnect', onclick: () => { disconnect(); notice(null); render(); } }, 'Disconnect')),
+    el('p', { id: 'read-why', class: 'hint' }),
     el('p', { id: 'read-status', class: 'hint', role: 'status' }));
 }
 
@@ -702,7 +703,12 @@ function showChannel(mine: Connection, index: number, c: ChannelStatus): void {
     ...(cells.length ? [cellTable(c, ran)] : []));
   showQuestion(mine, index, c);
   const read = document.getElementById('read-memories') as HTMLButtonElement | null;
-  if (read) read.disabled = !!mine.reading || !(mine.watching && readsRunning(mine.watching)) && !mine.channels.every((other) => other.seen?.state === 'ready');
+  if (read) {
+    read.disabled = !!mine.reading || !(mine.watching && readsRunning(mine.watching)) && !mine.channels.every((other) => other.seen?.state === 'ready');
+    const why = read.disabled && !mine.reading ? whyNotRead(mine, now) : '';
+    const line = byId('read-why');
+    if (line.textContent !== why) line.textContent = why;
+  }
   byId(`no-cells-${n}`).hidden = cells.length > 0;
   showGraph(index);
   byId(`problem-${n}`).textContent = own.problem;
@@ -741,6 +747,16 @@ function showGraph(index: number): void {
 function saveCsv(index: number): void {
   const rec = recordings[index]!;
   if (rec.length) saveFile(recordingCsv(rec), 'text/csv', `icharger-CH${index + 1}-${new Date(rec[0]!.at).toISOString().slice(0, 16).replace(':', '')}.csv`);
+}
+
+/** What to do about each channel that keeps the memories from being read. */
+function whyNotRead(mine: Connection, now: number): string {
+  const clears = !!mine.watching && stops(mine.watching); // the page has a Clear results button
+  return mine.channels.flatMap((c, i) => {
+    if (!c.seen || !c.now || c.seen.state === 'ready') return [];
+    const advice = !canClear(c.seen, now) ? 'Wait until it is ready, or stop it' : clears ? 'Press Clear results' : 'Clear it on the charger';
+    return [`The memories can be read when CH-${i + 1} is ready. It shows \u201c${stateText(c.seen, c.now)}\u201d. ${advice}.`];
+  }).join(' ');
 }
 
 /** The question on the charger's screen, with its answers. Drawn once for each question, so that its buttons stay in place. */
