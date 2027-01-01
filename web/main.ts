@@ -2120,7 +2120,7 @@ function updateReviewButton(s: Session): void {
 }
 
 
-setUpTheme(byId('theme') as HTMLSelectElement);
+setUpTheme(byId('theme'));
 setUpMenu(byId('menu'), byId('menu-button'));
 setUpUsbLog((text) => saveFile(text, 'text/plain', `usb-log-${new Date().toISOString().slice(0, 19).replace(/:/g, '-')}.txt`));
 byId('close').addEventListener('click', closeFile);

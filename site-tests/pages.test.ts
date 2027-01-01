@@ -119,15 +119,15 @@ describe('every page', () => {
     const theme = () => v.page.evaluate(() => document.documentElement.dataset.theme ?? null);
     await v.page.goto(`${SITE}/`);
     assert.equal(await theme(), null);
-    await v.page.selectOption('#theme', 'dark');
+    await v.page.check('#theme input[value=dark]');
     assert.equal(await theme(), 'dark');
     for (const name of ['help.html', 'manage.html']) {
       await v.page.goto(`${SITE}/${name}`);
-      assert.equal(await v.page.inputValue('#theme'), 'dark', name);
+      assert.equal(await v.page.locator('#theme input:checked').getAttribute('value'), 'dark', name);
       assert.equal(await theme(), 'dark', name);
     }
     await v.page.click('#menu-button');
-    await v.page.selectOption('#theme', 'auto');
+    await v.page.check('#theme input[value=auto]');
     assert.equal(await theme(), null);
     await end(v);
   });
