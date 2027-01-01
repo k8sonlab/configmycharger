@@ -318,6 +318,9 @@ nav.site a[aria-current] { color: var(--ink); background: var(--pick); }
 .page dd { margin: 0 0 .5rem; }
 .page .wide { overflow-x: auto; }
 .page .wide :is(th, td) { overflow-wrap: normal; }
+.page .wide td.all { text-align: center; font-weight: 400; }
+.page .wide th.types { background: var(--pick); border-top: 1.4rem solid var(--bg); border-bottom: 2px solid var(--accent); padding: .55rem .6rem; font-size: 1rem; }
+.page .wide th.types ~ td, .page .wide tr:has(th.types) ~ tr th { padding-left: .6rem; }
 .help h3 { margin: .6rem 0 0; font-size: 1.05rem; }
 .help img { display: block; max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: 10px; }
 .page .wide pre { overflow: visible; width: max-content; min-width: 100%; font-size: .85rem; }

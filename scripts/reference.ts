@@ -7,10 +7,20 @@ import { DX8_SYSTEM, S6_SYSTEM, formatSystem, type SystemField } from '../src/co
 
 const esc = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-const table = (head: string[], rows: string[][]) => `<div class="wide"><table>
+// A row of one cell is a heading for the rows under it. `models` is how many columns after the first hold one charger each: a value they all share is written once.
+const table = (head: string[], rows: string[][], models = 0) => {
+  const cells = ([, ...rest]: string[]) => {
+    const td = rest.map((c) => `<td>${esc(c)}</td>`);
+    if (models > 1 && rest.slice(0, models).every((c) => c === rest[0])) td.splice(0, models, `<td class="all" colspan="${models}">${esc(rest[0]!)}</td>`);
+    return td.join('');
+  };
+  return `<div class="wide"><table>
 <thead><tr>${head.map((h) => `<th scope="col">${esc(h)}</th>`).join('')}</tr></thead>
-<tbody>${rows.map(([first, ...rest]) => `<tr><th scope="row">${esc(first!)}</th>${rest.map((c) => `<td>${esc(c)}</td>`).join('')}</tr>`).join('\n')}</tbody>
+<tbody>${rows.map((row) => (row.length === 1
+    ? `<tr><th class="types" scope="colgroup" colspan="${head.length}">${esc(row[0]!)}</th></tr>`
+    : `<tr><th scope="row">${esc(row[0]!)}</th>${cells(row)}</tr>`)).join('\n')}</tbody>
 </table></div>`;
+};
 
 function values(def: FieldDef): string {
   if (def.voltage) return 'Depends on the battery type, see above';
@@ -101,7 +111,17 @@ function memoryLimits(shown: readonly Charger[]): string {
       groups.set(key, group);
     }
   }
-  return table(['Setting', ...shown.map((c) => c.name), 'Battery types'], [...groups.values()].map((g) => [...g.row, g.types.length === BATTERY_TYPES.length ? 'All' : g.types.join(', ')]));
+  // The rows are gathered under the battery types they hold for, the widest group first.
+  const byTypes = new Map<string, { types: string[]; rows: string[][] }>();
+  for (const { row, types } of groups.values()) {
+    const key = types.join(', ');
+    const section = byTypes.get(key) ?? { types, rows: [] };
+    section.rows.push(row);
+    byTypes.set(key, section);
+  }
+  const sections = [...byTypes.values()].sort((a, b) => b.types.length - a.types.length);
+  const head = ['Setting', ...shown.map((c) => c.name)];
+  return table(head, sections.flatMap((g) => [[g.types.length === BATTERY_TYPES.length ? 'For all battery types' : `For ${g.types.join(', ')}`], ...g.rows]), shown.length);
 }
 
 // The input sources all have the same limits, so the first stands for them.
@@ -113,7 +133,7 @@ function setupLimits(shown: readonly Charger[]): string {
   const rows = DX8_SYSTEM.filter((d) => !/^input[234]_/.test(d.key))
     .filter((d) => new Set([DX6, DX8, DX12, S6].map((c) => range(c, d.key)).filter((v) => v !== UNKNOWN)).size > 1)
     .map((d) => [d.section.startsWith('Input limit') ? `Input: ${d.label}` : d.label, ...shown.map((c) => range(c, d.key))]);
-  return table(['Charger setup', ...shown.map((c) => c.name)], rows);
+  return table(['Charger setup', ...shown.map((c) => c.name)], rows, shown.length);
 }
 
 const dxSeries = (): string => `<section id="dx">
