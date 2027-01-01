@@ -1003,6 +1003,7 @@ export const modelOf = (s: UsbSnapshot) => chargerOf(s.deviceId)?.name ?? 'Unkno
  * the header cannot be read over USB and stays 0xFF, so the editor treats it as view only.
  */
 export function snapshotToBak(s: UsbSnapshot): Bak {
+  listed(s.order); // also that no slot is one the model does not have: an S6 file has room for more than it uses
   const bytes = new Uint8Array(chargerOf(s.deviceId)?.fileSize ?? FILE_SIZE).fill(0xff);
   bytes.set(s.system, SYSTEM_OFFSET);
   bytes.set(s.order, ORDER_OFFSET);

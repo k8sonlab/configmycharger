@@ -1304,3 +1304,12 @@ test('USB: an S6 is read with its shorter setup and list, as an S6 backup lays t
   assert.equal(canWrite(snapshot), false);
   assert.ok(f.writes.every(([address]) => address === 0x8001));
 });
+
+test('USB: a backup of an S6 that lists a slot the S6 does not have is refused', async () => {
+  const s = await new UsbCharger(s6(), 20).pull();
+  const order = Uint8Array.from(s.order);
+  order[2] = 32;
+  const memories = Array.from({ length: 33 }, (_, i) => (i === 32 ? s.memories[1]! : i === 1 ? null : s.memories[i] ?? null));
+  const text = exportSnapshot({ ...s, order, memories }, 'test', '2026-01-01T00:00:00.000Z');
+  assert.throws(() => importSnapshot(text), /list is damaged/);
+});
