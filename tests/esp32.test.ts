@@ -187,6 +187,12 @@ test('the bridge reads an S6 with its one channel, its six cells and its shorter
   assert.equal(json(messages, 'charger').memoriesSupported, true);
   assert.equal(last(messages, 'ch/1/state'), 'charging');
   assert.deepEqual(json(messages, 'ch/1/live').cells_V, [3.912]);
+  assert.equal(json(messages, 'ch/1/live').balancing, false);
+  charger.input.set(0x100 + 30, 1); // past the three registers of six cells
+  assert.equal(json((await run('poll')).messages, 'ch/1/live').balancing, false);
+  charger.input.set(0x100 + 29, 1);
+  assert.equal(json((await run('poll')).messages, 'ch/1/live').balancing, true);
+  charger.input.set(0x100 + 29, 0);
   // What an earlier charger, or the start of the bridge, left of a channel 2 is removed, and no more is said of one.
   assert.deepEqual(messages.filter((m) => m.topic.startsWith('ch/2/')).map((m) => [m.topic, m.payload, m.retain]), [['ch/2/state', '', true], ['ch/2/alert', '', true]]);
 

@@ -205,7 +205,8 @@ bool chg_channel(chg_charger_t *c, int channel, chg_status_t *out) {
   out->power_w = (int32_t)(((uint32_t)r[3] << 16) | r[2]) / 100.0;
   out->pack_mohm = mohm(r[51]);
   out->line_mohm = mohm(r[52]);
-  for (int i = 27; i < 27 + (c->cells + 1) / 2; i++) // a byte for each cell out->balancing |= r[i] != 0 && r[i] != NO_VALUE;
+  // A byte for each cell.
+  for (int i = 27; i < 27 + (c->cells + 1) / 2; i++) out->balancing |= r[i] != 0 && r[i] != NO_VALUE;
   out->cycles = r[53] == NO_VALUE ? 0 : r[53];
   return true;
 }
