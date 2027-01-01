@@ -7,7 +7,7 @@ import { FIELD_BY_KEY, fieldFor } from '../src/core/fields.ts';
 import { isKnownCharger } from '../src/core/review.ts';
 import { getSystem } from '../src/core/system.ts';
 import { channelsOf, knownLayout, ChannelInUseError, MEMORY_BYTES, UsbCharger, WriteError, canWrite, exportSnapshot, firmwareText, importSnapshot, listWith, snapshotToBak, startNumberProblem, StartError, type ChannelStatus, type HidLink, type ModifyRequest, type StartRequest, canStop, canStart } from '../src/core/usb.ts';
-import { FakeCharger } from './fake-charger.ts';
+import { FakeCharger, s6 } from './fake-charger.ts';
 import { syntheticSetupBak } from './helpers.ts';
 
 test('USB: a pull gives the same memories, order and setup as the backup of that charger', async () => {
@@ -1280,20 +1280,6 @@ test('an S6 has one channel and 6 cells', async () => {
   assert.equal(c.balancing, false);
   assert.equal(f.writes.length, 0);
 });
-
-/** A fake that answers like an S6, holding an S6-sized copy of the synthetic backup, and refuses what an S6 refuses. */
-function s6(): FakeCharger {
-  const f = new FakeCharger();
-  for (const [r, v] of [[0, 162], [7, 2103], [9, 156]] as const) f.input.set(r, v);
-  const send = f.send.bind(f);
-  f.send = async (q) => {
-    const address = (q[3]! << 8) | q[4]!, end = address + q[6]!;
-    const none = (q[2] === 4 && address >= 0x200 && address < 0x300) || (q[2] === 3 && ((address >= 0x8400 && address < 0x8800 && end > 0x844e) || (address >= 0x8800 && address < 0x8c00 && end > 0x8811)));
-    if (none) f.replies.push(Uint8Array.of(4, 0x30, q[2]! | 0x80, 2));
-    else await send(q);
-  };
-  return f;
-}
 
 test('USB: an S6 is read with its shorter setup and list, as an S6 backup lays them out', async () => {
   const f = s6();
