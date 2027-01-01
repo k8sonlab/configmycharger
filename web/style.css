@@ -178,9 +178,14 @@ legend:not(.visually-hidden) { font-weight: 600; padding: 0 0 .3rem; }
 .meter { display: grid; grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr)); gap: .5rem .8rem; margin: 0; padding: .4rem .6rem; }
 .meter dt { color: var(--soft); font-size: .85rem; }
 .meter dd { margin: 0; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.meter.main { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.meter.main { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+.meter.main > div { padding: .4rem .6rem .5rem; border-radius: 8px; background: var(--bg); }
 .meter.main dd { font-size: 1.7rem; font-weight: 600; line-height: 1.2; }
-.meter.main dd small { display: block; color: var(--soft); font-size: .85rem; font-weight: 400; }
+.meter.main dd small { display: block; width: fit-content; margin-top: .15rem; padding: .05rem .55rem; border-radius: 999px; background: var(--pick); color: var(--accent); font-size: .85rem; font-weight: 600; }
+.run { display: flex; flex-wrap: wrap; align-items: center; gap: .2rem .5rem; margin: .3rem .6rem; padding: .5rem .7rem; border-radius: 8px; background: var(--pick); overflow-wrap: anywhere; }
+.run .badge { border-color: var(--accent); color: var(--accent); }
+.run > span:last-child { color: var(--soft); font-size: .85rem; }
+.run.unknown { border: 1px dashed var(--line); background: none; }
 table.cells { width: calc(100% - 1.2rem); margin: .3rem .6rem; font-variant-numeric: tabular-nums; }
 .cells th, .cells td, .cells td:last-child { padding: .3rem .6rem .3rem 0; font-weight: 400; white-space: nowrap; }
 .cells thead th, .cells tfoot th { color: var(--soft); font-size: .85rem; }

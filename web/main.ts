@@ -452,7 +452,7 @@ function channelView(index: number): HTMLElement {
   const n = index + 1;
   return el('section', { class: 'channel', 'aria-labelledby': `live-${n}` },
     el('h2', { id: `live-${n}` }, `CH-${n} `, el('span', { class: 'badge', id: `state-${n}` }, 'Reading\u2026'), ' ', el('small', { id: `code-${n}` })),
-    el('p', { class: 'hint', id: `job-${n}`, hidden: true }),
+    el('div', { class: 'run', id: `job-${n}`, hidden: true }),
     el('p', { class: 'finished', id: `finished-${n}`, role: 'status', hidden: true }),
     el('div', { id: `values-${n}` }),
     el('p', { class: 'hint', id: `no-cells-${n}`, hidden: true }, 'No cells connected.'),
@@ -696,10 +696,16 @@ function showChannel(mine: Connection, index: number, c: ChannelStatus): void {
   if (finished.textContent !== end) finished.textContent = end;
   const job = own.job;
   // A program screen that is only open on the charger has no run to tell about.
-  const told = job ? `Memory: ${job.name}. Program: ${PROGRAM_NAME[job.program]}, ${job.cells}S to ${(job.targetMV / 1000).toFixed(2)} V per cell.`
-    : ['running', 'stopped', 'finished'].includes(own.seen.state) ? 'Memory and program unknown. The charger does not report them over USB, so they show only for a run started from this page.' : '';
-  if (byId(`job-${n}`).textContent !== told) byId(`job-${n}`).textContent = told;
-  byId(`job-${n}`).hidden = !told;
+  const told = job ? [job.name, PROGRAM_NAME[job.program], `${job.cells}S, ${(job.targetMV / 1000).toFixed(2)} V per cell`]
+    : ['running', 'stopped', 'finished'].includes(own.seen.state) ? ['Memory and program unknown', '', 'The charger does not report them over USB, so they show only for a run started from this page.'] : null;
+  const run = byId(`job-${n}`);
+  run.hidden = !told;
+  // Drawn again only when it says something else, so that it can be selected and is not read out every second.
+  if (told && run.dataset.told !== told.join('|')) {
+    run.dataset.told = told.join('|');
+    run.className = job ? 'run' : 'run unknown';
+    run.replaceChildren(el('strong', {}, told[0]!), ...(told[1] ? [' ', el('span', { class: 'badge' }, told[1])] : []), ' ', el('span', {}, told[2]!));
+  }
   // A storage charges or discharges: the current tells which, and before it flows the voltage does.
   const down = !!job && (c.currentA !== 0 ? c.currentA < 0 : job.program === 'discharge' || (job.program === 'storage' && c.outputV * 1000 > job.targetMV * job.cells));
   byId(`values-${n}`).replaceChildren(
