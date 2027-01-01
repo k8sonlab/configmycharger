@@ -31,10 +31,11 @@ export interface Charger {
   // charger; any other is view only. Absent until a real one was read.
   // `stop` and `start` are the same for stopping and starting a channel. `startBy` says what the number of a memory
   // means in a start: its slot or its place in the list. While that is not known, only a memory where both are the same is started.
+  // `startUntried`: stop and start are switched on, but were not tried on this model: say so before a start.
   // `readRunning`: the firmware that memories are read with while a channel runs. Tried on the DX8; the DX12 took it over from there.
   // `channels` and `cells`: for a model with one channel, and for one that reports something else than 0x8000 in the
   // cell registers beyond its last cell. `systemBytes`: where the setup block is not the DX8's size.
-  usb?: { id: number; write: readonly number[]; stop: readonly number[]; start: readonly number[]; startBy?: 'slot' | 'position'; readRunning?: readonly number[]; channels?: 1; cells?: number; systemBytes?: number } | undefined;
+  usb?: { id: number; write: readonly number[]; stop: readonly number[]; start: readonly number[]; startBy?: 'slot' | 'position'; readRunning?: readonly number[]; channels?: 1; cells?: number; systemBytes?: number; startUntried?: boolean } | undefined;
   fields: ChargerFields; // limits and choices that differ from the table in fields.ts
 }
 
@@ -100,7 +101,7 @@ export const DX6: Charger = {
   // wrong guess shows the real number on the page, to be reported.
   // Writing: the owner's call, before any DX6 was connected, for the firmware it was tried with on the DX8 and DX12.
   // Another firmware, ID or block size is not written to.
-  usb: { id: 0xa5, write: [1109], stop: [], start: [] },
+  usb: { id: 0xa5, write: [1109], stop: [1109], start: [1109], startUntried: true },
   fields: {
     cells: { ...cells(6), types: { Pb: { min: 0, max: 12, options: DX12_PB_CELLS.slice(0, 13) } } },
     charge_current_A: { max: 32 },
@@ -125,8 +126,9 @@ export const S6: Charger = {
   // From captures (firmware 2103, no battery) of a charger with ID 162, the number an S6 backup starts with. Its
   // setup, list and memories matched that backup. It refused channel 2, and its cell registers past the 6th held 3904.
   // The owner read the memories of a real one with the editor. Writing was switched on, and the S6 listed as
-  // supported, by the owner's call before writing or restoring was tried on it.
-  usb: { id: 0xa2, write: [2103], stop: [], start: [], channels: 1, cells: 6, systemBytes: 156 },
+  // supported, by the owner's call before writing or restoring was tried on it. Stop and start followed the same way,
+  // as the DX8 does them. `startBy` is not known, so only a memory in the same slot as its place is started.
+  usb: { id: 0xa2, write: [2103], stop: [2103], start: [2103], startUntried: true, channels: 1, cells: 6, systemBytes: 156 },
   gaps: [], // its Pb menu has not been checked
   setupGaps: ['Charge power limit', 'Discharge power limit', 'Anti-sparking of output port'].map((label) => ({ where: 'Output power', label })),
   fields: {

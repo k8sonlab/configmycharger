@@ -117,6 +117,11 @@ const chargerOf = (deviceId: number): Charger | undefined => CHARGERS.find((c) =
 
 export const channelsOf = (deviceId: number): 1 | 2 => chargerOf(deviceId)?.usb?.channels ?? 2;
 
+/** Stop and start were switched on for this model without a try on a real one. */
+export const startUntried = (deviceId: number) => chargerOf(deviceId)?.usb?.startUntried ?? false;
+
+const hasChannel = (deviceId: number, channel: number) => channel === 1 || (channel === 2 && channelsOf(deviceId) === 2);
+
 /** The sizes of a model's setup and list blocks. A list has room for as many memories as the model holds. */
 function layoutOf(deviceId: number): { system: number; list: number } {
   const charger = chargerOf(deviceId);
@@ -524,7 +529,9 @@ export class UsbCharger {
       for (const end = Date.now() + this.settleMs + 1000 + 3 * this.timeoutMs; this.busy && Date.now() < end;) await pause(20);
     } finally { this.waiting--; }
     return this.alone(async () => {
-      if (!this.mayUse(canStop, await this.info())) throw new Error('Stopping over USB is not supported for this charger or its firmware yet');
+      const info = await this.info();
+      if (!this.mayUse(canStop, info)) throw new Error('Stopping over USB is not supported for this charger or its firmware yet');
+      if (!hasChannel(info.deviceId, channel)) throw new Error(`There is no channel ${channel}`);
       let now = await this.channel(channel);
       // A start that was just given may not show yet.
       for (const end = Date.now() + this.settleMs / 2; starting && isReady(now) && Date.now() < end; now = await this.channel(channel)) await pause(Math.min(100, this.settleMs));
@@ -570,6 +577,7 @@ export class UsbCharger {
       await this.alone(async () => {
         const info = await this.info();
         if (!this.mayUse(canStart, info)) throw new Error('Starting over USB is not supported for this charger or its firmware yet');
+        if (!hasChannel(info.deviceId, channel)) throw new Error(`There is no channel ${channel}`);
         const position = listed(list).indexOf(slot);
         if (position < 0) throw new Error('This memory is not in the list');
         const problem = startNumberProblem(info.deviceId, slot, position);
@@ -622,7 +630,9 @@ export class UsbCharger {
     if (channel !== 1 && channel !== 2) throw new Error(`There is no channel ${channel}`);
     const stops = this.stops[channel]!;
     return this.alone(async () => {
-      if (!this.mayUse(canStart, await this.info())) throw new Error('Answering over USB is not supported for this charger or its firmware yet');
+      const info = await this.info();
+      if (!this.mayUse(canStart, info)) throw new Error('Answering over USB is not supported for this charger or its firmware yet');
+      if (!hasChannel(info.deviceId, channel)) throw new Error(`There is no channel ${channel}`);
       await this.write(SELECT_CHANNEL, [channel - 1]);
       const [is] = await this.read(READ_HOLDING, SELECT_CHANNEL, 1);
       if (is !== channel - 1) throw new Error(`The charger did not select channel ${channel}`);
@@ -672,7 +682,9 @@ export class UsbCharger {
     let ordered = false;
     try {
       await this.alone(async () => {
-        if (!this.mayUse(canStart, await this.info())) throw new Error('Changing the current is not supported for this charger or its firmware yet');
+        const info = await this.info();
+        if (!this.mayUse(canStart, info)) throw new Error('Changing the current is not supported for this charger or its firmware yet');
+        if (!hasChannel(info.deviceId, channel)) throw new Error(`There is no channel ${channel}`);
         if (output) {
           const c = await this.channel(channel);
           if (isReady(c) || isOpen(c) || hasFinished(c) || hasFailed(c) || c.currentA === 0) throw new Error(`Channel ${channel} gives no output`);

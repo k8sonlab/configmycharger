@@ -47,8 +47,8 @@ npm run build    # static site in dist/, can be served from any web host
 |---|---|
 | DX8 and DX12, firmware 1.19 | read and write |
 | DX8 and DX12, other firmware | read only |
-| S6, firmware 2.13 | read and write, no start or stop (writing not tried on a real one) |
-| DX6, firmware 1.19 | read and write, no start or stop (under testing, none connected yet) |
+| S6, firmware 2.13 | read, write, start and stop (only reading tried on a real one) |
+| DX6, firmware 1.19 | read, write, start and stop (under testing, none connected yet) |
 | S6 and DX6, other firmware | read only |
 | All others | not yet |
 
@@ -65,7 +65,7 @@ With the firmware listed above as read and write you can also:
   the meantime, and reads every memory back to compare it. "Undo last write" puts the old version back while the page
   stays open. Built-in memories cannot be edited.
 - write the charger setup, for the settings the editor knows.
-- on a DX8 or DX12, start a charge, storage or discharge with a lithium memory, stop a channel, clear its results and answer the
+- start a charge, storage or discharge with a lithium memory, stop a channel, clear its results and answer the
   charger's questions, on the Live tab.
 
 Tried on a charger: writing memories on a DX8 and DX12; writing one setup value on each; moving a memory on a DX12;
