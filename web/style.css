@@ -180,6 +180,7 @@ legend:not(.visually-hidden) { font-weight: 600; padding: 0 0 .3rem; }
 .meter dd { margin: 0; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .meter.main { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .meter.main dd { font-size: 1.7rem; font-weight: 600; line-height: 1.2; }
+.meter.main dd small { display: block; color: var(--soft); font-size: .85rem; font-weight: 400; }
 table.cells { width: calc(100% - 1.2rem); margin: .3rem .6rem; font-variant-numeric: tabular-nums; }
 .cells th, .cells td, .cells td:last-child { padding: .3rem .6rem .3rem 0; font-weight: 400; white-space: nowrap; }
 .cells thead th, .cells tfoot th { color: var(--soft); font-size: .85rem; }

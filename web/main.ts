@@ -85,10 +85,12 @@ const graphShown = [true, true]; // the checkbox of each channel; a hidden graph
 
 /** The run whose limits can be changed: started from here, or named by the person. */
 interface Picked { slot: number; kind: RunKind; cells: number /* counted at a start from here, else 0 */; named: boolean /* by the person */ }
+/** What a run that was started from here uses. The charger does not report it. */
+interface Job { name: string; program: Program; cells: number; targetMV: number /* per cell */; chargeA: number; dischargeA: number }
 interface Amps extends ModifyPlan { note: string /* about the last change; the form is drawn anew with the page */ }
 
 /** What the Live tab knows of a channel. `busy`: an order was given and its result is awaited. */
-interface LiveChannel { picked?: Picked | undefined; amps?: Amps | undefined; seen: Seen | null; busy: 'start' | 'stop' | 'clear' | 'amps' | null; problem: string; now: ChannelStatus | null; job: string /* what was started from here */; cells: string /* set in its memory */; reply: string /* to the last question */; errorTold?: boolean /* an alert for an error, since the last order */ }
+interface LiveChannel { picked?: Picked | undefined; amps?: Amps | undefined; seen: Seen | null; busy: 'start' | 'stop' | 'clear' | 'amps' | null; problem: string; now: ChannelStatus | null; job: Job | null /* the run started from here */; cells: string /* set in its memory */; reply: string /* to the last question */; errorTold?: boolean /* an alert for an error, since the last order */ }
 interface Connection {
   usb: UsbCharger;
   bridge?: Bridge; // through a bridge, not a cable
@@ -313,7 +315,7 @@ async function connect(open: Opener, bridge?: Bridge): Promise<void> {
     const usb = bridge ? new UsbCharger(link, BRIDGE_TIMEOUT_MS) : new UsbCharger(link);
     usb.trial = TRIAL;
     usb.log = logUsb;
-    mine = { usb, bridge, channels: [1, 2].map(() => ({ seen: null, busy: null, problem: '', now: null, job: '', cells: '', reply: '' })), close: () => link.close() };
+    mine = { usb, bridge, channels: [1, 2].map(() => ({ seen: null, busy: null, problem: '', now: null, job: null, cells: '', reply: '' })), close: () => link.close() };
     connection = mine;
     links++;
     // Only reads: the charger may be in use on its own screen. Reading the memories selects each one, so that waits for a click.
@@ -615,6 +617,8 @@ async function changeAmps(index: number, amperes: string, volts: string): Promis
     const onlyVolts = to === amps.now;
     amps.now = to;
     amps.mv = toMV;
+    if (own.job && amps.direction === 'charge') own.job.chargeA = to;
+    if (own.job && amps.direction === 'discharge') { own.job.dischargeA = to; own.job.targetMV = toMV; }
     // A Stop pressed meanwhile has taken over, and there is nothing left to say about the current.
     if (own.busy !== 'amps') say('');
     else {
@@ -665,6 +669,8 @@ function showChannel(mine: Connection, index: number, c: ChannelStatus): void {
   if (ended === 'error') alertPerson('error', `CH-${n} stopped with an error`, `${errorText(c.error) || `Error ${c.error}`}. Check the charger.`, `channel-${n}`);
   own.seen = follow(own.seen, c, now);
   own.now = c;
+  // A run that starts again without the page was started on the charger, maybe with another memory.
+  if (!own.busy && (before === 'stopped' || before === 'finished') && (own.seen.state === 'running' || own.seen.state === 'starting')) own.job = null;
   recordings[index] = addSample(recordings[index]!, c, now, links);
   // Forgotten also while the Live tab is not shown: the next charge may be one that was started on the charger.
   // A charge that ended in an error still reads as running.
@@ -673,10 +679,10 @@ function showChannel(mine: Connection, index: number, c: ChannelStatus): void {
   const state = own.seen.state;
   if (!own.busy && (own.problem.includes(' may ') ? state === 'ready' || (state === 'stopped' && before !== 'stopped') : state === 'running')) own.problem = '';
   if (!document.getElementById(`values-${n}`)) return;
-  const item = (label: string, value: string) => el('div', {}, el('dt', {}, label), el('dd', {}, value));
+  const item = (label: string, value: string, set = '') => el('div', {}, el('dt', {}, label), el('dd', {}, value, set && el('small', {}, set)));
   const cells = c.cellsMV;
   const ran = own.seen.state !== 'ready'; // before that, these are left from the last run
-  if (!ran && !own.busy) own.job = own.cells = '';
+  if (!ran && !own.busy) { own.job = null; own.cells = ''; }
   showAmps(own, n, c);
   byId(`state-${n}`).textContent = own.busy === 'stop' ? 'Stopping\u2026' : stateText(own.seen, c);
   // Names only. A number the page has no name for is shown, to report it: the badge holds it for a status, unless
@@ -688,10 +694,17 @@ function showChannel(mine: Connection, index: number, c: ChannelStatus): void {
   finished.hidden = own.seen.state !== 'finished';
   const end = finished.hidden ? '' : `CH-${n} finished: ${c.capacityMAh} mAh in ${timeText(c.timeS)}.${cells.length > 1 ? ` The cells differ by ${spread(cells)} mV.` : ''} Clear the results to use it again.`;
   if (finished.textContent !== end) finished.textContent = end;
-  byId(`job-${n}`).textContent = own.job;
-  byId(`job-${n}`).hidden = !own.job;
+  const job = own.job;
+  // A program screen that is only open on the charger has no run to tell about.
+  const told = job ? `Memory: ${job.name}. Program: ${PROGRAM_NAME[job.program]}, ${job.cells}S to ${(job.targetMV / 1000).toFixed(2)} V per cell.`
+    : ['running', 'stopped', 'finished'].includes(own.seen.state) ? 'Memory and program unknown. The charger does not report them over USB, so they show only for a run started from this page.' : '';
+  if (byId(`job-${n}`).textContent !== told) byId(`job-${n}`).textContent = told;
+  byId(`job-${n}`).hidden = !told;
+  // A storage charges or discharges: the current tells which, and before it flows the voltage does.
+  const down = !!job && (c.currentA !== 0 ? c.currentA < 0 : job.program === 'discharge' || (job.program === 'storage' && c.outputV * 1000 > job.targetMV * job.cells));
   byId(`values-${n}`).replaceChildren(
-    el('dl', { class: 'meter main' }, item('Voltage', `${c.outputV.toFixed(2)} V`), item('Current', `${c.currentA.toFixed(2)} A`),
+    el('dl', { class: 'meter main' }, item('Voltage', `${c.outputV.toFixed(2)} V`, job ? `Target ${((job.targetMV * job.cells) / 1000).toFixed(2)} V` : ''),
+      item('Current', `${c.currentA.toFixed(2)} A`, job ? `Set ${(down ? job.dischargeA : job.chargeA).toFixed(2)} A` : ''),
       item('Capacity', `${ran ? c.capacityMAh : 0} mAh`), item('Time', timeText(ran ? c.timeS : 0))),
     el('dl', { class: 'meter' }, item('Power', `${(ran ? c.powerW : 0).toFixed(2)} W`), item('Input', `${c.inputV.toFixed(2)} V`),
       item('Charger', `${c.internalC.toFixed(1)} \u00B0C`), c.externalC !== 0 && item('Sensor', `${c.externalC.toFixed(1)} \u00B0C`),
@@ -901,7 +914,7 @@ async function startNow(index: number, slot: number, program: Program, cells: nu
   own.busy = 'start';
   own.errorTold = false;
   own.problem = '';
-  own.job = `${getDisplayName(s.original, slot).name || '(no name)'}: ${plan.rows.filter(([label]) => /^(Program|Charge to|Bring to|Discharge to)$/.test(label)).map(([label, value]) => (label === 'Program' ? value : `to ${value}`)).join(' ')}`;
+  own.job = { name: getDisplayName(s.original, slot).name || '(no name)', program, cells: plan.cells, targetMV: plan.targetMV, chargeA: plan.limits.chargeA, dischargeA: plan.limits.dischargeA };
   own.cells = plan.counted ? `${plan.cells}S` : plan.rows.find(([label]) => label === 'Cells')?.[1] ?? '';
   own.picked = own.amps = undefined;
   const picked: Picked = { slot, kind: program, cells: plan.cells, named: false };
@@ -921,7 +934,7 @@ async function startNow(index: number, slot: number, program: Program, cells: nu
   const asked = own.busy !== 'start'; // the person pressed Stop meanwhile
   if (own.busy === 'start') own.busy = null; // a stop that was asked for meanwhile ends by itself
   if (error) {
-    if (!(error instanceof StartError)) own.job = '';
+    if (!(error instanceof StartError)) own.job = null;
     if (error instanceof StartError && error.stopped) own.seen = { state: 'stopped', since: Date.now(), at: Date.now() };
     own.problem = !(error instanceof StartError) ? `Nothing was started. ${error.message}.`
       : error.stopped ? `CH-${n} was stopped again. ${error.message}.`
