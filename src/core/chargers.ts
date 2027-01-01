@@ -33,8 +33,8 @@ export interface Charger {
   // means in a start: its slot or its place in the list. While that is not known, only a memory where both are the same is started.
   // `readRunning`: the firmware that memories are read with while a channel runs. Tried on the DX8; the DX12 took it over from there.
   // `channels` and `cells`: for a model with one channel, and for one that reports something else than 0x8000 in the
-  // cell registers beyond its last cell.
-  usb?: { id: number; write: readonly number[]; stop: readonly number[]; start: readonly number[]; startBy?: 'slot' | 'position'; readRunning?: readonly number[]; channels?: 1; cells?: number } | undefined;
+  // cell registers beyond its last cell. `systemBytes`: where the setup block is not the DX8's size.
+  usb?: { id: number; write: readonly number[]; stop: readonly number[]; start: readonly number[]; startBy?: 'slot' | 'position'; readRunning?: readonly number[]; channels?: 1; cells?: number; systemBytes?: number } | undefined;
   fields: ChargerFields; // limits and choices that differ from the table in fields.ts
 }
 
@@ -121,9 +121,9 @@ export const S6: Charger = {
   fileSize: 0x3a00,
   maxMemories: 32, // 10 built-in + 22 custom
   system: S6_SYSTEM,
-  // From one capture (firmware 2103, no battery) of a charger with ID 162, the number an S6 backup starts with. Live
-  // values only: it refused channel 2, and its cell registers past the 6th held 3904.
-  usb: { id: 0xa2, write: [], stop: [], start: [], channels: 1, cells: 6 },
+  // From captures (firmware 2103, no battery) of a charger with ID 162, the number an S6 backup starts with. Its
+  // setup, list and memories matched that backup. It refused channel 2, and its cell registers past the 6th held 3904.
+  usb: { id: 0xa2, write: [], stop: [], start: [], channels: 1, cells: 6, systemBytes: 156 },
   gaps: [], // its Pb menu has not been checked
   setupGaps: ['Charge power limit', 'Discharge power limit', 'Anti-sparking of output port'].map((label) => ({ where: 'Output power', label })),
   fields: {

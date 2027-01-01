@@ -7,7 +7,7 @@
 // change the current of one, and for a discharge the voltage it ends at. Every write goes through mayWrite(), which
 // knows no other addresses.
 
-import { FILE_SIZE, ORDER_OFFSET, RECORDS_OFFSET, RECORD_SIZE, MAX_MEMORIES, USER_MARKER, parseBak, validOrder, type Bak } from './bak.ts';
+import { FILE_SIZE, ORDER_OFFSET, RECORDS_OFFSET, RECORD_SIZE, MAX_MEMORIES, USER_MARKER, maxMemories, parseBak, validOrder, type Bak } from './bak.ts';
 import { CHARGERS, type Charger } from './chargers.ts';
 import { hasFailed, hasFinished, isAsking, isOpen, isReady } from './live.ts';
 import { PROGRAM_NUMBER, beyond, type Limits, type Program } from './start.ts';
@@ -117,8 +117,15 @@ const chargerOf = (deviceId: number): Charger | undefined => CHARGERS.find((c) =
 
 export const channelsOf = (deviceId: number): 1 | 2 => chargerOf(deviceId)?.usb?.channels ?? 2;
 
-/** Whether the setup and the memories have the sizes this program knows. */
-export const knownLayout = (c: { systemBytes: number; memoryBytes: number }) => c.systemBytes === SYSTEM_BYTES && c.memoryBytes === MEMORY_BYTES;
+/** The sizes of a model's setup and list blocks. A list has room for as many memories as the model holds. */
+function layoutOf(deviceId: number): { system: number; list: number } {
+  const charger = chargerOf(deviceId);
+  return { system: charger?.usb?.systemBytes ?? SYSTEM_BYTES, list: charger ? 2 + maxMemories(charger) : ORDER_BYTES };
+}
+
+/** Whether the setup and the memories have the sizes this program knows for the model. */
+export const knownLayout = (c: { deviceId: number; systemBytes: number; memoryBytes: number }) =>
+  c.systemBytes === layoutOf(c.deviceId).system && c.memoryBytes === MEMORY_BYTES;
 
 /** 1109 is shown as 1.19 on the charger. */
 export const firmwareText = (v: number) => `${Math.floor(v / 1000)}.${Math.floor((v % 1000) / 100)}${v % 100}`;
@@ -215,7 +222,8 @@ export class ChannelInUseError extends Error {
 /** The slots in a list block, in display order. Throws when it cannot be a list. */
 function listed(list: Uint8Array): number[] {
   const slots = Array.from(list.subarray(2, 2 + list[0]!));
-  if (list.length !== ORDER_BYTES || list[0]! < 1 || list[0]! > MAX_MEMORIES || !validOrder(slots)) {
+  const most = list.length - 2;
+  if (!CHARGERS.some((c) => c.usb && 2 + maxMemories(c) === list.length) || list[0]! < 1 || list[0]! > most || !validOrder(slots) || slots.some((s) => s >= most)) {
     throw new Error('The memory list is damaged');
   }
   return slots;
@@ -765,19 +773,25 @@ export class UsbCharger {
     }
     if (!running || !this.mayUse(canReadRunning, info)) await this.assertIdle();
     const stops = String(this.stops);
-    let last = [await this.channel(1), await this.channel(2)];
+    const channels = async () => {
+      const out: ChannelStatus[] = [];
+      for (let n = 1; n <= channelsOf(info.deviceId); n++) out.push(await this.channel(n));
+      return out;
+    };
+    let last = await channels();
     const watch = async () => {
       if (String(this.stops) !== stops) throw new Error('Stop was pressed');
       if (last.every(isReady)) return;
-      const now = [await this.channel(1), await this.channel(2)];
+      const now = await channels();
       const i = now.findIndex((c, k) => disturbed(last[k]!, c));
       if (i >= 0) { odd.push(i + 1); throw new Error(`CH-${i + 1} changed while the memories were read`); }
       last = now;
     };
-    const system = await this.readBytes(SYSTEM, SYSTEM_BYTES);
-    const order = await this.readBytes(ORDER, ORDER_BYTES);
+    const layout = layoutOf(info.deviceId);
+    const system = await this.readBytes(SYSTEM, layout.system);
+    const order = await this.readBytes(ORDER, layout.list);
     const count = order[0]!;
-    if (count > MAX_MEMORIES) throw new Error(`The charger reports ${count} memories, more than it can hold`);
+    if (count > layout.list - 2) throw new Error(`The charger reports ${count} memories, more than it can hold`);
     const [selected] = await this.read(READ_HOLDING, SELECT_MEMORY, 1);
     const slots = listed(order).sort((a, b) => a - b);
     const memories = Array.from({ length: slots.at(-1)! + 1 }, (): Uint8Array | null => null);
@@ -989,7 +1003,7 @@ export const modelOf = (s: UsbSnapshot) => chargerOf(s.deviceId)?.name ?? 'Unkno
  * the header cannot be read over USB and stays 0xFF, so the editor treats it as view only.
  */
 export function snapshotToBak(s: UsbSnapshot): Bak {
-  const bytes = new Uint8Array(FILE_SIZE).fill(0xff);
+  const bytes = new Uint8Array(chargerOf(s.deviceId)?.fileSize ?? FILE_SIZE).fill(0xff);
   bytes.set(s.system, SYSTEM_OFFSET);
   bytes.set(s.order, ORDER_OFFSET);
   s.memories.forEach((m, slot) => { if (m) bytes.set(m, RECORDS_OFFSET + slot * RECORD_SIZE); });
@@ -1031,7 +1045,7 @@ export function importSnapshot(text: string): UsbSnapshot {
   if (!Array.isArray(d['memories']) || d['memories'].length > MAX_MEMORIES) throw new Error('The backup is damaged: memories');
   const s: UsbSnapshot = {
     deviceId: num('deviceId'), firmware: num('firmware'), hardware: num('hardware'),
-    system: fromHex(d['system'], SYSTEM_BYTES, 'system'), order: fromHex(d['order'], ORDER_BYTES, 'order'),
+    system: fromHex(d['system'], layoutOf(num('deviceId')).system, 'system'), order: fromHex(d['order'], layoutOf(num('deviceId')).list, 'order'),
     memories: d['memories'].map((m, i) => (m === null ? null : fromHex(m, MEMORY_BYTES, `memory ${i}`))),
   };
   if (!chargerOf(s.deviceId)) throw new Error('This USB backup is from a charger this editor does not know');

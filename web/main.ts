@@ -248,9 +248,8 @@ async function readWatched(): Promise<void> {
 function watchView(info: UsbInfo): HTMLElement {
   return el('div', { class: 'watch' },
     el('p', {}, `${info.model}, firmware ${firmwareText(info.firmware)}. Connected. Only live values are read, and nothing on the charger is changed until you use a button here.`),
-    el('p', { class: 'hint' }, knownLayout(info)
-      ? `Read the memories to edit them or to start one. This selects each memory on the charger for a moment, so leave the charger's screen and buttons alone until it is done. ${readsRunning(info) ? 'If a channel is running, it is stopped when reading disturbs it.' : 'Both channels must be ready.'}`
-      : `Live values of the ${info.model} are under testing, so check them against the charger\u2019s screen. Its memories cannot be read over USB yet: open a backup file for those.`),
+    !!CHARGERS.find((c) => c.name === info.model)?.untried && el('p', { class: 'hint' }, `USB with the ${info.model} is under testing, so check what you see against the charger\u2019s screen.`),
+    knownLayout(info) && el('p', { class: 'hint' }, `Read the memories to ${canWrite(info) ? 'edit them or to start one' : 'look at them'}. This selects each memory on the charger for a moment, so leave the charger's screen and buttons alone until it is done. ${readsRunning(info) ? 'If a channel is running, it is stopped when reading disturbs it.' : channelsOf(info.deviceId) === 1 ? 'The channel must be ready.' : 'Both channels must be ready.'}`),
     liveView(),
     el('div', { class: 'buttons' },
       knownLayout(info) && el('button', { type: 'button', id: 'read-memories', class: 'primary', disabled: true, onclick: () => void readWatched() }, 'Read the memories'),
