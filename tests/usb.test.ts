@@ -1439,3 +1439,15 @@ test('USB: the numbering test orders nothing for a changed memory or after Stop,
   const s = await full.usb.pull();
   assert.equal(await full.usb.testNumbering({ list: s.order, ...full.pair, memories: [s.memories[full.pair.slot]!, s.memories[full.pair.other]!] }), 'slot');
 });
+
+test('USB: on a DX6 the numbering test waits for CH-2 to be idle', async () => {
+  const fake = new FakeCharger();
+  fake.input.set(0, 0xa5).set(7, 1109);
+  fake.onStart = 'no battery';
+  const usb = new UsbCharger(fake, 200, 10);
+  const s = await usb.pull();
+  const pair = { slot: 1, other: 0 };
+  fake.input.set(0x237, 7); // CH-2 runs
+  await assert.rejects(usb.testNumbering({ list: s.order, ...pair, memories: [s.memories[pair.slot]!, s.memories[pair.other]!] }), /CH-2 is not ready/);
+  assert.deepEqual(fake.started, []);
+});

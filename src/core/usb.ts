@@ -620,7 +620,9 @@ export class UsbCharger {
    * `slot` and `other` (the memory at place `slot`) must both be lithium ones, which put nothing out without a battery.
    */
   async testNumbering({ list, slot, other, memories }: { list: Uint8Array; slot: number; other: number; memories: [Uint8Array, Uint8Array] }): Promise<'slot' | 'position' | null> {
+    let second = false; // a DX6 has a CH-2, which must be idle as well
     const empty = async () => {
+      if (second && !isReady(await this.channel(2))) throw new Error('CH-2 is not ready');
       const c = await this.channel(1);
       if (!isReady(c)) throw new Error('CH-1 is not ready');
       if (c.outputV > 0.5 || c.cellsMV.length) throw new Error('A battery is connected. Disconnect both its leads first');
@@ -638,6 +640,7 @@ export class UsbCharger {
         const info = await this.info();
         if (!this.mayUse(canStart, info) || !startUntried(info.deviceId)) throw new Error('This test is not for this charger or its firmware');
         if (listed(list)[slot] !== other || slot === other) throw new Error('These two memories cannot tell the numbering');
+        second = hasChannel(info.deviceId, 2);
         await empty();
         await this.assertList(chargerOf(info.deviceId)!, list);
         for (const [i, n] of [other, slot].entries()) {
