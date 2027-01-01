@@ -50,7 +50,13 @@ test('USB: nothing is written while a channel is in use', async () => {
 test('USB: a DX6 is read and never written to', async () => {
   const dx6 = new FakeCharger();
   dx6.input.set(0, 0xa5);
-  assert.equal((await new UsbCharger(dx6).info()).model, 'DX6');
+  dx6.selected = 2;
+  const snapshot = await new UsbCharger(dx6).pull();
+  const bak = snapshotToBak(snapshot);
+  assert.equal(bak.charger.id, 'DX6');
+  assert.equal(listRecords(bak)[1]!.name, 'LiPo_test');
+  assert.deepEqual(dx6.writes, [[0x8001, 0], [0x8001, 1], [0x8001, 2], [0x8001, 2]]);
+  assert.equal(dx6.selected, 2);
   const id = { deviceId: 0xa5, firmware: 1109 };
   assert.deepEqual([canWrite(id), canStop(id), canStart(id)], [false, false, false]);
 });

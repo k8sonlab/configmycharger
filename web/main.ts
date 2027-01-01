@@ -11,7 +11,7 @@ import { MAX_MEMORIES, NAME_END, NAME_MAX, NAME_OFFSET, addMemory, deleteMemory,
 import { applyJson, exportJson } from '../src/core/json.ts';
 import { convert, planConversion } from '../src/core/convert.ts';
 import { formatSystem, getSystem, systemProblem, systemSize, type SystemField } from '../src/core/system.ts';
-import { CHARGERS, type Charger } from '../src/core/chargers.ts';
+import { CHARGERS, type Charger, detectCharger, headerMatches } from '../src/core/chargers.ts';
 import { dx8Defaults } from './defaults/dx8.ts';
 import { reordering, startReorder } from './reorder.ts';
 import { setUpTheme } from './theme.ts';
@@ -134,10 +134,13 @@ async function openFile(file: File): Promise<void> {
   if (session && hasUnsaved() && !confirm('Discard your unsaved changes and open another file?')) return;
   const request = ++openRequest;
   notice(null);
+  let unknownNumber: number | undefined; // of a file that may be a backup of a model not known here
   try {
     if (file.size > 1_000_000) throw new Error('This file is too large to be a DX8 backup.');
     const bytes = new Uint8Array(await file.arrayBuffer());
     if (request !== openRequest) return;
+    const named = detectCharger(bytes);
+    if (bytes.length >= 0x200 && named.match.model === undefined && !headerMatches(named, bytes)) unknownNumber = bytes[0]! | (bytes[1]! << 8);
     const original = parseBak(bytes);
     const problems = layoutProblems(original);
     if (problems.length) throw new Error(problems.join(' '));
@@ -153,12 +156,14 @@ async function openFile(file: File): Promise<void> {
     }
     if (session.readOnly) {
       if (bak.charger.viewOnly) notice(`View only: this ${bak.charger.name} backup is from a firmware this tool has not seen, so editing is switched off.`);
-      // The first two bytes are the model's number.
-      else notice(`View only: this file has a header this tool does not know (model number ${bytes[0]! | (bytes[1]! << 8)}). It may come from another model or firmware, so editing is switched off. ${REPORT}`, reportLink());
+      else notice(`View only: this file has a header this tool does not know (model number ${unknownNumber}). It may come from another model or firmware, so editing is switched off. ${REPORT}`, reportLink());
     }
   } catch (e) {
     if (request !== openRequest) return;
-    notice(`Could not open ${file.name}. ${(e as Error).message} The file was not changed.`);
+    const failed = `Could not open ${file.name}. ${(e as Error).message} The file was not changed.`;
+    // The first two bytes are the model's number.
+    if (unknownNumber === undefined) notice(failed);
+    else notice(`${failed} Its model number is ${unknownNumber}. ${REPORT}`, reportLink());
   }
   render();
 }
