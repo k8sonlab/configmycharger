@@ -96,7 +96,7 @@ describe('every page', () => {
   test('the manual lists the settings the editor knows', async () => {
     const v = await visit();
     await v.page.goto(`${SITE}/manual.html`);
-    for (const id of ['voltages', 'memory', 'setup']) assert.ok(await v.page.locator(`#${id} table`).count() > 0, id);
+    for (const id of ['voltages', 'memory', 'setup', 's6']) assert.ok(await v.page.locator(`#${id} table`).count() > 0, id);
     await end(v);
   });
 
