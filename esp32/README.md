@@ -144,6 +144,8 @@ The protocol is at the top of `main/ble.c`.
 Reading selects each memory on the charger in turn. That most likely froze one DX8 whose screen was in use, so it happens
 only when you ask: a short press of **BOOT**, or the button on the page. Both channels must be ready, and reading stops
 when one is started. The memory that was selected is then not selected again, so check which one the charger shows.
+`setup`, `memories` and `memory/SLOT` are sent only when they differ from what the bridge sent before, so the first read
+after a restart sends them all, and a later one only what changed. Each read ends with `memories_read` on `events`.
 "Also read the memories when a charger is plugged in" on the page makes it automatic.
 
 When a channel cannot be read five times in a row, both are told as `offline`.

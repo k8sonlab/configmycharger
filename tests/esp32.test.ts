@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { OUTPUT, generate } from '../scripts/esp32-fields.ts';
 import { UsbCharger, listWith } from '../src/core/usb.ts';
-import { batteryType, getDisplayName, getField, parseBak } from '../src/core/bak.ts';
+import { batteryType, getDisplayName, getField, parseBak, recordOffset } from '../src/core/bak.ts';
 import { DX8 } from '../src/core/chargers.ts';
 import { FIELDS, appliesTo, fieldFor, findOption } from '../src/core/fields.ts';
 import { DX8_SYSTEM, getSystem } from '../src/core/system.ts';
@@ -173,6 +173,26 @@ test('the bridge reads the memories as the web editor does, and only selects the
   assert.equal(last(messages, 'memory/63'), '', 'a free slot is cleared');
   assert.ok(charger.writes.every(([address]) => address === 0x8001), 'only the memory selection is written');
   assert.equal(charger.selected, 2, 'the selection is put back');
+}));
+
+test('a second read of the memories sends only what changed', { skip }, () => withBridge(async (charger, run) => {
+  const kept = (messages: Message[]) => messages.map((m) => m.topic).filter((t) => t === 'setup' || t.startsWith('memor'));
+  await run('attach');
+  const first = await run('memories');
+  assert.ok(first.ok, last(first.messages, 'events'));
+  assert.equal(kept(first.messages).length, 2 + 64);
+
+  const again = await run('memories');
+  assert.ok(again.ok, last(again.messages, 'events'));
+  assert.deepEqual(kept(again.messages), []);
+  assert.equal(json(again.messages, 'events').type, 'memories_read');
+
+  // A renamed memory goes out again, with the list that holds its name. The name is at byte 2.
+  const slot = parseBak(charger.bak, DX8).order[0]!;
+  const record = recordOffset(slot);
+  charger.bak.set([90, 90, 0], record + 2);
+  const changed = await run('memories');
+  assert.deepEqual(kept(changed.messages), [`memory/${slot}`, 'memories']);
 }));
 
 test('the bridge leaves the memories alone while a channel is in use', { skip }, () => withBridge(async (charger, run) => {
