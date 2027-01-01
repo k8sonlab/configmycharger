@@ -45,7 +45,7 @@ export function parseBak(input: Uint8Array, charger?: Charger): Bak {
   const size = model.fileSize ?? FILE_SIZE;
   if (bytes.length !== size) warnings.push(`Unexpected file size ${bytes.length} (expected ${size}). Layout may differ.`);
   const recordCount = bytes[ORDER_OFFSET]!;
-  if (recordCount > MAX_MEMORIES) throw new Error(`Record count ${recordCount} exceeds ${MAX_MEMORIES}`);
+  if (recordCount > maxMemories(model)) throw new Error(`Record count ${recordCount} exceeds ${maxMemories(model)}`);
   if (RECORDS_OFFSET + recordCount * RECORD_SIZE > bytes.length) {
     throw new Error('Record area runs past end of file');
   }

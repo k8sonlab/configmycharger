@@ -225,6 +225,17 @@ test('an S6 is told by its header: a shorter file, 32 memories, 6 cells, 40 A an
   assert.deepEqual(unexpectedChanges(parseBak(bytes), bak), []);
 });
 
+test('an S6 file that lists more than 32 memories, or one beyond its end, is refused', () => {
+  const bytes = syntheticBak().slice(0, 0x3a00);
+  bytes.set([0xa2, 0x00, 0x01, 0x00, 0x01, 0x00]);
+  const many = Uint8Array.from(bytes);
+  many[0x0a00] = 33;
+  assert.throws(() => parseBak(many), /exceeds 32/);
+  const past = Uint8Array.from(bytes);
+  past[0x0a02] = 40; // the file has room for slots 0 to 39
+  assert.match(layoutProblems(parseBak(past)).join(), /beyond the end/);
+});
+
 test('the S6 charger setup sits two bytes below the DX8 places, and holds nothing it does not have', () => {
   const at = (key: string) => S6.system!.find((d) => d.key === key);
   assert.equal(at('fan_off_delay_min')!.offset, 0x208);

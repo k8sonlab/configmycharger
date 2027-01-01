@@ -18,6 +18,7 @@ export function layoutProblems(bak: Bak): string[] {
   if (!validOrder(bak.order)) return [...out, 'The list order table is damaged or has another layout.'];
   for (const s of bak.order) {
     const o = RECORDS_OFFSET + s * RECORD_SIZE;
+    if (o + RECORD_SIZE > bak.bytes.length) { out.push(`Memory ${s} lies beyond the end of the file.`); break; }
     const marker = bak.bytes[o]! | (bak.bytes[o + 1]! << 8);
     if (marker !== 0 && marker !== USER_MARKER) { out.push(`Memory ${s} does not start with a known marker.`); break; }
     if (bak.bytes[o + BATTERY_TYPE_OFFSET]! >= bak.charger.types.length) { out.push(`Memory ${s} has an unknown battery type.`); break; }
