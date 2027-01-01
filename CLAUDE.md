@@ -1,8 +1,8 @@
 # iCharger backup editor — project brief for Claude Code
 
-Unofficial, reverse-engineered tool for Junsi iCharger backup files (`.bak`; DX8 and DX12, experimental DX6, 406 Duo and 4010 Duo):
+Unofficial, reverse-engineered tool for Junsi iCharger backup files (`.bak`; DX8, DX12 and S6, experimental DX6, 406 Duo and 4010 Duo):
 inspect, export battery memories to JSON or CSV, edit, convert between chargers, re-import into a NEW `.bak`, and diff two backups.
-A browser editor in `web/` uses the same core and also talks to a DX8 or DX12 over USB (WebHID). It is published to GitHub Pages; CI and release workflows are included. The web editor has no container or Helm chart (removed on purpose).
+A browser editor in `web/` uses the same core and also talks to a DX8, DX12 or S6 over USB (WebHID). It is published to GitHub Pages; CI and release workflows are included. The web editor has no container or Helm chart (removed on purpose).
 
 ## Ground rules
 - `src/core/` must stay free of Node-only APIs (no `fs`, no `process`) so the GUI can reuse it unchanged. File access belongs in `src/cli.ts`.

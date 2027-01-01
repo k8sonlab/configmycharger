@@ -7,12 +7,12 @@
 > [report back](https://github.com/k8sonlab/configmycharger/issues) what worked and what did not.
 
 Unofficial web editor and command line tool for the Junsi iCharger: it edits the battery memories in a `.bak`
-backup, and talks to a DX8 or DX12 over USB. Not affiliated with Junsi. The file formats and much of the USB
+backup, and talks to a DX8, DX12 or S6 over USB. Not affiliated with Junsi. The file formats and much of the USB
 interface were reverse-engineered, so treat this as beta software.
 
-**Supported:** DX8 and DX12.
+**Supported:** DX8, DX12 and S6. On an S6, reading the memories over USB was tried on a real one; restoring an edited file and writing over USB were not.
 
-**Under testing:** DX6, S6, 406 Duo and 4010 Duo. They can be edited, but no edited DX6, S6 or Duo file has been restored on a charger yet. No DX6 backup has been seen at all: its file is assumed to be laid out like the DX8's. Over USB a DX6 is read only, and none has been connected: its device ID is a guess. Memories can also be copied between all of these chargers, in any direction ("Convert to" in the editor, or `node src/cli.ts convert from.bak into.bak out.bak`).
+**Under testing:** DX6, 406 Duo and 4010 Duo. They can be edited, but no edited DX6 or Duo file has been restored on a charger yet. No DX6 backup has been seen at all: its file is assumed to be laid out like the DX8's. No DX6 has been connected over USB: its device ID is a guess, and writing to it is untried. Memories can also be copied between all of these chargers, in any direction ("Convert to" in the editor, or `node src/cli.ts convert from.bak into.bak out.bak`).
 
 **Planned:** 456 Duo, 458 Duo, 4512 Duo and X6. Each needs a backup from that charger to work from.
 
@@ -42,27 +42,30 @@ npm run dev      # local development
 npm run build    # static site in dist/, can be served from any web host
 ```
 
-## USB (DX8 and DX12)
+## USB (DX8, DX12 and S6)
 | Model | Over USB |
 |---|---|
 | DX8 and DX12, firmware 1.19 | read and write |
 | DX8 and DX12, other firmware | read only |
+| S6, firmware 2.13 | read and write, no start or stop (writing not tried on a real one) |
+| DX6, firmware 1.19 | read and write, no start or stop (under testing, none connected yet) |
+| S6 and DX6, other firmware | read only |
 | All others | not yet |
 
-Use Chrome or Edge on a computer. "Connect to a USB charger" first reads only the live values of both channels, so it
+Use Chrome or Edge on a computer. "Connect to a USB charger" first reads only the live values of each channel, so it
 is safe while the charger is in use. "Read the memories" then reads the memories and the charger setup. That selects
 each memory on the charger for a moment, so leave its screen and buttons alone until it is done. It needs both
 channels ready, except on a DX8 or DX12 with firmware 1.19, where it can be done while a channel runs. "Save USB
 backup" stores what was read; it opens again in the editor, but it is not a `.bak` and cannot be restored yet.
 
-With firmware 1.19 you can also:
+With the firmware listed above as read and write you can also:
 
 - add memories, edit your own, move them in the list or delete your own ("Review and write"). The page offers a USB
   backup before the first write, refuses while a channel is in use or when the memory was changed on the charger in
   the meantime, and reads every memory back to compare it. "Undo last write" puts the old version back while the page
   stays open. Built-in memories cannot be edited.
 - write the charger setup, for the settings the editor knows.
-- start a charge, storage or discharge with a lithium memory, stop a channel, clear its results and answer the
+- on a DX8 or DX12, start a charge, storage or discharge with a lithium memory, stop a channel, clear its results and answer the
   charger's questions, on the Live tab.
 
 Tried on a charger: writing memories on a DX8 and DX12; writing one setup value on each; moving a memory on a DX12;

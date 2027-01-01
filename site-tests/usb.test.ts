@@ -501,7 +501,7 @@ test('an S6 shows one channel', async () => {
   for (let r = 0x111; r < 0x11b; r++) fake.input.set(r, 3904);
   const v = await connect(fake);
   await v.page.locator('#link-state', { hasText: 'Connected' }).waitFor();
-  await v.page.getByText('USB with the S6 is under testing').waitFor();
+  assert.equal(await v.page.getByText('under testing').count(), 0);
   assert.equal(await v.page.locator('#live .channel').count(), 1);
   await v.page.getByText('The channel must be ready').waitFor();
   assert.equal(await v.page.locator('#no-cells-1').isVisible(), true);
