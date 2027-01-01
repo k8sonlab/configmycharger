@@ -20,7 +20,7 @@ interface were reverse-engineered, so treat this as beta software.
 screen before connecting a battery.** Only part of a DX8 file made by this tool has been checked this way, and no file on any other charger.
 
 ## Web editor
-Online at <https://configmycharger.app>. The **Guide** link on the page explains how to make and restore a
+Online at <https://configmycharger.app>. The **Help** link on the page explains how to make and restore a
 backup, how to use USB, and what to do when something fails (`web/help.html`).
 
 No backup at hand? "Demo with a DX8 file" opens a blank DX8 (the built-in memories and default settings) to look

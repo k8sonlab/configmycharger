@@ -42,7 +42,7 @@ const BRIDGE = 'Bridge My Charger';
 /** The name of the page that works on a charger or its backup. Pages write it as %MANAGE%. */
 const MANAGE = 'Manage charger';
 
-const PAGES = [['./', 'Home'], ['./help.html', 'Guide'], ['./manual.html', 'Manual'], ['./bridge.html', 'Bridge'], ['./downloads.html', 'Downloads']] as const;
+const PAGES = [['./', 'Home'], ['./bridge.html', 'Bridge'], ['./downloads.html', 'Downloads'], ['./help.html', 'Help']] as const;
 
 /** The Node-RED function, shown on the Bridge page and offered as a file from web/public. */
 const telegram = readFileSync(new URL('./web/public/telegram-function.js', import.meta.url), 'utf8').replace(/&/g, '&amp;').replace(/</g, '&lt;');

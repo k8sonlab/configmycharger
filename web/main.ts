@@ -2034,9 +2034,9 @@ function render(): void {
   const app = byId('app');
   const scroll = document.querySelector('.memories')?.scrollTop ?? 0;
   byId('actions').hidden = !s;
-  // Leaving the page would drop edits, the USB connection and recorded runs, so then the site's menu opens a new tab.
+  // Leaving the page would drop edits, the USB connection and recorded runs, so then the site's links open a new tab.
   const busy = !!s || !!connection || !!savedRuns();
-  for (const link of document.querySelectorAll<HTMLAnchorElement>('a.home, nav.site a, a.manage')) {
+  for (const link of document.querySelectorAll<HTMLAnchorElement>('a.home, nav.site a, a.manage, #help-link')) {
     link.target = busy ? '_blank' : '';
     link.rel = busy ? 'noopener' : '';
   }

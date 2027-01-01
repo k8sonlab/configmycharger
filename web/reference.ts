@@ -1,4 +1,4 @@
-// What web/manual.html shows for a chosen charger and battery type, made from the field tables and the charger
+// What the Manual tab of web/help.html shows for a chosen charger and battery type, made from the field tables and the charger
 // profiles, so that the manual lists what the editor knows and nothing else.
 
 import { FIELDS, TABS, VOLTAGES, appliesTo, fieldFor, formatValue, type BatteryType, type FieldDef } from '../src/core/fields.ts';
@@ -54,7 +54,7 @@ function memorySettings(charger: Charger, type: BatteryType): string {
       if (f.key === 'battery_type' || !appliesTo(f, type, charger)) return []; // the type is what was picked
       const def = fieldFor(f, type, charger);
       if (def.unmapped || def.tab !== tab) return [];
-      return [[def.section ? `${def.section}: ${def.label}` : def.label, values(def, charger, type)]];
+      return [[def.section ? `${def.section}: ${def.label}` : def.label, values(def, charger, type) + (def.writable ? '' : ' (shown only)')]];
     });
     return rows.length ? `<h3>${tab}</h3>\n${table(['Setting', 'Values'], rows)}` : '';
   }).join('\n');
