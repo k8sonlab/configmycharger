@@ -9,7 +9,7 @@ const MOVED = ['editor.html', 'icharger2mqtt.html', 'manual.html'];
 
 /** Every page of web/, so that a new one is checked without being listed here. */
 const PAGES = readdirSync(new URL('../web', import.meta.url)).filter((f) => f.endsWith('.html') && !MOVED.includes(f)).sort();
-const WITH_SITE_HEADER = ['index.html', 'help.html', 'bridge.html', 'downloads.html'];
+const WITH_SITE_HEADER = ['index.html', 'help.html', 'bridge.html', 'downloads.html', 'send.html'];
 
 before(startBrowser);
 after(stopBrowser);

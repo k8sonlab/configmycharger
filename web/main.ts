@@ -121,11 +121,10 @@ function notice(text: string | null, ...more: Node[]): void {
   n.replaceChildren(text ?? '', ...more);
 }
 
-const REPORT = 'Report this number to the team, with a .bak file, to add support.';
-/** Where to report a model that is not known. Reports are public, and a backup is not anonymous. */
+const REPORT = 'Send us a file from this charger, with this number, to add support.';
+/** Where to send a file of a model that is not known. The page says what such a file holds. */
 const reportLink = () => el('span', {}, ' ',
-  el('a', { href: 'https://github.com/k8sonlab/configmycharger/issues', target: '_blank', rel: 'noreferrer' }, 'Report it here'),
-  '. Reports are public, and a backup holds the charger\u2019s serial number and your memory names.');
+  el('a', { href: './send.html', target: '_blank', rel: 'noreferrer' }, 'How to send it'), '.');
 
 // ---------- opening and closing ----------
 let openRequest = 0; // only the latest open counts, and Close cancels it
@@ -1443,8 +1442,7 @@ function gapNote(s: Session, where: string): HTMLElement {
   const name = s.bak.charger.name;
   return el('p', { class: 'hint gap-note' },
     `Greyed settings are on the charger, but where a ${name} backup keeps them is not known yet. Own a ${name}? You can help: save a backup to the SD card, change one greyed setting ${where}, and save a second backup under another name. Note the old and new value. Do the same for each setting you can, one change per backup. Then `,
-    el('a', { href: 'https://github.com/k8sonlab/configmycharger/issues', target: '_blank', rel: 'noreferrer' }, 'open a report'),
-    '. Do not attach the backup there: reports are public, and a backup holds your memory names and may hold the charger\u2019s serial number. Ask in the report how to send it privately.');
+    el('a', { href: './send.html', target: '_blank', rel: 'noreferrer' }, 'send us the files'), '.');
 }
 
 function setupEditor(s: Session): HTMLElement {
@@ -2062,7 +2060,7 @@ function render(): void {
   byId('actions').hidden = !s;
   // Leaving the page would drop edits, the USB connection and recorded runs, so then the site's links open a new tab.
   const busy = !!s || !!connection || !!savedRuns();
-  for (const link of document.querySelectorAll<HTMLAnchorElement>('a.home, nav.site a, a.manage, #help-link')) {
+  for (const link of document.querySelectorAll<HTMLAnchorElement>('a.home, nav.site a, a.manage, #help-link, #send-link')) {
     link.target = busy ? '_blank' : '';
     link.rel = busy ? 'noopener' : '';
   }

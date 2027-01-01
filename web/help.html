@@ -212,7 +212,7 @@
         <dt>A restored value is wrong on the charger</dt>
         <dd>Do not connect a battery. Load your original backup again, and report it.</dd>
       </dl>
-      <p><a href="https://github.com/k8sonlab/configmycharger/issues" target="_blank" rel="noreferrer">Report a problem or what worked</a>, with your charger model and firmware. A backup file holds a serial number and your memory names, so do not attach it to a public report.</p>
+      <p><a href="./send.html">Send us a file</a> from your charger, or <a href="https://github.com/k8sonlab/configmycharger/issues" target="_blank" rel="noreferrer">report a problem or what worked</a>, with your charger model and firmware. A backup file holds a serial number and your memory names, so do not attach it to a public report.</p>
     </section>
   </div>
   <div id="bridge" class="help-tab">
@@ -274,7 +274,7 @@
           <tr><th scope="row">S6</th><td>Under testing</td><td>Live values only, under testing</td></tr>
         </tbody>
       </table>
-      <p>Under testing means that no edited file has been restored on that charger yet. No DX6 backup has been seen at all, and no DX6 has been connected over USB. An S6 shows its live values over USB, taken from one capture with no battery, so check them against its screen. A file from a charger or firmware the editor does not know opens view only. For a model it does not know, the page shows a number: report it to the team, with a <code>.bak</code> file, to add support.</p>
+      <p>Under testing means that no edited file has been restored on that charger yet. No DX6 backup has been seen at all, and no DX6 has been connected over USB. An S6 shows its live values over USB, taken from one capture with no battery, so check them against its screen. A file from a charger or firmware the editor does not know opens view only. For a model it does not know, the page shows a number. To add support, <a href="./send.html">send us a file from it</a> and give that number as the model.</p>
       <p>On a DX12, a memory whose <strong>Channel mode</strong> is Synchronous takes a charge and discharge current of up to 50 A, otherwise 30 A. Changing the mode back lowers a higher current to 30 A. A current above 30 A has not been tried on a DX12, from a file or over USB. Check it on the charger before you connect a battery.</p>
       <p>On a DX12 the regenerative discharge voltage limit goes from 2 to 50 V. The DX12 manual (V1.0.3) gives 36.5 V as the maximum, and a value above that has not been tried on a DX12, from a file or over USB. Check it on the charger before you discharge.</p>
       <p>Backup files work in any current browser. USB needs Chrome or Edge on a computer. It has not been tried on a phone, and it does not work on an iPhone. Without a cable, an ESP32 bridge can connect you <a href="#network">over your network</a> or <a href="#bluetooth">over Bluetooth</a>.</p>
@@ -292,7 +292,7 @@
     <section id="privacy">
       <h2>Your data</h2>
       <p>Files are read and changed in your browser and are never uploaded. The browser stores a copy of the site&rsquo;s own pages so that they open offline; your files and memories are not part of it. Over your network or Bluetooth, the password and what is read from and written to the charger go between your browser and your own bridge, and nowhere else. The browser remembers the bridge&rsquo;s address. When you open a backup file that holds the charger&rsquo;s serial number, it is shown at the top of the page, so cover it in a screenshot you share. The serial number is not kept when you use USB.</p>
-      <p>Visits to the published page are counted with <a href="https://www.goatcounter.com/help/privacy" target="_blank" rel="noreferrer">GoatCounter</a>, without cookies. It is told which view you opened (home, guide, manual, bridge, downloads, or the editor&rsquo;s start, memories, charger setup or live view) with the charger model it shows, the charger model when you open a backup or connect a charger, and the address of the site you came from. It is told nothing else about your file or charger: no memories, settings, file names or serial number. Like any web server it also sees your IP address and browser name. The page runs no script of theirs, and its security policy lets it contact only that counting address besides its own site. If your browser blocks the counter, the editor works the same.</p>
+      <p>Visits to the published page are counted with <a href="https://www.goatcounter.com/help/privacy" target="_blank" rel="noreferrer">GoatCounter</a>, without cookies. It is told which view you opened (home, guide, manual, bridge, downloads, sending a file, or the editor&rsquo;s start, memories, charger setup or live view) with the charger model it shows, the charger model when you open a backup or connect a charger, and the address of the site you came from. It is told nothing else about your file or charger: no memories, settings, file names or serial number. Like any web server it also sees your IP address and browser name. The page runs no script of theirs, and its security policy lets it contact only that counting address besides its own site. If your browser blocks the counter, the editor works the same.</p>
     </section>
   </div>
 </main>

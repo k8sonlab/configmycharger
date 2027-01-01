@@ -64,7 +64,7 @@ test('USB: a DX6 is read and never written to', async () => {
 test('USB: an unknown model or another layout is not pulled', async () => {
   const other = new FakeCharger();
   other.input.set(0, 0x40);
-  await assert.rejects(new UsbCharger(other).pull(), /ID 64\) is not known.*DX8, DX12, DX6, S6\. Report this number/);
+  await assert.rejects(new UsbCharger(other).pull(), /ID 64\) is not known.*DX8, DX12, DX6, S6\. Send us a file/);
   const layout = new FakeCharger();
   layout.input.set(10, 0xc4);
   await assert.rejects(new UsbCharger(layout).pull(), /another layout/);

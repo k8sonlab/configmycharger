@@ -293,8 +293,8 @@ describe('backup editor', () => {
     const bytes = syntheticBak();
     bytes.set([0x34, 0x12], 0);
     const v = await editor({ name: 'other.bak', bytes });
-    assert.match(await v.page.textContent('#notice') ?? '', /model number 4660\).*Report this number to the team, with a \.bak file, to add support\./);
-    assert.match(await v.page.getAttribute('#notice a', 'href') ?? '', /configmycharger\/issues$/);
+    assert.match(await v.page.textContent('#notice') ?? '', /model number 4660\).*Send us a file from this charger, with this number, to add support\./);
+    assert.match(await v.page.getAttribute('#notice a', 'href') ?? '', /send\.html$/);
     await end(v);
   });
 
@@ -304,7 +304,7 @@ describe('backup editor', () => {
     const v = await editor();
     await v.page.setInputFiles('#file', upload('new.bak', bytes));
     await v.page.locator('#notice:not([hidden])').waitFor();
-    assert.match(await v.page.textContent('#notice') ?? '', /Could not open new\.bak\..*model number is 4660\. Report this number/);
+    assert.match(await v.page.textContent('#notice') ?? '', /Could not open new\.bak\..*model number is 4660\. Send us a file/);
     assert.equal(await v.page.locator('.memories').count(), 0);
     await end(v);
   });
@@ -369,7 +369,7 @@ describe('settings not yet worked out', () => {
     const row = v.page.locator('.row.gap', { hasText: 'Channel mode' });
     assert.equal(await row.locator('input').isDisabled(), true);
     assert.equal(await row.locator('input').inputValue(), 'Not known yet');
-    assert.match(await v.page.locator('.gap-note').textContent() ?? '', /Do not attach the backup there/);
+    assert.match(await v.page.getAttribute('.gap-note a', 'href') ?? '', /send\.html$/);
     await end(v);
   });
 });
