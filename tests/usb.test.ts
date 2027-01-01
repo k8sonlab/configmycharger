@@ -1357,3 +1357,12 @@ test('USB start and stop: an S6 has one channel, and starts only a memory in the
   assert.deepEqual(f.started, ['0,2,0']);
   assert.equal((await usb.stopChannel(1)).currentA, 0);
 });
+
+test('USB: an S6 is read while it charges, and stopped if the reading disturbs it', async () => {
+  const busy = () => { const f = s6(); f.input.set(0x137, 7).set(0x104, 49); return f; };
+  assert.equal((await new UsbCharger(busy(), 20).pull(() => {}, true)).memories.length, 3);
+  const upset = busy();
+  const usb = new UsbCharger(upset, 200, 10);
+  await assert.rejects(usb.pull((done) => { if (done === 1) upset.input.set(0x104, 200); }, true), /CH-1 changed .* CH-1 was stopped/);
+  assert.equal((await usb.channel(1)).currentA, 0);
+});

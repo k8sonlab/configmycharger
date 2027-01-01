@@ -82,7 +82,7 @@ charger alone, and checks that both channels are still ready before each selecti
   Order 1 is refused outside `startChannel()`, order 2 outside `changeLimits()`, and order 8 outside `answerQuestion()`.
 - Writing needs a firmware listed under `usb.write` in the charger's profile, or a newer one.
 - A pull is refused unless both channels are ready and without current. After connecting to a charger that is in use, the person can
-  have them read all the same (`usb.readRunning`). Tried by the owner on one DX8 (firmware 1.19, 2026-12-24) during a charge, after which the other
+  have them read all the same (`usb.readRunning`). It is on for the DX6 and S6 too, at the owner's request and untried there, as is the stop that protects the run. Tried by the owner on one DX8 (firmware 1.19, 2026-12-24) during a charge, after which the other
   channel was started; switched on for the DX12 as well, but not tried there. It compares the running channel after each memory and stops it when its current jumps or turns. After connecting, the page reads only the
   info and live registers. Nothing is written, not even a memory selection, until the person asks for the memories or gives an order.
 - An answer is waited for 3 seconds. After a missing one nothing more is sent, so that a late reply is never taken for another one. Only reading tries again:
