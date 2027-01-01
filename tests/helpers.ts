@@ -39,6 +39,8 @@ export function syntheticDx12Bak(): Uint8Array {
 export function syntheticDuoBak(model = '4010DUO', build = model === '406DUO' ? 'Dec 12 2016 11:51:14' : 'Jul  9 2020 16:14:34'): Uint8Array {
   const b = syntheticBak();
   b.fill(0xff, 0, 0x200);
+  const version = build.startsWith('Dec') ? 2108 : 2109; // the firmware, 2.18 or 2.19
+  b.set([version & 0xff, version >> 8], 2);
   // The four charger setup values a Duo is read for.
   for (const [at, v] of [[0x202, 750], [0x204, 400], [0x206, 100], [0x20a, 2]] as const) { b[at] = v & 0xff; b[at + 1] = v >> 8; }
   for (let i = 0; i < model.length; i++) b[0x0e0a + i] = model.charCodeAt(i);

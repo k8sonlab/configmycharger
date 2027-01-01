@@ -45,18 +45,20 @@ npm run build    # static site in dist/, can be served from any web host
 ## USB (DX8, DX12 and S6)
 | Model | Over USB |
 |---|---|
-| DX8 and DX12, firmware 1.19 | read and write |
-| DX8 and DX12, other firmware | read only |
-| S6, firmware 2.13 | read and write, no start or stop (writing not tried on a real one) |
-| DX6, firmware 1.19 | read and write, no start or stop (under testing, none connected yet) |
-| S6 and DX6, other firmware | read only |
+| DX8 and DX12, firmware 1.19 or newer | read and write |
+| S6, firmware 2.13 or newer | read and write, no start or stop (writing not tried on a real one) |
+| DX6, firmware 1.19 or newer | read and write, no start or stop (under testing, none connected yet) |
+| DX8, DX12, S6 and DX6, older firmware | read only |
 | All others | not yet |
 
 Use Chrome or Edge on a computer. "Connect to a USB charger" first reads only the live values of each channel, so it
 is safe while the charger is in use. "Read the memories" then reads the memories and the charger setup. That selects
 each memory on the charger for a moment, so leave its screen and buttons alone until it is done. It needs both
-channels ready, except on a DX8 or DX12 with firmware 1.19, where it can be done while a channel runs. "Save USB
+channels ready, except on a DX8 or DX12 with firmware 1.19 or newer, where it can be done while a channel runs. "Save USB
 backup" stores what was read; it opens again in the editor, but it is not a `.bak` and cannot be restored yet.
+
+Newer firmware is taken to only fix things, so it is accepted like the tried one, and the page says it is newer.
+Starting a channel stays limited to firmware 1.19.
 
 With the firmware listed above as read and write you can also:
 

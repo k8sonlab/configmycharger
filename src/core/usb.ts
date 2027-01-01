@@ -8,7 +8,7 @@
 // knows no other addresses.
 
 import { FILE_SIZE, ORDER_OFFSET, RECORDS_OFFSET, RECORD_SIZE, MAX_MEMORIES, USER_MARKER, maxMemories, parseBak, validOrder, type Bak } from './bak.ts';
-import { CHARGERS, type Charger } from './chargers.ts';
+import { CHARGERS, newerVersion, supportedVersion, type Charger } from './chargers.ts';
 import { hasFailed, hasFinished, isAsking, isOpen, isReady } from './live.ts';
 import { PROGRAM_NUMBER, beyond, type Limits, type Program } from './start.ts';
 import { layoutProblems } from './review.ts';
@@ -130,16 +130,19 @@ export const knownLayout = (c: { deviceId: number; systemBytes: number; memoryBy
 /** 1109 is shown as 1.19 on the charger. */
 export const firmwareText = (v: number) => `${Math.floor(v / 1000)}.${Math.floor((v % 1000) / 100)}${v % 100}`;
 
-export const canWrite = (c: { deviceId: number; firmware: number }) => chargerOf(c.deviceId)?.usb?.write.includes(c.firmware) ?? false;
+export const canWrite = (c: { deviceId: number; firmware: number }) => supportedVersion(chargerOf(c.deviceId)?.usb?.write ?? [], c.firmware);
 
-/** Stopping a channel was tried with this model and firmware. */
-export const canStop = (c: { deviceId: number; firmware: number }) => chargerOf(c.deviceId)?.usb?.stop.includes(c.firmware) ?? false;
+/** Writing is allowed although it was only tried with older firmware. */
+export const untriedFirmware = (c: { deviceId: number; firmware: number }) => newerVersion(chargerOf(c.deviceId)?.usb?.write ?? [], c.firmware);
 
-/** Starting a channel was tried with this model and firmware. */
+/** Stopping a channel was tried with this model, on this firmware or an older one. */
+export const canStop = (c: { deviceId: number; firmware: number }) => supportedVersion(chargerOf(c.deviceId)?.usb?.stop ?? [], c.firmware);
+
+/** Starting a channel was tried with this model and firmware. A newer one is not enough for this. */
 export const canStart = (c: { deviceId: number; firmware: number }) => canStop(c) && (chargerOf(c.deviceId)?.usb?.start.includes(c.firmware) ?? false);
 
-/** Memories may be read while a channel runs with this model and firmware. */
-export const canReadRunning = (c: { deviceId: number; firmware: number }) => chargerOf(c.deviceId)?.usb?.readRunning?.includes(c.firmware) ?? false;
+/** Memories may be read while a channel runs with this model and firmware, or a newer one. */
+export const canReadRunning = (c: { deviceId: number; firmware: number }) => supportedVersion(chargerOf(c.deviceId)?.usb?.readRunning ?? [], c.firmware);
 
 /** Whether a running channel changed in a way that reading should never cause. A rise after a start is slower than this. */
 export function disturbed(before: ChannelStatus, now: ChannelStatus): boolean {

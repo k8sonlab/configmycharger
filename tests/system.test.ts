@@ -85,7 +85,7 @@ test('a DX8 is still recognised after loading a configuration has changed later 
   const bytes = syntheticSetupBak();
   bytes.set([0xff, 0x0f, 0, 0, 0, 0], 6);
   assert.equal(isKnownCharger(parseBak(bytes)), true);
-  bytes[2] = 0x56; // another version number
+  bytes[2] = 0x54; // an older version than any seen
   assert.equal(isKnownCharger(parseBak(bytes)), false);
 });
 

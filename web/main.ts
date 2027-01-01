@@ -11,7 +11,7 @@ import { maxMemories, NAME_END, NAME_MAX, NAME_OFFSET, addMemory, deleteMemory, 
 import { applyJson, exportJson } from '../src/core/json.ts';
 import { convert, planConversion } from '../src/core/convert.ts';
 import { formatSystem, getSystem, systemProblem, systemSize, type SystemField } from '../src/core/system.ts';
-import { CHARGERS, type Charger, type Gap, detectCharger, headerMatches } from '../src/core/chargers.ts';
+import { CHARGERS, type Charger, type Gap, detectCharger, headerMatches, newerFirmware } from '../src/core/chargers.ts';
 import { dx8Defaults } from './defaults/dx8.ts';
 import { reordering, startReorder } from './reorder.ts';
 import { setUpTheme } from './theme.ts';
@@ -27,7 +27,7 @@ import { QUESTION, canClear, controlText, endedBy, errorText, follow, hasFailed,
 import { addSample, recordingCsv, type Recording } from '../src/core/record.ts';
 import { drawCells, drawCharts } from './chart.ts';
 import { PROGRAM_NAME, canBeStarted, planStart, type Program } from '../src/core/start.ts';
-import { channelsOf, knownLayout, canReadRunning, MEMORY_BYTES, SYSTEM_OFFSET, UsbCharger, WriteError, StartError, canStart, canStop, canWrite, startNumberProblem, exportSnapshot, firmwareText, importSnapshot, listWith, modelOf, snapshotToBak, type ChannelStatus, type UsbInfo, type UsbSnapshot } from '../src/core/usb.ts';
+import { channelsOf, knownLayout, canReadRunning, MEMORY_BYTES, SYSTEM_OFFSET, UsbCharger, WriteError, StartError, canStart, canStop, canWrite, startNumberProblem, untriedFirmware, exportSnapshot, firmwareText, importSnapshot, listWith, modelOf, snapshotToBak, type ChannelStatus, type UsbInfo, type UsbSnapshot } from '../src/core/usb.ts';
 import { cautions, isKnownCharger, layoutProblems, listChanges, unexpectedChanges } from '../src/core/review.ts';
 
 declare const __APP_VERSION__: string;
@@ -150,8 +150,11 @@ async function openFile(file: File): Promise<void> {
       fileName: file.name, original, bak, baseline: parseBak(bytes), readOnly: !isKnownCharger(bak),
       slot: bak.order[0]!, tab: 'Setup', invalid: new Map(), saved: Uint8Array.from(bytes),
     };
-    if (bak.charger.untried && !bak.charger.viewOnly) {
-      notice(`Editing ${bak.charger.name} files has not been tried on a charger yet. Keep your original backup, and check every value on the charger after restoring.`);
+    const newer = newerFirmware(bak.charger, bytes);
+    const untried = bak.charger.untried && !bak.charger.viewOnly ? `Editing ${bak.charger.name} files has not been tried on a charger yet.` : '';
+    if (newer !== null || untried) {
+      const firmware = newer !== null ? `This file is from firmware ${firmwareText(newer)}, newer than the editor was tried with. ` : '';
+      notice(`${firmware}${untried} Keep your original backup, and check every value on the charger after restoring.`);
     }
     if (session.readOnly) {
       if (bak.charger.viewOnly) notice(`View only: this ${bak.charger.name} backup is from a firmware this tool has not seen, so editing is switched off.`);
@@ -208,8 +211,9 @@ function showSnapshot(usb: UsbSnapshot, fileName: string, text: string, readOnly
 function showUsb(snapshot: UsbSnapshot): void {
   const editable = canWrite(snapshot);
   const over = connection?.bridge ? 'through your bridge' : 'over USB';
+  const newer = untriedFirmware(snapshot) ? ` Firmware ${firmwareText(snapshot.firmware)} is newer than the editor was tried with: first save a backup to the SD card on the charger, and check what you wrote on its screen.${canStop(snapshot) ? ' Starting a channel from this page is off.' : ''}` : '';
   showSnapshot(snapshot, `Firmware ${firmwareText(snapshot.firmware)}`, editable
-    ? `Connected ${over}. You can add memories, edit your own and the charger setup, and write them to the charger. You can also move memories in the list. Built-in memories cannot be edited.${CHARGERS.find((c) => c.name === modelOf(snapshot))?.untried ? ' Writing to this model is under testing: first save a backup to the SD card on the charger, and check what you wrote on its screen.' : ''}`
+    ? `Connected ${over}. You can add memories, edit your own and the charger setup, and write them to the charger. You can also move memories in the list. Built-in memories cannot be edited.${CHARGERS.find((c) => c.name === modelOf(snapshot))?.untried ? ' Writing to this model is under testing: first save a backup to the SD card on the charger, and check what you wrote on its screen.' : ''}${newer}`
     : `Connected ${over}. View only: writing has not been tried on a ${modelOf(snapshot)} with firmware ${firmwareText(snapshot.firmware)} yet. You can look at everything, watch the live values and save a USB backup.`, !editable);
 }
 
@@ -249,6 +253,7 @@ function watchView(info: UsbInfo): HTMLElement {
   return el('div', { class: 'watch' },
     el('p', {}, `${info.model}, firmware ${firmwareText(info.firmware)}. Connected. Only live values are read, and nothing on the charger is changed until you use a button here.`),
     !!CHARGERS.find((c) => c.name === info.model)?.untried && el('p', { class: 'hint' }, `USB with the ${info.model} is under testing, so check what you see against the charger\u2019s screen.`),
+    untriedFirmware(info) && el('p', { class: 'hint' }, `Firmware ${firmwareText(info.firmware)} is newer than the editor was tried with, so check what you see against the charger\u2019s screen.${canStop(info) ? ' Starting a channel from this page is off.' : ''}`),
     knownLayout(info) && el('p', { class: 'hint' }, `Read the memories to ${canStart(info) ? 'edit them or to start one' : canWrite(info) ? 'edit them' : 'look at them'}. This selects each memory on the charger for a moment, so leave the charger's screen and buttons alone until it is done. ${readsRunning(info) ? 'If a channel is running, it is stopped when reading disturbs it.' : channelsOf(info.deviceId) === 1 ? 'The channel must be ready.' : 'Both channels must be ready.'}`),
     liveView(),
     el('div', { class: 'buttons' },
@@ -980,7 +985,7 @@ function chargerTable(): HTMLElement {
   const state = (kind: 'ok' | 'trial' | 'none', text: string) => el('td', {}, el('span', { class: `state ${kind}` }, text));
   const usb = (c: Charger) => (!c.usb ? state('none', 'Not yet')
     : !c.usb.write.length ? state(c.untried ? 'trial' : 'ok', c.untried ? 'Read only, under testing' : 'Read only')
-      : el('td', {}, el('span', { class: `state ${c.untried ? 'trial' : 'ok'}` }, c.untried ? 'Read and write, under testing' : 'Read and write'), ' ', el('span', { class: 'hint' }, `firmware ${c.usb.write.map(firmwareText).join(', ')}`)));
+      : el('td', {}, el('span', { class: `state ${c.untried ? 'trial' : 'ok'}` }, c.untried ? 'Read and write, under testing' : 'Read and write'), ' ', el('span', { class: 'hint' }, `firmware ${firmwareText(Math.min(...c.usb.write))} or newer`)));
   return el('table', { class: 'support', 'aria-labelledby': 'chargers-title' },
     el('thead', {}, el('tr', {}, ...['Model', 'Backup file', 'Live over USB'].map((h) => el('th', { scope: 'col' }, h)))),
     el('tbody', {}, ...CHARGERS.map((c) => el('tr', {},
@@ -1004,7 +1009,7 @@ function usbWay(): HTMLElement {
     el('button', { type: 'button', id: 'connect', class: 'primary', disabled: !usbSupported, onclick: (e: Event) => {
       busyWhile(e.currentTarget as HTMLButtonElement, () => connect(openCharger));
     } }, 'Connect to a USB charger'),
-    el('p', { id: 'usb-status', class: 'hint', role: 'status' }, usbSupported ? 'Chrome or Edge on a computer. Other firmware is read only.' : 'Needs Chrome or Edge on a computer.'));
+    el('p', { id: 'usb-status', class: 'hint', role: 'status' }, usbSupported ? 'Chrome or Edge on a computer. Older firmware is read only.' : 'Needs Chrome or Edge on a computer.'));
 }
 
 /** Connecting through an ESP32 bridge, by its address and the password of its setup page. */

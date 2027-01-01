@@ -318,8 +318,8 @@ test('the clear command makes a stopped or finished channel ready, and leaves a 
   }
 }));
 
-test('a stop is refused on firmware it was not tried with', { skip }, () => withBridge(async (charger, run) => {
-  charger.input.set(7, 1110);
+test('a stop is refused on firmware older than it was tried with', { skip }, () => withBridge(async (charger, run) => {
+  charger.input.set(7, 1108);
   await run('attach');
   run7(charger, 1);
   const { messages } = await run('cmd stop 1');
