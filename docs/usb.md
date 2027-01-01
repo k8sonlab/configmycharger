@@ -8,6 +8,9 @@ DX12, both on firmware 1.19 (2026-12-23). The code is `src/core/usb.ts` (protoco
 |---|---|---|---|
 | DX8 | 0xA6 | 1.19 | read and write |
 | DX12 | 0xA7 | 1.19 | read and write |
+| DX6 | 0xA5 (guess) | none | read only |
+
+The DX6 entry was added at the owner's request before any DX6 was connected: the ID is guessed from the other two. A DX6 with another ID is not read, and the page shows its number. Confirm the ID before adding a firmware under `write`, `stop` or `start`.
 
 This is the `usb` entry of each profile in `src/core/chargers.ts`. The start page takes its list from there. The DX12 answers
 at the same addresses with the same block sizes, its built-in memories read like the DX8's, and every setup value was within

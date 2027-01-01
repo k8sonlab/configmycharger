@@ -261,6 +261,15 @@ describe('backup editor', () => {
     await end(v);
   });
 
+  test('a file from an unknown model shows its number to report', async () => {
+    const bytes = syntheticBak();
+    bytes.set([0x34, 0x12], 0);
+    const v = await editor({ name: 'other.bak', bytes });
+    assert.match(await v.page.textContent('#notice') ?? '', /model number 4660\).*Report this number to the team, with a \.bak file, to add support\./);
+    assert.match(await v.page.getAttribute('#notice a', 'href') ?? '', /configmycharger\/issues$/);
+    await end(v);
+  });
+
   test('a file that is no backup is not opened', async () => {
     const v = await editor();
     await v.page.setInputFiles('#file', upload('photo.bak', new Uint8Array(100)));

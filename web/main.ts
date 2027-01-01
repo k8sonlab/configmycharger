@@ -115,11 +115,17 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string,
 const byId = (id: string) => document.getElementById(id)!;
 const sameBytes = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.every((v, i) => v === b[i]);
 
-function notice(text: string | null): void {
+function notice(text: string | null, ...more: Node[]): void {
   const n = byId('notice');
   n.hidden = !text;
-  n.textContent = text ?? '';
+  n.replaceChildren(text ?? '', ...more);
 }
+
+const REPORT = 'Report this number to the team, with a .bak file, to add support.';
+/** Where to report a model that is not known. Reports are public, and a backup is not anonymous. */
+const reportLink = () => el('span', {}, ' ',
+  el('a', { href: 'https://github.com/k8sonlab/configmycharger/issues', target: '_blank', rel: 'noreferrer' }, 'Report it here'),
+  '. Reports are public, and a backup holds the charger\u2019s serial number and your memory names.');
 
 // ---------- opening and closing ----------
 let openRequest = 0; // only the latest open counts, and Close cancels it
@@ -146,9 +152,9 @@ async function openFile(file: File): Promise<void> {
       notice(`Editing ${bak.charger.name} files has not been tried on a charger yet. Keep your original backup, and check every value on the charger after restoring.`);
     }
     if (session.readOnly) {
-      notice(bak.charger.viewOnly
-        ? `View only: this ${bak.charger.name} backup is from a firmware this tool has not seen, so editing is switched off.`
-        : 'View only: this file has a header this tool does not know. It may come from another model or firmware, so editing is switched off.');
+      if (bak.charger.viewOnly) notice(`View only: this ${bak.charger.name} backup is from a firmware this tool has not seen, so editing is switched off.`);
+      // The first two bytes are the model's number.
+      else notice(`View only: this file has a header this tool does not know (model number ${bytes[0]! | (bytes[1]! << 8)}). It may come from another model or firmware, so editing is switched off. ${REPORT}`, reportLink());
     }
   } catch (e) {
     if (request !== openRequest) return;
@@ -273,6 +279,7 @@ async function connect(open: Opener, bridge?: Bridge): Promise<void> {
   const line = bridge === 'network' ? 'net-status' : bridge === 'bluetooth' ? 'ble-status' : 'usb-status';
   const status = byId(line);
   let mine: Connection | null = null;
+  let unknownModel = false;
   if (bridge) status.textContent = 'Connecting\u2026';
   try {
     const link = await open((why) => {
@@ -303,6 +310,7 @@ async function connect(open: Opener, bridge?: Bridge): Promise<void> {
     const info = await usb.info();
     logUsb(`Connected: ${info.model ?? `unknown ID ${info.deviceId}`}, firmware ${firmwareText(info.firmware)}, hardware ${info.hardware}`);
     countModel(CHARGERS.find((c) => c.name === info.model), 'usb');
+    unknownModel = !info.model;
     if (!info.model) await usb.pull(); // says why this charger cannot be used, before anything is selected
     if (connection !== mine) return;
     mine.watching = info;
@@ -315,7 +323,7 @@ async function connect(open: Opener, bridge?: Bridge): Promise<void> {
   } catch (e) {
     logUsb(`Could not connect: ${(e as Error).message}`);
     if (mine && connection === mine) disconnect();
-    if (request === openRequest) notice(`Could not read the charger. ${(e as Error).message}.`);
+    if (request === openRequest) notice(`Could not read the charger. ${(e as Error).message}.`, ...(unknownModel ? [reportLink()] : []));
     status.textContent = '';
     // Also under the button that was pressed: the notice is at the top, which may be out of sight there.
     const under = bridge && request === openRequest ? document.getElementById(line) : null;
@@ -965,13 +973,13 @@ const PLANNED = ['S6', 'S8', '456 Duo', '458 Duo', '4512 Duo', 'X6']; // no prof
 function chargerTable(): HTMLElement {
   const state = (kind: 'ok' | 'trial' | 'none', text: string) => el('td', {}, el('span', { class: `state ${kind}` }, text));
   const usb = (c: Charger) => (!c.usb ? state('none', 'Not yet')
-    : !c.usb.write.length ? state('ok', 'Read only')
+    : !c.usb.write.length ? state(c.untried ? 'trial' : 'ok', c.untried ? 'Read only, under testing' : 'Read only')
       : el('td', {}, el('span', { class: 'state ok' }, 'Read and write'), ' ', el('span', { class: 'hint' }, `firmware ${c.usb.write.map(firmwareText).join(', ')}`)));
   return el('table', { class: 'support', 'aria-labelledby': 'chargers-title' },
     el('thead', {}, el('tr', {}, ...['Model', 'Backup file', 'Live over USB'].map((h) => el('th', { scope: 'col' }, h)))),
     el('tbody', {}, ...CHARGERS.map((c) => el('tr', {},
       el('th', { scope: 'row' }, c.name),
-      c.untried ? state('trial', 'Experimental') : state('ok', 'Supported'),
+      c.untried ? state('trial', 'Under testing') : state('ok', 'Supported'),
       usb(c)))));
 }
 
