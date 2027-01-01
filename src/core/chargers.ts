@@ -1,7 +1,7 @@
 // One profile per charger, as data: supporting another model, or a firmware that differs, should be a new
 // entry here and not new code. Browser-safe, no Node-only APIs.
 
-import { DX12_SYSTEM, DX6_SYSTEM, DX8_SYSTEM, S6_SYSTEM, type SystemField } from './system.ts';
+import { DUO_SYSTEM, DX12_SYSTEM, DX6_SYSTEM, DX8_SYSTEM, S6_SYSTEM, type SystemField } from './system.ts';
 import { BATTERY_TYPES, CYCLE_MODES, FIELD_BY_KEY, type BatteryType, type ChargerFields, type FieldOption } from './fields.ts';
 
 export interface Charger {
@@ -130,12 +130,10 @@ const DUO_FIELDS: ChargerFields = {
   channel_mode: { absent: true }, auto_save: { absent: true }, log_to_sd: { absent: true }, log_after_done: { absent: true },
   show_charge: { absent: true }, show_storage: { absent: true }, show_discharge: { absent: true },
   show_cycle: { absent: true }, show_balance: { absent: true },
-  // Nor the NiMH and NiCd charge options.
-  ni_charge_mode: { absent: true }, peak_sensitivity_mV: { absent: true }, peak_delay_min: { absent: true },
-  allow_0V: { absent: true }, trickle: { absent: true }, trickle_current_A: { absent: true }, trickle_timeout_min: { absent: true },
-  // Nor, on a Duo, where these types keep their voltages.
-  full_charge_mV: { types: { NiZn: { unmapped: true }, Pb: { unmapped: true } } },
-  discharge_cutoff_mV: { types: { NiZn: { unmapped: true }, Pb: { unmapped: true }, NiMH: { unmapped: true }, NiCd: { unmapped: true } } },
+  // Nor the NiMH and NiCd switch for charging from 0 V.
+  allow_0V: { absent: true },
+  // The other NiMH and NiCd charge options, and the NiZn, Pb, NiMH and NiCd voltages, are where the DX8 has them:
+  // the factory values of three Duo backups match there, and changed NiMH memories differ there. Not tried on a Duo.
   charge_current_A: { max: 40 },
   discharge_current_A: { max: 40 },
   regen_voltage_limit_V: { min: 0.1, max: 40 },
@@ -148,6 +146,7 @@ const DUO_FIELDS: ChargerFields = {
 // The Duo models have no LTO and number the types differently. Worked out from the names of the built-in
 // memories in one backup of each.
 const DUO = {
+  system: DUO_SYSTEM,
   types: ['LiPo', 'LiIo', 'LiFe', 'NiMH', 'NiCd', 'Pb', 'NiZn', 'LiHV'] as const,
   viewOnly: false,
   untried: true,
@@ -173,6 +172,8 @@ export const CHARGERS: readonly Charger[] = [
       cells: { ...cells(10), types: { NiZn: cells(8), Pb: { min: 0, ...cells(15) } } },
       charge_current_A: { max: 40, types: { NiZn: { max: 30 } } },
       discharge_current_A: { max: 40, types: { NiZn: { max: 30 } } },
+      // V2.8 takes a higher NiMH and NiCd pack voltage than the DX8's and the 406 Duo's 35 V.
+      discharge_cutoff_mV: { types: { NiMH: { max: 40000 }, NiCd: { max: 40000 } } },
     },
   },
 ];

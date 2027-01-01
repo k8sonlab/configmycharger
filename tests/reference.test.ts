@@ -25,5 +25,6 @@ test('the manual shows only what the charger and battery type have', () => {
   const setup = (id: string) => setupReference(CHARGERS.find((c) => c.id === id)!);
   assert.match(setup('DX8'), /Fan on temperature[\s\S]*USB PD/);
   assert.doesNotMatch(setup('S6'), /USB PD/);
-  assert.match(setup('406DUO'), /does not change the charger setup/);
+  assert.match(setup('406DUO'), /Fan on temperature/);
+  assert.doesNotMatch(setup('406DUO'), /USB PD|Input limit/);
 });
