@@ -318,12 +318,32 @@ test('the clear command makes a stopped or finished channel ready, and leaves a 
   }
 }));
 
-test('a stop is refused on firmware it was not tried with', { skip }, () => withBridge(async (charger, run) => {
-  charger.input.set(7, 1110);
+test('a stop is refused on firmware older than it was tried with', { skip }, () => withBridge(async (charger, run) => {
+  charger.input.set(7, 1108);
   await run('attach');
   run7(charger, 1);
   const { messages } = await run('cmd stop 1');
   assert.equal(result(messages).ok, false);
+  assert.equal(charger.writes.length, 0);
+}));
+
+test('a stop on newer firmware stops only the channel asked for', { skip }, () => withBridge(async (charger, run) => {
+  charger.input.set(7, 1200);
+  await run('attach');
+  run7(charger, 1);
+  run7(charger, 2);
+  await run('poll');
+  const { messages } = await run('cmd stop 2');
+  assert.equal(result(messages).ok, true, result(messages).message);
+  assert.equal(charger.input.get(0x200 + 4), 0);
+  assert.equal(charger.input.get(0x100 + 4), 100);
+}));
+
+test('a stop is refused when the charger reports no firmware version', { skip }, () => withBridge(async (charger, run) => {
+  charger.input.set(7, 0x8000);
+  await run('attach');
+  run7(charger, 1);
+  assert.equal(result((await run('cmd stop 1')).messages).ok, false);
   assert.equal(charger.writes.length, 0);
 }));
 

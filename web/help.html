@@ -151,7 +151,7 @@
         <li>Under <strong>Live from the charger</strong>, pick <strong>USB</strong>.</li>
         <li>Press <strong>Connect to a USB charger</strong> and pick the charger in the browser&rsquo;s list.</li>
         <li>You see the live values. Nothing on the charger is changed.</li>
-        <li>Press <strong>Read the memories</strong> to edit them. Leave the charger&rsquo;s screen and buttons alone until this is done. It can be done while a channel runs on a DX8 or DX12 with firmware 1.19, although on a DX12 that has not been tried.</li>
+        <li>Press <strong>Read the memories</strong> to edit them. Leave the charger&rsquo;s screen and buttons alone until this is done. It can be done while a channel runs on a DX8 or DX12 with firmware 1.19 or newer, although on a DX12 that has not been tried.</li>
       </ol>
       <p>To change something, edit it and press <strong>Review and write</strong>. Both channels must be ready (an S6 has one). The page offers a backup first, then reads back what it wrote. <strong>Undo last write</strong> works until you close the page. You can add, edit, move and delete your own memories. Built-in memories cannot be changed over USB.</p>
       <p>The editor stays blank when another site shows it inside its own page. Open it in its own tab.</p>
@@ -160,6 +160,7 @@
 
     <section id="live">
       <h2>Live values, Start and Stop (firmware 1.19, on an S6 2.13)</h2>
+      <p>With newer firmware the live values and Stop work, but Start, answering a question and changing the current are off until they are tried with it.</p>
       <p>The <strong>Live</strong> tab shows both channels (an S6 has one) about once a second. It can:</p>
       <ul>
         <li><strong>Start</strong> a charge, storage or discharge with a lithium memory. Read the memories first. The memory needs a fixed number of cells that fits the measured voltage. With Cells on Auto, connect a balance lead: the page counts the cells from it, checks that they add up to the measured voltage and asks you to confirm the number.</li>
@@ -199,7 +200,7 @@
       <h2>When something goes wrong</h2>
       <dl>
         <dt>The file opens view only</dt>
-        <dd>The editor does not know the charger or firmware it came from. Nothing can be changed, so the file is safe.</dd>
+        <dd>The editor does not know the charger it came from, or its firmware is older than the editor was tried with. Nothing can be changed, so the file is safe.</dd>
         <dt>Review and save stays grey</dt>
         <dd>Nothing has changed yet, or the file is view only or the built-in DX8 defaults.</dd>
         <dt>Connect is grey, or the charger is not in the list</dt>
@@ -269,14 +270,14 @@
       <table>
         <thead><tr><th scope="col">Charger</th><th scope="col">Backup file</th><th scope="col">USB</th></tr></thead>
         <tbody>
-          <tr><th scope="row">DX8, DX12</th><td>Edit</td><td>Read and write with firmware 1.19, read only with other firmware</td></tr>
-          <tr><th scope="row">S6</th><td>Edit</td><td>Read and write with firmware 2.13, read only with other firmware. Start and Stop are untried</td></tr>
+          <tr><th scope="row">DX8, DX12</th><td>Edit</td><td>Read and write with firmware 1.19 or newer, read only with older firmware</td></tr>
+          <tr><th scope="row">S6</th><td>Edit</td><td>Read and write with firmware 2.13 or newer, read only with older firmware. Start and Stop are untried</td></tr>
           <tr><th scope="row">DX6</th><td>Under testing</td><td>Memories and setup, under testing</td></tr>
           <tr><th scope="row">406 Duo, 4010 Duo</th><td>Under testing</td><td>Not yet</td></tr>
         </tbody>
       </table>
       <p>Under testing means that no edited file has been restored on that charger yet. No DX6 backup has been seen at all, and no DX6 has been connected over USB. Writing memories and the charger setup over USB, Start and Stop have not been tried on a DX6.</p>
-      <p>On an S6, reading the memories over USB was tried. Restoring an edited file, writing over USB, Start and Stop were not, so save a backup to the SD card first and check on the screen what you wrote. A file from a charger or firmware the editor does not know opens view only. For a model it does not know, the page shows a number. To add support, <a href="./send.html">send us a file from it</a> and give that number as the model.</p>
+      <p>On an S6, reading the memories over USB was tried. Restoring an edited file, writing over USB, Start and Stop were not, so save a backup to the SD card first and check on the screen what you wrote. Junsi&rsquo;s newer firmware is taken to only fix things, so it is accepted, and the editor says when a file or charger has a newer one than was tried. A file from a charger the editor does not know, or from older firmware, opens view only. For a model it does not know, the page shows a number. To add support, <a href="./send.html">send us a file from it</a> and give that number as the model.</p>
       <p>On a DX12, a memory whose <strong>Channel mode</strong> is Synchronous takes a charge and discharge current of up to 50 A, otherwise 30 A. Changing the mode back lowers a higher current to 30 A. A current above 30 A has not been tried on a DX12, from a file or over USB. Check it on the charger before you connect a battery.</p>
       <p>On a DX12 the regenerative discharge voltage limit goes from 2 to 50 V. The DX12 manual (V1.0.3) gives 36.5 V as the maximum, and a value above that has not been tried on a DX12, from a file or over USB. Check it on the charger before you discharge.</p>
       <p>Backup files work in any current browser. USB needs Chrome or Edge on a computer. It has not been tried on a phone, and it does not work on an iPhone. Without a cable, an ESP32 bridge can connect you <a href="#network">over your network</a> or <a href="#bluetooth">over Bluetooth</a>.</p>

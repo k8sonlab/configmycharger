@@ -219,6 +219,15 @@ describe('USB in the browser', () => {
     await end(v);
   });
 
+  test('a newer firmware can be written, and says so', async () => {
+    const fake = new FakeCharger();
+    fake.input.set(7, 1200);
+    const v = await read(fake);
+    assert.match(await v.page.textContent('#notice') ?? '', /1\.20 is newer than the editor was tried with.*Starting a channel from this page is off/);
+    assert.equal(await v.page.locator('#f-capacity_mAh').isDisabled(), false);
+    await end(v);
+  });
+
   test('a browser without WebHID says so', async () => {
     const v = await visit();
     await v.page.addInitScript(() => { delete (Navigator.prototype as unknown as { hid?: unknown }).hid; });
