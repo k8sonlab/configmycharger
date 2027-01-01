@@ -119,13 +119,13 @@ export const S6: Charger = {
   ...DX8,
   id: 'S6', name: 'S6',
   match: { header: [0xa2, 0x00, 0x01, 0x00, 0x01, 0x00] },
-  untried: true,
   fileSize: 0x3a00,
   maxMemories: 32, // 10 built-in + 22 custom
   system: S6_SYSTEM,
   // From captures (firmware 2103, no battery) of a charger with ID 162, the number an S6 backup starts with. Its
   // setup, list and memories matched that backup. It refused channel 2, and its cell registers past the 6th held 3904.
-  // Writing was switched on by the owner's call before it was tried on a real one.
+  // The owner read the memories of a real one with the editor. Writing was switched on, and the S6 listed as
+  // supported, by the owner's call before writing or restoring was tried on it.
   usb: { id: 0xa2, write: [2103], stop: [], start: [], channels: 1, cells: 6, systemBytes: 156 },
   gaps: [], // its Pb menu has not been checked
   setupGaps: ['Charge power limit', 'Discharge power limit', 'Anti-sparking of output port'].map((label) => ({ where: 'Output power', label })),
