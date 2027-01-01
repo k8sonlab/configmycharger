@@ -13,8 +13,13 @@ DX12, both on firmware 1.19 (2026-12-23). The code is `src/core/usb.ts` (protoco
 
 The DX6 entry was added at the owner's request before any DX6 was connected: the ID is guessed from the other two. A DX6 with another ID is not read, and the page shows its number. Confirm the ID before adding a firmware under `stop` or `start`.
 
+Junsi's newer firmware only fixes things (the owner's call, 2027-01-01), so the firmware under `write`, `stop` and
+`readRunning` also stands for every newer one (`supportedVersion()`), with the same device ID and block sizes. The page
+says when a firmware is newer than any tried. Older firmware is view only. `start` is matched exactly: a start, an answer
+and a change of current stay limited to the tried firmware.
+
 Writing memories, the list and the setup is switched on for the DX6 (firmware 1.19) and the S6 (2.13) by the owner's call,
-before either was written to. It is refused unless the device ID, firmware, setup size and memory size are the expected
+before either was written to. It is refused unless the device ID, firmware (or newer), setup size and memory size are the expected
 ones, and every write is read back as on the DX8. Starting and stopping stay off.
 
 This is the `usb` entry of each profile in `src/core/chargers.ts`. The start page takes its list from there. The DX12 answers
@@ -68,7 +73,7 @@ charger alone, and checks that both channels are still ready before each selecti
 - `mayWrite()` lists every register and value that can be written: the memory selection, the 96 registers of the
   selected memory, the 33 of the memory list, the 90 of the charger setup, the order lock, the program (0 to 2) and channel selection, the two limits at 0x8005, and orders 0 (stop), 1 (run), 2 (modify), 3, 4, 5, 8 (yes) and 9 (no).
   Order 1 is refused outside `startChannel()`, order 2 outside `changeLimits()`, and order 8 outside `answerQuestion()`.
-- Writing needs a firmware listed under `usb.write` in the charger's profile.
+- Writing needs a firmware listed under `usb.write` in the charger's profile, or a newer one.
 - A pull is refused unless both channels are ready and without current. After connecting to a charger that is in use, the person can
   have them read all the same (`usb.readRunning`). Tried by the owner on one DX8 (firmware 1.19, 2026-12-24) during a charge, after which the other
   channel was started; switched on for the DX12 as well, but not tried there. It compares the running channel after each memory and stops it when its current jumps or turns. After connecting, the page reads only the

@@ -6,7 +6,7 @@ import { canClear, controlText, errorText, follow, isKnownStatus, stateText, typ
 import { FIELD_BY_KEY, fieldFor } from '../src/core/fields.ts';
 import { isKnownCharger } from '../src/core/review.ts';
 import { getSystem } from '../src/core/system.ts';
-import { channelsOf, knownLayout, ChannelInUseError, MEMORY_BYTES, UsbCharger, WriteError, canWrite, exportSnapshot, firmwareText, importSnapshot, listWith, snapshotToBak, startNumberProblem, StartError, type ChannelStatus, type HidLink, type ModifyRequest, type StartRequest, canStop, canStart } from '../src/core/usb.ts';
+import { channelsOf, knownLayout, ChannelInUseError, MEMORY_BYTES, UsbCharger, WriteError, canWrite, exportSnapshot, firmwareText, importSnapshot, listWith, snapshotToBak, startNumberProblem, StartError, type ChannelStatus, type HidLink, type ModifyRequest, type StartRequest, canStop, canStart, untriedFirmware } from '../src/core/usb.ts';
 import { FakeCharger, s6 } from './fake-charger.ts';
 import { syntheticSetupBak } from './helpers.ts';
 
@@ -59,7 +59,7 @@ test('USB: a DX6 is read, and written only with firmware 1.19', async () => {
   assert.equal(dx6.selected, 2);
   const id = { deviceId: 0xa5, firmware: 1109 };
   assert.deepEqual([canWrite(id), canStop(id), canStart(id)], [true, false, false]);
-  assert.equal(canWrite({ deviceId: 0xa5, firmware: 1110 }), false);
+  assert.equal(canWrite({ deviceId: 0xa5, firmware: 1108 }), false);
 });
 
 test('USB: an unknown model or another layout is not pulled', async () => {
@@ -337,7 +337,7 @@ test('USB write: refused before anything but the selection is written', async ()
   await refused((f) => f.input.set(0x137, 7), /Channel 1 is in use/);
   await refused((f) => f.input.set(0x204, 100), /Channel 2 is in use/);
   await refused((f) => { f.bak[RECORDS_OFFSET + RECORD_SIZE + 0x30]! ^= 1; }, /changed on the charger/);
-  await refused((f) => f.input.set(7, 1110), /not supported/);
+  await refused((f) => f.input.set(7, 1108), /not supported/);
   await refused((f) => f.input.set(0, 0x40), /not supported/); // a model that is not known
   await refused(() => {}, /has no memory 3/, 3);
   await refused(() => {}, /changed on the charger/, 0); // another memory than the one that was edited
@@ -395,9 +395,12 @@ test('USB write: not while another read or write is going on', async () => {
   await pull;
 });
 
-test('USB write: only for firmware it was made for', () => {
-  assert.equal(canWrite({ deviceId: 0xa6, firmware: 1109 }), true);
-  assert.equal(canWrite({ deviceId: 0xa6, firmware: 1110 }), false);
+test('USB write: for the firmware it was made for and newer, but a start only for the first', () => {
+  const dx8 = (firmware: number) => ({ deviceId: 0xa6, firmware });
+  assert.deepEqual([1109, 1200, 1108, 0x8000].map((v) => canWrite(dx8(v))), [true, true, false, false]);
+  assert.deepEqual([1109, 1200, 1108].map((v) => canStop(dx8(v))), [true, true, false]);
+  assert.deepEqual([1109, 1200, 1108].map((v) => canStart(dx8(v))), [true, false, false]);
+  assert.deepEqual([1109, 1200].map((v) => untriedFirmware(dx8(v))), [false, true]);
   assert.equal(canWrite({ deviceId: 64, firmware: 1109 }), false);
 });
 
@@ -447,7 +450,7 @@ test('USB add: refused when the list changed, a channel is in use, or the list d
   };
   await refused((f) => { f.bak.set([0, 1], ORDER_OFFSET + 2); }, /list was changed/);
   await refused((f) => f.input.set(0x137, 7), /in use/);
-  await refused((f) => f.input.set(7, 1110), /not supported/);
+  await refused((f) => f.input.set(7, 1108), /not supported/);
   await refused((_, a) => { a.after = listWith(a.before, [1, 3, 2, 0]); }, /more than one memory/); // also moves two
   await refused((_, a) => { a.after[60] = 1; }, /more than one memory/);
   await refused((_, a) => { a.memory[0] = 0; a.memory[1] = 0; }, /your own/);
@@ -604,7 +607,7 @@ test('USB setup: refused before anything is written', async () => {
   await refused((f) => f.input.set(0x137, 7), /Channel 1 is in use/);
   await refused((f) => f.input.set(0x204, 100), /Channel 2 is in use/);
   await refused((f) => { f.bak[0x2a0]! ^= 1; }, /changed on the charger/);
-  await refused((f) => f.input.set(7, 1110), /not supported/);
+  await refused((f) => f.input.set(7, 1108), /not supported/);
   await refused((f) => f.input.set(0, 0x40), /not supported/); // a model that is not known
   await refused((f) => f.input.set(9, 0xb8), /not supported/);
   await refused((_, a) => { a.next[0xa0]! ^= 1; }, /not known settings/);
@@ -711,7 +714,7 @@ test('USB stop: refused for a running channel to clear, another model or firmwar
   };
   await refused(() => {}, (u) => u.clearChannel(1), /is running/);
   await refused((f) => f.input.set(0, 0xa5), (u) => u.stopChannel(1), /not supported/);
-  await refused((f) => f.input.set(7, 1110), (u) => u.stopChannel(1), /not supported/);
+  await refused((f) => f.input.set(7, 1108), (u) => u.stopChannel(1), /not supported/);
   await refused(() => {}, (u) => u.stopChannel(3), /no channel 3/);
 });
 
@@ -764,7 +767,7 @@ test('USB start: a DX12 goes by the slot, wherever the memory is in the list; an
 test('USB: memories are read while a channel runs, only where that is allowed, and the channel is stopped if disturbed', async () => {
   const busy = () => { const f = charging(); f.input.set(0x237, 0); f.input.set(0x204, 0); return f; };
   const fake = busy();
-  fake.input.set(7, 1110); // a firmware that was not tried
+  fake.input.set(7, 1108); // older than any firmware tried
   await assert.rejects(new UsbCharger(fake).pull(() => {}, true), ChannelInUseError);
   fake.input.set(7, 1109);
   assert.deepEqual(fake.writes, []);
@@ -790,6 +793,15 @@ test('USB: memories are read while a channel runs, only where that is allowed, a
   const stops: Promise<ChannelStatus>[] = [];
   await assert.rejects(u.pull((done) => { if (done === 1) stops.push(u.stopChannel(1)); }, true), /Stop was pressed/);
   assert.equal((await stops[0]!).currentA, 0);
+});
+
+test('USB: with newer firmware memories are read while a channel runs, without the trial switch, and it is stopped if disturbed', async () => {
+  const newer = () => { const f = charging(); f.input.set(0x237, 0); f.input.set(0x204, 0); f.input.set(7, 1200); return f; };
+  assert.equal((await new UsbCharger(newer()).pull(() => {}, true)).memories.length, 3);
+  const upset = newer();
+  const usb = new UsbCharger(upset);
+  await assert.rejects(usb.pull((done) => { if (done === 1) upset.input.set(0x104, 200); }, true), /CH-1 changed .* CH-1 was stopped/);
+  assert.equal((await usb.channel(1)).currentA, 0);
 });
 
 test('USB: a question of the charger is answered, only the one that was shown, and Yes never unasked', async () => {
@@ -850,7 +862,7 @@ test('USB start: a run counter that went up does not matter, any other differenc
   assert.match(startNumberProblem(0xa5, 0, 1)!, /slot 0 but at position 1/); // a model where it is not known
   assert.equal(startNumberProblem(0xa5, 2, 2), null);
   await refused((f) => f.input.set(0, 0xa5), /not supported/, {}, false);
-  await refused((f) => f.input.set(7, 1110), /not supported/);
+  await refused((f) => f.input.set(7, 1108), /not supported/);
 });
 
 test('USB start: a wrong direction, too much current, an error or no start ends in a stop', async () => {
@@ -998,7 +1010,7 @@ test('USB move: refused before anything is written', async () => {
   await refused((f) => { f.bak.set([0, 1], ORDER_OFFSET + 2); }, /list was changed/);
   await refused((f) => f.input.set(0x137, 7), /Channel 1 is in use/);
   await refused((f) => f.input.set(0x204, 100), /Channel 2 is in use/);
-  await refused((f) => f.input.set(7, 1110), /not supported/);
+  await refused((f) => f.input.set(7, 1108), /not supported/);
   await refused((_, a) => { a.after = listWith(a.before, [2, 1]); }, /more than the order/);
   await refused((_, a) => { a.after = listWith(a.before, [2, 1, 3]); }, /more than the order/);
   await refused((_, a) => { a.after[60] = 1; }, /more than the order/);
@@ -1093,7 +1105,7 @@ test('USB amps: refused above the memory, without a charge, or for another firmw
   await refused(() => {}, { to: 0 }, /from 0.05/);
   await refused(() => {}, { channel: 1 }, /is not charging/);
   await refused((f) => f.input.set(0x204, 0xffd3), {}, /is not charging/);
-  await refused((f) => f.input.set(7, 1110), {}, /not supported/);
+  await refused((f) => f.input.set(7, 1108), {}, /not supported/);
 });
 
 test('USB amps: a current above both the old and the new limit stops the channel', async () => {
@@ -1315,7 +1327,7 @@ test('USB write: an S6 takes a memory, its shorter setup and list, and nothing w
   f.input.set(9, 0xb4); // not the block an S6 has
   await assert.rejects(usb.writeMemory(1, next, old), /not supported/);
   f.input.set(9, 156);
-  f.input.set(7, 2104);
+  f.input.set(7, 2102);
   await assert.rejects(usb.writeMemory(1, next, old), /not supported/);
   assert.equal(f.writes.length, writes);
 });

@@ -21,6 +21,8 @@ import { BATTERY_TYPES, FIELDS, FIELD_BY_KEY, fieldFor, parseFieldInput } from '
 import { applyCsv, exportCsv, currentsOf, reportCurrents, type Change } from './core/csv.ts';
 import { applyJson, exportJson } from './core/json.ts';
 import { isKnownCharger } from './core/review.ts';
+import { newerFirmware } from './core/chargers.ts';
+import { firmwareText } from './core/usb.ts';
 
 /** Text from a file can hold bytes that a terminal obeys, such as one that clears the screen. */
 const printable = (text: string) => text.replace(/[\x00-\x1f\x7f-\x9f]/g, '?');
@@ -29,6 +31,8 @@ function load(path: string) {
   const bak = parseBak(new Uint8Array(readFileSync(path)));
   for (const w of bak.warnings) console.warn(`warning: ${printable(w)}`);
   if (bak.charger.untried && !bak.charger.viewOnly) console.warn(`warning: no edited ${bak.charger.name} file has been restored on a charger yet`);
+  const newer = newerFirmware(bak.charger, bak.bytes);
+  if (newer !== null) console.warn(`warning: firmware ${firmwareText(newer)} is newer than the tool was tried with`);
   return bak;
 }
 

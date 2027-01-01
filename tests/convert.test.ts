@@ -63,7 +63,9 @@ test('what the target charger does not have or take is refused with the reason',
 });
 
 test('both files have to be ones the tool knows', () => {
-  assert.throws(() => planConversion(duo(100), parseBak(syntheticDuoBak('406DUO', 'Jan  1 2030 00:00:00'))), /can edit/);
+  const older = syntheticDuoBak('406DUO');
+  older[2] = 2107 & 0xff; // a firmware before any seen
+  assert.throws(() => planConversion(duo(100), parseBak(older)), /can edit/);
   assert.throws(() => planConversion(parseBak(syntheticBak()), parseBak(syntheticBak())), /Both files/);
   const unknown = syntheticBak();
   unknown[0] = 0;

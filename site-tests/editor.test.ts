@@ -280,12 +280,21 @@ describe('backup editor', () => {
 
   test('a file from an unknown firmware opens view only', async () => {
     const bytes = syntheticBak();
-    bytes[2] = 0x56;
+    bytes[2] = 0x54; // older than any the tool has seen
     const v = await editor({ name: 'new.bak', bytes });
     assert.match(await v.page.textContent('#notice') ?? '', /View only/);
     assert.equal(await v.page.locator('#f-name').isDisabled(), true);
     assert.equal(await v.page.locator('#new-memory').count(), 0);
     assert.equal(await v.page.locator('#review').isDisabled(), true);
+    await end(v);
+  });
+
+  test('a file from newer firmware can be edited, and says so', async () => {
+    const bytes = syntheticBak();
+    bytes.set([1200 & 0xff, 1200 >> 8], 2);
+    const v = await editor({ name: 'new.bak', bytes });
+    assert.match(await v.page.textContent('#notice') ?? '', /firmware 1\.20, newer than the editor was tried with/);
+    assert.equal(await v.page.locator('#f-name').isDisabled(), false);
     await end(v);
   });
 
