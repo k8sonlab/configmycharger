@@ -1273,6 +1273,7 @@ test('an S6 has one channel, 6 cells and no memories to read over USB', async ()
   assert.equal(channelsOf(info.deviceId), 1);
   assert.equal(knownLayout(info), false);
   assert.ok(!canWrite(info) && !canStop(info) && !canStart(info));
+  assert.deepEqual((await new UsbCharger(f, 20).channel(1)).cellsMV, [3800]); // also when nothing was asked before
   const c = await usb.channel(1);
   assert.deepEqual(c.cellsMV, [3800]);
   assert.equal(c.balancing, false);

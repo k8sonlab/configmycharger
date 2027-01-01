@@ -416,6 +416,7 @@ export class UsbCharger {
 
   /** `channel` is 1 or 2. */
   async channel(channel: number): Promise<ChannelStatus> {
+    if (this.known === null) await this.info(); // how many cells to take depends on the model
     let r = await this.read(READ_INPUT, channel * 0x100, 58);
     // The charger now and then answers with its "no value" mark instead of a status.
     for (let i = 0; i < 3 && r[55] === 0x8000; i++) {
@@ -423,7 +424,7 @@ export class UsbCharger {
       r = await this.read(READ_INPUT, channel * 0x100, 58);
     }
     if (r[55] === 0x8000) throw new Error(`Channel ${channel} gave no status`);
-    const most = chargerOf(this.known ?? -1)?.usb?.cells;
+    const most = chargerOf(this.known!)?.usb?.cells;
     const cells = Array.from({ length: most ?? 16 }, (_, i) => i).filter((i) => r[11 + i]! > 0 && r[11 + i]! < 6000);
     const mOhm = (v: number) => (v === 0x8000 ? 0 : v / 10);
     const control = r[54] === 0x8000 ? null : r[54]!;
