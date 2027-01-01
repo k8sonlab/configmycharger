@@ -318,6 +318,11 @@ nav.site a[aria-current] { color: var(--ink); background: var(--pick); }
 .page dd { margin: 0 0 .5rem; }
 .page .wide { overflow-x: auto; }
 .page .wide :is(th, td) { overflow-wrap: normal; }
+.picks { display: flex; flex-wrap: wrap; gap: .8rem 1.4rem; }
+.picks label { display: grid; gap: .25rem; font-weight: 600; flex: 1 1 12rem; max-width: 20rem; }
+.picks select { padding: .5rem .6rem; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); font-weight: 400; }
+.lists { display: grid; grid-template-columns: minmax(0, 1fr); gap: .8rem; }
+.lists h3.part { margin-top: 1rem; padding: .55rem .6rem; background: var(--pick); border-bottom: 2px solid var(--accent); }
 .help h3 { margin: .6rem 0 0; font-size: 1.05rem; }
 .help img { display: block; max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: 10px; }
 .page .wide pre { overflow: visible; width: max-content; min-width: 100%; font-size: .85rem; }
