@@ -47,7 +47,7 @@ function values(def: FieldDef, charger: Charger, type: BatteryType): string {
   if (def.zeroMeans) range += `, or ${def.zeroMeans}`;
   const sync = (def.key === 'charge_current_A' || def.key === 'discharge_current_A') && charger.syncCurrentA;
   if (sync) range += ` (${sync} A with both channels together)`;
-  return voltage ? `${range}, default ${formatValue(def, voltage.def / 1000)}` : range;
+  return voltage ? `${range}, default ${formatValue(def, voltage.def)}` : range;
 }
 
 function memorySettings(charger: Charger, type: BatteryType): string {
