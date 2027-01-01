@@ -47,22 +47,25 @@ npm run build    # static site in dist/, can be served from any web host
 |---|---|
 | DX8 and DX12, firmware 1.19 | read and write |
 | DX8 and DX12, other firmware | read only |
+| S6, firmware 2.13 | read and write, no start or stop (writing not tried on a real one) |
+| DX6, firmware 1.19 | read and write, no start or stop (under testing, none connected yet) |
+| S6 and DX6, other firmware | read only |
 | All others | not yet |
 
-Use Chrome or Edge on a computer. "Connect to a USB charger" first reads only the live values of both channels, so it
+Use Chrome or Edge on a computer. "Connect to a USB charger" first reads only the live values of each channel, so it
 is safe while the charger is in use. "Read the memories" then reads the memories and the charger setup. That selects
 each memory on the charger for a moment, so leave its screen and buttons alone until it is done. It needs both
 channels ready, except on a DX8 or DX12 with firmware 1.19, where it can be done while a channel runs. "Save USB
 backup" stores what was read; it opens again in the editor, but it is not a `.bak` and cannot be restored yet.
 
-With firmware 1.19 you can also:
+With the firmware listed above as read and write you can also:
 
 - add memories, edit your own, move them in the list or delete your own ("Review and write"). The page offers a USB
   backup before the first write, refuses while a channel is in use or when the memory was changed on the charger in
   the meantime, and reads every memory back to compare it. "Undo last write" puts the old version back while the page
   stays open. Built-in memories cannot be edited.
 - write the charger setup, for the settings the editor knows.
-- start a charge, storage or discharge with a lithium memory, stop a channel, clear its results and answer the
+- on a DX8 or DX12, start a charge, storage or discharge with a lithium memory, stop a channel, clear its results and answer the
   charger's questions, on the Live tab.
 
 Tried on a charger: writing memories on a DX8 and DX12; writing one setup value on each; moving a memory on a DX12;
