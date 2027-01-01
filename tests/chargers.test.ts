@@ -244,3 +244,15 @@ test('the S6 charger setup sits two bytes below the DX8 places, and holds nothin
   assert.equal(at('input2_current_A'), undefined);
   assert.equal(at('language')!.writable, false);
 });
+
+test('the Duos offer storage cycle modes for NiMH and NiCd, and the 4010 balances over charge to 50 mV', () => {
+  const [duo406, duo4010, dx8] = ['406DUO', '4010DUO', 'DX8'].map((id) => CHARGERS.find((c) => c.id === id)!);
+  const mode = FIELD_BY_KEY.get('cycle_mode')!;
+  for (const type of ['NiMH', 'NiCd']) {
+    for (const duo of [duo406!, duo4010!]) assert.equal(fieldFor(mode, type, duo).max, 5);
+    assert.equal(fieldFor(mode, type, dx8!).max, 3);
+  }
+  assert.equal(fieldFor(mode, 'Pb', duo4010!).max, 3);
+  const over = FIELD_BY_KEY.get('balance_over_charge_mV')!;
+  assert.equal(fieldFor(over, 'LiPo', duo4010!).max, 50);
+});
