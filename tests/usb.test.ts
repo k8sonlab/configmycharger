@@ -1333,3 +1333,12 @@ test('USB write: an S6 takes a memory, its shorter setup and list, and nothing w
   await assert.rejects(usb.writeMemory(1, next, old), /not supported/);
   assert.equal(f.writes.length, writes);
 });
+
+test('USB: a backup of an S6 that lists a slot the S6 does not have is refused', async () => {
+  const s = await new UsbCharger(s6(), 20).pull();
+  const order = Uint8Array.from(s.order);
+  order[2] = 32;
+  const memories = Array.from({ length: 33 }, (_, i) => (i === 32 ? s.memories[1]! : i === 1 ? null : s.memories[i] ?? null));
+  const text = exportSnapshot({ ...s, order, memories }, 'test', '2026-01-01T00:00:00.000Z');
+  assert.throws(() => importSnapshot(text), /list is damaged/);
+});
