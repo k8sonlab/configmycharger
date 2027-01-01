@@ -2151,7 +2151,6 @@ byId('review').addEventListener('click', () => {
 });
 // Typing makes the button clickable at once; the click itself stores the value first.
 byId('app').addEventListener('input', () => { if (session) updateReviewButton(session); });
-byId('version').textContent = `Version ${__APP_VERSION__}`;
 document.addEventListener('dragover', (e) => { if (e.dataTransfer?.types.includes('Files')) { e.preventDefault(); document.body.classList.add('dropping'); } });
 document.addEventListener('dragleave', (e) => { if (!e.relatedTarget) document.body.classList.remove('dropping'); });
 document.addEventListener('drop', (e) => {

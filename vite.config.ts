@@ -58,7 +58,7 @@ const themeSwitch = `<div id="theme" class="theme" role="radiogroup" aria-label=
 ${THEMES.map(([value, name, icon]) => `    <label title="${name}"><input type="radio" name="theme" value="${value}" aria-label="${name}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icon}</svg></label>`).join('\n')}
   </div>`;
 
-/** The header and footer that the plain pages share. They write them as %HEADER% and %FOOTER%. */
+/** The header that the plain pages share and the footer of every page. They write them as %HEADER% and %FOOTER%. */
 function shared(html: string, path: string): string {
   const here = path.endsWith('/index.html') ? './' : `./${path.split('/').pop()}`;
   const links = PAGES.map(([href, name]) => `<a href="${href}"${href === here ? ' aria-current="page"' : ''}>${name}</a>`).join('\n    ');

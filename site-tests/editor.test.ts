@@ -95,7 +95,7 @@ describe('backup editor', () => {
     const v = await editor();
     assert.equal(await v.page.locator('#review').isHidden(), true);
     assert.equal(await v.page.locator('table.support tbody tr').count() >= 5, true);
-    assert.match(await v.page.textContent('#version') ?? '', /^Version \d+\.\d+\.\d+/);
+    assert.match(await v.page.textContent('footer') ?? '', /Version \d+\.\d+\.\d+/);
     await end(v);
   });
 
