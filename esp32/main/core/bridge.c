@@ -30,6 +30,7 @@ static void publish(chg_bridge_t *b, const char *topic, const json_t *j, bool re
 static void publish_changed(chg_bridge_t *b, const char *topic, const char *payload, uint32_t *sent) {
   uint32_t hash = 2166136261u; // FNV-1a
   for (const char *p = payload; *p; p++) hash = (hash ^ (uint8_t)*p) * 16777619u;
+  if (!hash) hash = 1; // 0 means never sent
   if (hash == *sent) return;
   *sent = hash;
   b->publish(b->publish_ctx, topic, payload, true);
