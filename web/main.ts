@@ -934,9 +934,9 @@ function numberingTest(index: number, slot: number, program: Program, now: Chann
         : 'The test gave no answer. Save the USB debug log and report it.');
     } catch (e) {
       logUsb(`Numbering test: ${(e as Error).message}`);
-      say(`${(e as Error).message}. Check the charger.`);
+      if (own.busy === 'start') say(`${(e as Error).message}. Check the charger.`); // else Stop says how it went
     } finally {
-      own.busy = null;
+      if (own.busy === 'start') own.busy = null; // a stop that was asked for meanwhile ends by itself
       closePanel(index + 1);
     }
   } }, 'Test the numbering');
