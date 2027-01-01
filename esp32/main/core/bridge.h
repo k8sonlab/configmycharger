@@ -29,6 +29,9 @@ typedef struct {
   bool held;        // the web editor changed something a moment ago, so the charger is left to it
   uint32_t held_at;
   bool unlocked;    // the web editor left the order lock open
+  // Fingerprints of the setup, the list and each memory as last published, so that a read that finds nothing new
+  // sends none of them again. 0 until the first one. The programs keep retained messages for a lost connection.
+  uint32_t setup_sent, list_sent, memory_sent[IC_MAX_MEMORIES];
   char json[8192];
 } chg_bridge_t;
 

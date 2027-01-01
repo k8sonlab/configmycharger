@@ -26,6 +26,15 @@ static void publish(chg_bridge_t *b, const char *topic, const json_t *j, bool re
   if (!j->overflow) b->publish(b->publish_ctx, topic, j->buf, retain);
 }
 
+/** Publishes a retained message only when it differs from the last one of its topic. */
+static void publish_changed(chg_bridge_t *b, const char *topic, const char *payload, uint32_t *sent) {
+  uint32_t hash = 2166136261u; // FNV-1a
+  for (const char *p = payload; *p; p++) hash = (hash ^ (uint8_t)*p) * 16777619u;
+  if (hash == *sent) return;
+  *sent = hash;
+  b->publish(b->publish_ctx, topic, payload, true);
+}
+
 static void begin(chg_bridge_t *b, json_t *j) {
   json_start(j, b->json, sizeof b->json);
   json_open(j, NULL, '{');
@@ -438,7 +447,7 @@ static void memory_topic(chg_bridge_t *b, int slot, int position, const uint8_t 
   char topic[24];
   snprintf(topic, sizeof topic, "memory/%d", slot);
   if (!m) { // clears the retained message of a slot that is free
-    b->publish(b->publish_ctx, topic, "", true);
+    publish_changed(b, topic, "", &b->memory_sent[slot]);
     return;
   }
   json_t j;
@@ -447,7 +456,7 @@ static void memory_topic(chg_bridge_t *b, int slot, int position, const uint8_t 
   const chg_type_t *type = type_of(b, m);
   if (type) values(&j, "settings", m, type->fields, type->count);
   json_close(&j, '}');
-  publish(b, topic, &j, true);
+  if (!j.overflow) publish_changed(b, topic, j.buf, &b->memory_sent[slot]);
 }
 
 // A request that was not answered is sent again twice at most. Only reads and the memory selection, which do no harm twice.
@@ -482,7 +491,7 @@ static const char *read_all(chg_bridge_t *b) {
   begin(b, &j);
   values(&j, "settings", setup, b->model->system, b->model->system_count);
   json_close(&j, '}');
-  publish(b, "setup", &j, true);
+  if (!j.overflow) publish_changed(b, "setup", j.buf, &b->setup_sent);
 
   if (!AGAIN(chg_read_bytes(&b->charger, IC_ORDER_ADDRESS, IC_ORDER_BYTES, order))) return b->charger.error;
   int count = order[0];
@@ -530,7 +539,7 @@ static const char *read_all(chg_bridge_t *b) {
     if (!(used & 1ULL << slot)) memory_topic(b, slot, 0, NULL);
   }
   json_close(&list, ']');
-  publish(b, "memories", &list, true);
+  if (!list.overflow) publish_changed(b, "memories", list.buf, &b->list_sent);
   return NULL;
 }
 
