@@ -1757,8 +1757,8 @@ static const chg_field_t SYSTEM59[] = {
 static const chg_model_t IC_MODELS[] = {
   { 166, "DX8", 2, 16, 180, 64, TYPES22, 10, SYSTEM27, 56, { 1109 } },
   { 167, "DX12", 2, 16, 180, 64, TYPES37, 10, SYSTEM27, 56, { 1109 } },
-  { 165, "DX6", 2, 16, 180, 64, TYPES47, 10, SYSTEM27, 56, { 0 } },
-  { 162, "S6", 1, 6, 156, 32, TYPES58, 10, SYSTEM59, 49, { 0 } },
+  { 165, "DX6", 2, 16, 180, 64, TYPES47, 10, SYSTEM27, 56, { 1109 } },
+  { 162, "S6", 1, 6, 156, 32, TYPES58, 10, SYSTEM59, 49, { 2103 } },
 };
 
 static const chg_option_t IC_QUESTIONS[] = {

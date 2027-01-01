@@ -159,7 +159,7 @@
     </section>
 
     <section id="live">
-      <h2>Live values, Start and Stop (firmware 1.19)</h2>
+      <h2>Live values, Start and Stop (firmware 1.19, on an S6 2.13)</h2>
       <p>With newer firmware the live values and Stop work, but Start, answering a question and changing the current are off until they are tried with it.</p>
       <p>The <strong>Live</strong> tab shows both channels (an S6 has one) about once a second. It can:</p>
       <ul>
@@ -180,6 +180,7 @@
       <p>Read the memories first. For a run that you did not start from this page, choose what is running and with which memory, as the charger does not tell. The memory&rsquo;s values are the limits: no more current than saved there, a discharge no lower than its voltage, a regenerative output no higher than its voltage limit. Nothing is changed unless the charger reports the values that the page expects, so a wrong choice, or a value that you already changed on the charger, is refused. This has not been tried on a charger, so start by lowering the current and stay at the charger.</p>
       <p class="care">Stay at the charger and never leave a battery unattended. Stop on this page works only while it is connected, by cable, over the network or over Bluetooth, so be ready to use the charger&rsquo;s own button.</p>
       <p>Starting and stopping has been tried with 1S LiPo batteries only, not with larger packs or a balance lead.</p>
+      <p class="care"><strong>DX6 and S6:</strong> Start, Stop, answering a question and Change amps have not been tried on either. They work as on a DX8, which may be wrong. Stay at the charger with a finger near its stop button. Try Stop first, on a charge that you started on the charger itself. Only a memory whose place in the list is the same as its slot can be started, because it is not known which of the two these chargers go by.</p>
     </section>
 
     <section id="alerts">
@@ -270,13 +271,13 @@
         <thead><tr><th scope="col">Charger</th><th scope="col">Backup file</th><th scope="col">USB</th></tr></thead>
         <tbody>
           <tr><th scope="row">DX8, DX12</th><td>Edit</td><td>Read and write with firmware 1.19 or newer, read only with older firmware</td></tr>
-          <tr><th scope="row">S6</th><td>Edit</td><td>Read and write with firmware 2.13 or newer, read only with older firmware. It cannot start or stop the charger</td></tr>
+          <tr><th scope="row">S6</th><td>Edit</td><td>Read and write with firmware 2.13 or newer, read only with older firmware. Start and Stop are untried</td></tr>
           <tr><th scope="row">DX6</th><td>Under testing</td><td>Memories and setup, under testing</td></tr>
           <tr><th scope="row">406 Duo, 4010 Duo</th><td>Under testing</td><td>Not yet</td></tr>
         </tbody>
       </table>
-      <p>Under testing means that no edited file has been restored on that charger yet. No DX6 backup has been seen at all, and no DX6 has been connected over USB. Writing memories and the charger setup over USB has not been tried on a DX6, and it cannot be started from the page.</p>
-      <p>On an S6, reading the memories over USB was tried. Restoring an edited file and writing over USB were not, so save a backup to the SD card first and check on the screen what you wrote. Junsi&rsquo;s newer firmware is taken to only fix things, so it is accepted, and the editor says when a file or charger has a newer one than was tried. A file from a charger the editor does not know, or from older firmware, opens view only. For a model it does not know, the page shows a number. To add support, <a href="./send.html">send us a file from it</a> and give that number as the model.</p>
+      <p>Under testing means that no edited file has been restored on that charger yet. No DX6 backup has been seen at all, and no DX6 has been connected over USB. Writing memories and the charger setup over USB, Start and Stop have not been tried on a DX6.</p>
+      <p>On an S6, reading the memories over USB was tried. Restoring an edited file, writing over USB, Start and Stop were not, so save a backup to the SD card first and check on the screen what you wrote. Junsi&rsquo;s newer firmware is taken to only fix things, so it is accepted, and the editor says when a file or charger has a newer one than was tried. A file from a charger the editor does not know, or from older firmware, opens view only. For a model it does not know, the page shows a number. To add support, <a href="./send.html">send us a file from it</a> and give that number as the model.</p>
       <p>On a DX12, a memory whose <strong>Channel mode</strong> is Synchronous takes a charge and discharge current of up to 50 A, otherwise 30 A. Changing the mode back lowers a higher current to 30 A. A current above 30 A has not been tried on a DX12, from a file or over USB. Check it on the charger before you connect a battery.</p>
       <p>On a DX12 the regenerative discharge voltage limit goes from 2 to 50 V. The DX12 manual (V1.0.3) gives 36.5 V as the maximum, and a value above that has not been tried on a DX12, from a file or over USB. Check it on the charger before you discharge.</p>
       <p>Backup files work in any current browser. USB needs Chrome or Edge on a computer. It has not been tried on a phone, and it does not work on an iPhone. Without a cable, an ESP32 bridge can connect you <a href="#network">over your network</a> or <a href="#bluetooth">over Bluetooth</a>.</p>

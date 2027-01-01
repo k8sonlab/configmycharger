@@ -27,7 +27,7 @@ import { QUESTION, canClear, controlText, endedBy, errorText, follow, hasFailed,
 import { addSample, recordingCsv, type Recording } from '../src/core/record.ts';
 import { drawCells, drawCharts } from './chart.ts';
 import { PROGRAM_NAME, canBeStarted, planStart, type Program } from '../src/core/start.ts';
-import { channelsOf, knownLayout, canReadRunning, MEMORY_BYTES, SYSTEM_OFFSET, UsbCharger, WriteError, StartError, canStart, canStop, canWrite, startNumberProblem, untriedFirmware, exportSnapshot, firmwareText, importSnapshot, listWith, modelOf, snapshotToBak, type ChannelStatus, type UsbInfo, type UsbSnapshot } from '../src/core/usb.ts';
+import { channelsOf, knownLayout, canReadRunning, MEMORY_BYTES, SYSTEM_OFFSET, UsbCharger, WriteError, StartError, canStart, canStop, canWrite, startNumberProblem, startUntried, untriedFirmware, exportSnapshot, firmwareText, importSnapshot, listWith, modelOf, snapshotToBak, type ChannelStatus, type UsbInfo, type UsbSnapshot } from '../src/core/usb.ts';
 import { cautions, isKnownCharger, layoutProblems, listChanges, unexpectedChanges } from '../src/core/review.ts';
 
 declare const __APP_VERSION__: string;
@@ -880,6 +880,7 @@ function checkPanel(index: number, slot: number, program: Program): void {
   fits.addEventListener('change', () => { go.disabled = !fits.checked; });
   const title = el('h3', { tabindex: '-1' }, getDisplayName(s.original, slot).name || '(no name)');
   byId(`start-panel-${n}`).replaceChildren(title,
+    ...(startUntried(s.usb.deviceId) ? [el('p', { class: 'hint bad', role: 'alert' }, `Starting from here has not been tried on a real ${modelOf(s.usb)}. Stay at the charger, with a finger near its own stop button.`)] : []),
     el('dl', { class: 'live' }, ...plan.rows.flatMap(([label, value]) => [el('dt', {}, label), el('dd', {}, value)])),
     ...plan.notes.map((x) => el('p', { class: 'hint' }, x)),
     ...problems.map((x) => el('p', { class: 'hint bad', role: 'alert' }, `Cannot start: ${x}.`)),
@@ -948,6 +949,7 @@ function liveView(): HTMLElement {
     el('p', { class: 'hint' }, usb && stops(usb)
       ? `Read about once a second. ${starts(usb) ? '' : 'Start on the charger. '}Stop works here only while this page is connected, so stay near the charger\u2019s own button and never leave a battery unattended.${connection?.bridge ? ` If the ${connection.bridge === 'network' ? 'network' : 'Bluetooth link'} drops, this page cannot stop a channel: the charger goes on by its own settings.` : ''}`
       : 'Read about once a second. Use the charger itself to start and stop, and never leave a battery unattended.'),
+    usb && stops(usb) && startUntried(usb.deviceId) && el('p', { class: 'hint bad' }, `Stop, Start and answering questions have not been tried on a real ${CHARGERS.find((c) => c.usb?.id === usb.deviceId)?.name}. Stay at the charger.`),
     el('p', { class: 'hint' }, 'The graphs hold what this page has read of a run. They are lost when you close or reload it, so save what you want to keep.'),
     alertSwitches(el),
     el('p', { id: 'link-state', class: 'hint' }, 'Reading\u2026'),

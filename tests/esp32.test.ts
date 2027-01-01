@@ -213,8 +213,18 @@ test('the bridge reads an S6 with its one channel, its six cells and its shorter
 
   ({ messages } = await run('cmd stop 2'));
   assert.match(json(messages, 'events').message, /one channel/);
+  charger.input.set(0x100 + 55, 7);
+  charger.input.set(0x100 + 4, 250);
+  await run('poll');
+  const before = charger.writes.length;
   ({ messages } = await run('cmd stop 1'));
-  assert.match(json(messages, 'events').message, /not supported/);
+  assert.equal(json(messages, 'events').ok, true, json(messages, 'events').message);
+  assert.equal(last(messages, 'ch/1/state'), 'stopped');
+  ({ messages } = await run('cmd clear 1'));
+  assert.equal(json(messages, 'events').ok, true, json(messages, 'events').message);
+  assert.equal(last(messages, 'ch/1/state'), 'ready');
+  assert.deepEqual(charger.writes.slice(before).filter(([address]) => address === 0x8004), [[0x8004, 0], [0x8004, 0]], 'stop, then clear');
+  assert.ok(charger.writes.slice(before).every(([address, value]) => address !== 0x8002 || value === 0), 'only channel 1 is selected');
 
   ({ messages } = await run('detach'));
   assert.equal(last(messages, 'ch/1/state'), 'offline');

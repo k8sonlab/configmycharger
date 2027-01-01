@@ -216,7 +216,8 @@ server is ignored. A command sent while the bridge is offline is lost. Each one 
     {"type":"command","command":"stop","channel":1,"ok":true,"time":1798662171871}
     {"type":"command","command":"clear","channel":1,"ok":false,"message":"The channel is running, so nothing was cleared","time":1798662171871}
 
-`stop` and `clear` work on a DX8 or DX12 with firmware 1.19, the ones the web editor's Stop was tried with. From the
+`stop` and `clear` work on a DX8, DX12 or DX6 with firmware 1.19 or newer, and on an S6 with firmware 2.13 or newer. The
+web editor's Stop was tried on a DX8 and DX12 with 1.19; on an S6 and a DX6 it has not been tried. From the
 bridge they have only been run against the fake charger, so try them first with a small pack and stay at the charger.
 There is no way to start a charge over MQTT.
 
