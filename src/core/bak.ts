@@ -11,6 +11,8 @@ export const ORDER_OFFSET = 0x0a00;
 export const RECORDS_OFFSET = 0x1200;
 export const RECORD_SIZE = 0x100;
 export const MAX_MEMORIES = 64; // 10 built-in + 54 custom, per the DX8 manual
+/** How many memories this charger holds. */
+export const maxMemories = (charger: Charger): number => charger.maxMemories ?? MAX_MEMORIES;
 export const USER_MARKER = 0x55aa; // stored as bytes AA 55, read little-endian
 
 export const NAME_OFFSET = 0x02;
@@ -38,10 +40,10 @@ export interface Bak {
 export function parseBak(input: Uint8Array, charger?: Charger): Bak {
   const bytes = Uint8Array.from(input);
   const warnings: string[] = [];
-  if (bytes.length !== FILE_SIZE) {
-    warnings.push(`Unexpected file size ${bytes.length} (expected ${FILE_SIZE}). Layout may differ.`);
-  }
   if (bytes.length < ORDER_OFFSET + 2) throw new Error('File too small to be a DX8 backup');
+  const model = charger ?? detectCharger(bytes);
+  const size = model.fileSize ?? FILE_SIZE;
+  if (bytes.length !== size) warnings.push(`Unexpected file size ${bytes.length} (expected ${size}). Layout may differ.`);
   const recordCount = bytes[ORDER_OFFSET]!;
   if (recordCount > MAX_MEMORIES) throw new Error(`Record count ${recordCount} exceeds ${MAX_MEMORIES}`);
   if (RECORDS_OFFSET + recordCount * RECORD_SIZE > bytes.length) {
@@ -49,7 +51,7 @@ export function parseBak(input: Uint8Array, charger?: Charger): Bak {
   }
   const order = Array.from(bytes.subarray(ORDER_OFFSET + 2, ORDER_OFFSET + 2 + recordCount));
   if (!validOrder(order)) warnings.push('Order table names a memory twice, or one that cannot exist');
-  return { bytes, recordCount, order, warnings, charger: charger ?? detectCharger(bytes) };
+  return { bytes, recordCount, order, warnings, charger: model };
 }
 
 /**
@@ -347,7 +349,8 @@ export function addMemory(bak: Bak, source: number, name: string, avoid: readonl
   assertSlot(bak, source);
   let slot = 0;
   while (hasMemory(bak, slot) || avoid.includes(slot)) slot++;
-  if (slot >= MAX_MEMORIES) throw new Error(`The charger holds at most ${MAX_MEMORIES} memories`);
+  const most = maxMemories(bak.charger);
+  if (bak.recordCount >= most || slot >= MAX_MEMORIES) throw new Error(`The charger holds at most ${most} memories`);
   const to = recordOffset(slot);
   const record = bak.bytes.slice(recordOffset(source), recordOffset(source) + RECORD_SIZE);
   record[0] = USER_MARKER & 0xff;
@@ -373,7 +376,7 @@ function setOrder(bak: Bak, order: number[]): void {
 export function insertMemory(bak: Bak, slot: number, record: Uint8Array, pos: number): void {
   assertEditable(bak);
   assertOrder(bak);
-  if (hasMemory(bak, slot) || slot >= MAX_MEMORIES || bak.recordCount >= MAX_MEMORIES) throw new Error(`Slot ${slot} is not free`);
+  if (hasMemory(bak, slot) || slot >= MAX_MEMORIES || bak.recordCount >= maxMemories(bak.charger)) throw new Error(`Slot ${slot} is not free`);
   bak.bytes.set(record, recordOffset(slot));
   setOrder(bak, [...bak.order.slice(0, pos), slot, ...bak.order.slice(pos)]);
 }

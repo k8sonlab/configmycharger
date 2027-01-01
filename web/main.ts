@@ -7,7 +7,7 @@ import {
   BATTERY_TYPES, VOLTAGES, FIELDS, FIELD_BY_KEY, TABS, displayNumber, findOption, formatValue, valueProblem, isActive, appliesTo, fieldFor, EXTRA_CHOICE,
   type BatteryType, type FieldDef, type Tab,
 } from '../src/core/fields.ts';
-import { MAX_MEMORIES, NAME_END, NAME_MAX, NAME_OFFSET, addMemory, deleteMemory, hasMemory, insertMemory, isBuiltIn, removeAddedMemory, getDisplayName, getField, memoryField, fitCurrents, getChoice, setChoice, formatChoice, changeType, retypeProblem, batteryType, listRecords, moveInOrder, parseBak, setField, setName, setSystem, recordOffset, RECORD_SIZE, type Bak, serialNumber } from '../src/core/bak.ts';
+import { maxMemories, NAME_END, NAME_MAX, NAME_OFFSET, addMemory, deleteMemory, hasMemory, insertMemory, isBuiltIn, removeAddedMemory, getDisplayName, getField, memoryField, fitCurrents, getChoice, setChoice, formatChoice, changeType, retypeProblem, batteryType, listRecords, moveInOrder, parseBak, setField, setName, setSystem, recordOffset, RECORD_SIZE, type Bak, serialNumber } from '../src/core/bak.ts';
 import { applyJson, exportJson } from '../src/core/json.ts';
 import { convert, planConversion } from '../src/core/convert.ts';
 import { formatSystem, getSystem, systemProblem, systemSize, type SystemField } from '../src/core/system.ts';
@@ -972,7 +972,7 @@ function openDefaults(): void {
 }
 
 // ---------- start screen ----------
-const PLANNED = ['S6', 'S8', '456 Duo', '458 Duo', '4512 Duo', 'X6']; // no profile yet
+const PLANNED = ['456 Duo', '458 Duo', '4512 Duo', 'X6']; // no profile yet
 
 /** One row per profile, so a new charger, or new USB support, shows here without touching the page. */
 function chargerTable(): HTMLElement {
@@ -1135,7 +1135,7 @@ function memoryList(s: Session): HTMLElement {
   });
   return el('nav', { class: 'side', 'aria-label': 'Memories' },
     el('div', { class: 'side-head' }, el('h2', {}, `Memories (${s.bak.recordCount})`),
-      !s.readOnly && el('button', { type: 'button', id: 'new-memory', disabled: s.bak.recordCount >= MAX_MEMORIES, onclick: () => newMemoryDialog(s, s.slot) }, 'New memory')),
+      !s.readOnly && el('button', { type: 'button', id: 'new-memory', disabled: s.bak.recordCount >= maxMemories(s.bak.charger), onclick: () => newMemoryDialog(s, s.slot) }, 'New memory')),
     list);
 }
 
@@ -1457,7 +1457,7 @@ function editor(s: Session): HTMLElement {
     el('div', { class: 'title' },
       el('h1', {}, getDisplayName(s.bak, slot).name || '(no name)'),
       el('div', { class: 'title-actions' },
-      !s.readOnly && el('button', { type: 'button', id: 'copy-memory', disabled: s.bak.recordCount >= MAX_MEMORIES, onclick: () => newMemoryDialog(s, slot) }, 'Copy'),
+      !s.readOnly && el('button', { type: 'button', id: 'copy-memory', disabled: s.bak.recordCount >= maxMemories(s.bak.charger), onclick: () => newMemoryDialog(s, slot) }, 'Copy'),
       !s.readOnly && !hasMemory(s.original, slot) && el('button', { type: 'button', id: 'remove-memory', onclick: () => removeMemory(s, slot) }, 'Remove new memory'),
       !s.readOnly && s.usb && hasMemory(s.original, slot) && !isBuiltIn(s.original, slot) && el('button', { type: 'button', id: 'delete-memory', onclick: () => deleteDialog(s, slot) }, 'Delete\u2026'),
       dirty && !s.readOnly && el('button', { type: 'button', id: 'undo-memory', onclick: () => {

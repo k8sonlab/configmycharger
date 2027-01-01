@@ -12,7 +12,8 @@ import { BATTERY_TYPE_OFFSET, FIELDS, FIELD_BY_KEY, VOLTAGES, appliesTo, fieldFo
 /** Structural problems. Any entry means the layout is not the one this tool understands. */
 export function layoutProblems(bak: Bak): string[] {
   const out: string[] = [];
-  if (bak.bytes.length !== FILE_SIZE) out.push(`The file is ${bak.bytes.length} bytes, a DX8 backup is ${FILE_SIZE}.`);
+  const size = bak.charger.fileSize ?? FILE_SIZE;
+  if (bak.bytes.length !== size) out.push(`The file is ${bak.bytes.length} bytes, ${/^[SX]/.test(bak.charger.name) ? 'an' : 'a'} ${bak.charger.name} backup is ${size}.`);
   if (bak.recordCount === 0) out.push('The file holds no memories.');
   if (!validOrder(bak.order)) return [...out, 'The list order table is damaged or has another layout.'];
   for (const s of bak.order) {

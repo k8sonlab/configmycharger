@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FIELD_BY_KEY, fieldFor, formatValue } from '../src/core/fields.ts';
 import { RECORDS_OFFSET, recordOffset, addMemory, batteryType, getField, moveInOrder, parseBak, setField, setName, setSystem } from '../src/core/bak.ts';
-import { CHARGERS, detectCharger } from '../src/core/chargers.ts';
+import { CHARGERS, S6, detectCharger } from '../src/core/chargers.ts';
 import { isKnownCharger, layoutProblems, unexpectedChanges } from '../src/core/review.ts';
 import { applyCsv, exportCsv } from '../src/core/csv.ts';
 import { applyJson, exportJson } from '../src/core/json.ts';
@@ -202,4 +202,34 @@ test('a DX6 is told by its worked-out header, takes 6 cells and 32 A, and is mar
   assert.throws(() => setField(bak, 0, 'cells', 7));
   assert.throws(() => setSystem(bak, 'ch1_charge_power_W', 901));
   assert.throws(() => setField(parseBak(syntheticBak()), 0, 'charge_current_A', 32));
+});
+
+test('an S6 is told by its header: a shorter file, 32 memories, 6 cells, 40 A and one channel', () => {
+  const bytes = syntheticBak().slice(0, 0x3a00);
+  bytes.set([0xa2, 0x00, 0x01, 0x00, 0x01, 0x00]);
+  const bak = parseBak(bytes);
+  assert.equal(bak.charger.id, 'S6');
+  assert.deepEqual(bak.warnings, []);
+  assert.deepEqual(layoutProblems(bak), []);
+  assert.equal(isKnownCharger(bak), true);
+  assert.equal(bak.charger.untried, true);
+  assert.equal(bak.charger.usb, undefined);
+  const slot = bak.order.find((s) => batteryType(bak, s) === 'LiPo')!;
+  setField(bak, slot, 'charge_current_A', 40);
+  assert.throws(() => setField(bak, slot, 'charge_current_A', 41));
+  assert.throws(() => setField(bak, slot, 'cells', 7));
+  assert.throws(() => setField(bak, slot, 'regen_mode', 2));
+  assert.throws(() => setField(bak, slot, 'channel_mode', 1));
+  while (bak.recordCount < 32) addMemory(bak, slot, 'copy');
+  assert.throws(() => addMemory(bak, slot, 'one more'), /at most 32/);
+  assert.deepEqual(unexpectedChanges(parseBak(bytes), bak), []);
+});
+
+test('the S6 charger setup sits two bytes below the DX8 places, and holds nothing it does not have', () => {
+  const at = (key: string) => S6.system!.find((d) => d.key === key);
+  assert.equal(at('fan_off_delay_min')!.offset, 0x208);
+  assert.equal(at('input1_low_voltage_V')!.offset, 0x22e);
+  assert.equal(at('usb_pd'), undefined);
+  assert.equal(at('input2_current_A'), undefined);
+  assert.equal(at('language')!.writable, false);
 });

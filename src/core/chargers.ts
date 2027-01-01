@@ -1,7 +1,7 @@
 // One profile per charger, as data: supporting another model, or a firmware that differs, should be a new
 // entry here and not new code. Browser-safe, no Node-only APIs.
 
-import { DX12_SYSTEM, DX6_SYSTEM, DX8_SYSTEM, type SystemField } from './system.ts';
+import { DX12_SYSTEM, DX6_SYSTEM, DX8_SYSTEM, S6_SYSTEM, type SystemField } from './system.ts';
 import { BATTERY_TYPES, FIELD_BY_KEY, type BatteryType, type ChargerFields, type FieldOption } from './fields.ts';
 
 export interface Charger {
@@ -14,6 +14,8 @@ export interface Charger {
   viewOnly: boolean; // recognised, but nothing is written
   retype?: readonly BatteryType[]; // types a memory can be changed between; absent where that is not supported
   untried?: boolean; // editable, but no edited file has been restored on this charger yet: say so
+  fileSize?: number; // bytes in a backup, where it is not the DX8's
+  maxMemories?: number; // built-in ones included, where the charger holds fewer than the DX8
   syncCurrentA?: number; // most charge and discharge current of a memory that uses both channels together
   system?: readonly SystemField[]; // charger-wide settings; absent where their place is not known
   // Over USB: the device ID in register 0, and the firmware (1109 = 1.19) that writing was tried with on a real
@@ -93,6 +95,32 @@ export const DX6: Charger = {
   },
 };
 
+// The S6 has one channel and no USB PD. Worked out from one S6 backup: its records are the DX8's (the built-in
+// memories hold the defaults of the S6 manual), while the file is shorter and starts otherwise. Limits from the
+// S6 manual V1.0.4; it gives Pb as 1-12S in one place and 2-24 (volts, as the DX8 counts them) in another.
+export const S6: Charger = {
+  ...DX8,
+  id: 'S6', name: 'S6',
+  match: { header: [0xa2, 0x00, 0x01, 0x00, 0x01, 0x00] },
+  untried: true,
+  fileSize: 0x3a00,
+  maxMemories: 32, // 10 built-in + 22 custom
+  system: S6_SYSTEM,
+  usb: undefined, // no S6 has been connected
+  fields: {
+    cells: { ...cells(6), types: { Pb: { min: 0, max: 12, options: DX12_PB_CELLS.slice(0, 13) } } },
+    charge_current_A: { max: 40 },
+    discharge_current_A: { max: 40 },
+    // With one channel there is no second one to run alongside, or to discharge into.
+    channel_mode: { absent: true },
+    regen_mode: { max: 1, options: [{ value: 0, label: 'Off' }, { value: 1, label: 'To input' }] },
+    regen_channel_join: { absent: true }, regen_voltage_limit_V: { absent: true }, regen_current_limit_A: { absent: true },
+    discharge_cutoff_mV: { types: { NiMH: { max: 25000 }, NiCd: { max: 25000 } } },
+    power_voltage_mV: { min: 2000, max: 26500 },
+    power_current_A: { min: 1, max: 40 },
+  },
+};
+
 // Limits from the makers' manuals: 406DUO V1.2.0 and 4010DUO V2.5. Where a manual has less than a backup of the
 // same model (LiHV, more cycle modes), the firmware is newer than the manual and the DX8 table stands.
 const DUO_FIELDS: ChargerFields = {
@@ -126,6 +154,7 @@ export const CHARGERS: readonly Charger[] = [
   DX8,
   DX12,
   DX6,
+  S6,
   {
     id: '406DUO', name: '406 Duo', match: { model: '406DUO' }, ...DUO,
     // One entry per accepted firmware, as written at 0x0E1A in its backups: 2.18, then 2.19.
