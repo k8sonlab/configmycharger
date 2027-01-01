@@ -11,5 +11,6 @@
 /**
  * Writes the capture into `j`, which was started on a buffer, IC_CAPTURE_SIZE on the board. The only write is the memory
  * selection, which is put back. What cannot be read is named in "problems". The serial number is left out.
+ * Returns the device ID that was read, or 0.
  */
-void chg_capture(chg_charger_t *c, const char *app_version, const char *created, json_t *j);
+int chg_capture(chg_charger_t *c, const char *app_version, const char *created, json_t *j);

@@ -7,7 +7,8 @@ config_t config;
 #define NAMESPACE "bridge"
 #define TEXTS(X) X(wifi_ssid, "ssid") X(wifi_password, "wpass") X(mqtt_uri, "uri") X(mqtt_user, "muser") \
   X(mqtt_password, "mpass") X(mqtt_prefix, "prefix") X(mqtt_ca, "ca") X(admin_password, "admin") \
-  X(ntp_server, "ntp") X(name, "name")
+  X(ntp_server, "ntp") X(name, "name") X(ble_pin, "blepin") X(ble_name, "blename")
+#define SWITCHES(X) X(auto_read, "auto") X(commands, "cmds") X(mqtt, "mqtt") X(remote, "remote") X(bluetooth, "ble")
 
 void config_load(void) {
   memset(&config, 0, sizeof config);
@@ -22,15 +23,8 @@ void config_load(void) {
   TEXTS(LOAD)
   uint8_t n;
   if (nvs_get_u8(nvs, "poll", &n) == ESP_OK && n >= 1) config.poll_seconds = n;
-  if (nvs_get_u8(nvs, "auto", &n) == ESP_OK) config.auto_read = n;
-  if (nvs_get_u8(nvs, "cmds", &n) == ESP_OK) config.commands = n;
-  if (nvs_get_u8(nvs, "mqtt", &n) == ESP_OK) config.mqtt = n;
-  if (nvs_get_u8(nvs, "remote", &n) == ESP_OK) config.remote = n;
-  if (nvs_get_u8(nvs, "ble", &n) == ESP_OK) config.bluetooth = n;
-  size_t pin = sizeof config.ble_pin;
-  nvs_get_str(nvs, "blepin", config.ble_pin, &pin);
-  size_t called = sizeof config.ble_name;
-  nvs_get_str(nvs, "blename", config.ble_name, &called);
+#define LOAD_SWITCH(field, key) if (nvs_get_u8(nvs, key, &n) == ESP_OK) config.field = n;
+  SWITCHES(LOAD_SWITCH)
   nvs_close(nvs);
 }
 
@@ -41,13 +35,8 @@ bool config_save(void) {
 #define SAVE(field, key) ok &= nvs_set_str(nvs, key, config.field) == ESP_OK;
   TEXTS(SAVE)
   ok &= nvs_set_u8(nvs, "poll", (uint8_t)config.poll_seconds) == ESP_OK;
-  ok &= nvs_set_u8(nvs, "auto", config.auto_read) == ESP_OK;
-  ok &= nvs_set_u8(nvs, "cmds", config.commands) == ESP_OK;
-  ok &= nvs_set_u8(nvs, "mqtt", config.mqtt) == ESP_OK;
-  ok &= nvs_set_u8(nvs, "remote", config.remote) == ESP_OK;
-  ok &= nvs_set_u8(nvs, "ble", config.bluetooth) == ESP_OK;
-  ok &= nvs_set_str(nvs, "blepin", config.ble_pin) == ESP_OK;
-  ok &= nvs_set_str(nvs, "blename", config.ble_name) == ESP_OK;
+#define SAVE_SWITCH(field, key) ok &= nvs_set_u8(nvs, key, config.field) == ESP_OK;
+  SWITCHES(SAVE_SWITCH)
   ok &= nvs_commit(nvs) == ESP_OK;
   nvs_close(nvs);
   return ok;

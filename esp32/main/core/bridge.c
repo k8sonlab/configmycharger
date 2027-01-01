@@ -196,17 +196,12 @@ static int next_state(const chg_channel_track_t *t, const chg_status_t *s, uint3
  */
 static void control_values(json_t *j, int state, uint16_t control) {
   static const char *const NAME[] = { NULL, "O.CV", "B.CV", "O.CC", "C.CP", "C.TP", "I.CV", "I.CC", "I.CP", "O.AP", "O.BV", "O.BC", "O.PC" };
-  if (control == 0x8000) {
-    json_key(j, "control_status");
-    json_raw(j, "null");
-  } else json_int(j, "control_status", control);
+  if (control == 0x8000) json_null(j, "control_status");
+  else json_int(j, "control_status", control);
   // The name only means something while a program runs, and 0 is shown as nothing on the screen.
   bool runs = state == CHARGING || state == DISCHARGING || state == BALANCING || state == BUSY;
   if (runs && control > 0 && control < sizeof NAME / sizeof *NAME) json_str(j, "control", NAME[control]);
-  else {
-    json_key(j, "control");
-    json_raw(j, "null");
-  }
+  else json_null(j, "control");
 }
 
 static void live_topic(chg_bridge_t *b, int n, int state, const chg_status_t *s) {
