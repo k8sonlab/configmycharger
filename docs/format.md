@@ -81,6 +81,15 @@ From one backup (firmware 1.19, 2026-12-23). Size, order table, record layout an
 ## DX6 (assumed, no file seen)
 Assumed to be the DX8 and DX12 layout. Header worked out as D2 75 55 04 E8 03: the first two bytes, read low byte first, are 30182 on the DX8 and 30222 on the DX12, ten per cell, giving 30162 for 6S. A file with any other header opens view only. Limits from the DX6 manual V1.0.2 (6S, Pb 12S, 32 A, 900 W charge and 40 W discharge per channel, input 9-33 V, Power output 28 V). One DX6 backup would settle the header and layout.
 
+## S6
+From one backup (2027-01-01). Order table, record layout and type numbers are the DX8's, and the built-in memories hold the S6 manual's defaults.
+
+- 14848 bytes (0x3A00), not 23040. Memories: 10 built-in and up to 22 custom.
+- The header is not the DX8's: A2 00 01 00 01 00, then zeros (no serial number). A2 (162) looks like the model number the charger would give over USB (DX8 166, DX12 167); not confirmed, no S6 has been connected.
+- Global block at 0x200: there is no USB PD at 0x208, so the settings after it sit two bytes below the DX8's places (one input source at 0x22E). Output power limits and anti-sparking are not located.
+- Limits (S6 manual V1.0.4): 6S, Pb 12S, 40 A, NiMH and NiCd discharge 25 V, Power output 2-26.5 V and 1-40 A, regeneration to the input only.
+- Not checked: a one-setting diff or restoring a written file.
+
 ## 406 Duo and 4010 Duo
 From one backup of each (2026-12-23). Size, order table, record layout, name handling and field offsets match the DX8 as far as checked: built-in memories hold the same defaults, and cell counts, capacities and currents agree with the memory names.
 

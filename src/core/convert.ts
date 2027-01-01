@@ -4,7 +4,7 @@
 // Nothing else (header, global settings, unknown bytes) crosses over. Browser-safe, no Node-only APIs.
 
 import { FIELDS, FIELD_BY_KEY, appliesTo, fieldFor, importOrder, formatValue, isActive, valueProblem } from './fields.ts';
-import { MAX_MEMORIES, addMemory, batteryType, getChoice, getDisplayName, getField, isBuiltIn, listRecords, moveInOrder, parseBak, setField, type Bak, memoryField } from './bak.ts';
+import { addMemory, batteryType, getChoice, getDisplayName, getField, isBuiltIn, listRecords, maxMemories, moveInOrder, parseBak, setField, type Bak, memoryField } from './bak.ts';
 import { isKnownCharger, layoutProblems, unexpectedChanges } from './review.ts';
 
 export interface Candidate {
@@ -89,8 +89,9 @@ export function planConversion(source: Bak, target: Bak): Candidate[] {
 export function convert(source: Bak, target: Bak, slots: readonly number[]): Bak {
   assertPair(source, target);
   if (!slots.length) throw new Error('No memories were chosen');
-  if (target.recordCount + slots.length > MAX_MEMORIES) {
-    throw new Error(`The charger holds at most ${MAX_MEMORIES} memories: there is room for ${MAX_MEMORIES - target.recordCount} more`);
+  const most = maxMemories(target.charger);
+  if (target.recordCount + slots.length > most) {
+    throw new Error(`The charger holds at most ${most} memories: there is room for ${most - target.recordCount} more`);
   }
   const out = clone(target);
   for (const slot of slots) {
