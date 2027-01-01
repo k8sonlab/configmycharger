@@ -14,6 +14,7 @@ const READ_INPUT = 4;
 const CHUNK = 30; // registers in one report
 const LARGEST = 1024; // bytes; a block size beyond this is not believed
 const BUILT_IN_SLOTS = 8; // read when the list cannot be understood
+const REFUSED_ADDRESS = '(code 2)'; // the charger has nothing at that address
 
 export interface Capture {
   format: 'icharger-usb-capture';
@@ -46,13 +47,24 @@ async function record(usb: UsbCharger, raw: RawAccess, appVersion: string, creat
   };
   const note = (what: string, e: unknown) => { capture.problems.push(`${what}: ${e instanceof Error ? e.message : String(e)}`); };
 
-  /** A block of holding registers as bytes. What arrived before a refusal is kept. */
-  const block = async (what: string, address: number, length: number): Promise<Uint8Array | null> => {
+  const refused = (e: unknown) => e instanceof Error && e.message.includes(REFUSED_ADDRESS);
+
+  /**
+   * A block of holding registers as bytes. What arrived before a refusal is kept. With `shorter`, a refused read is
+   * asked again in smaller parts, for a block that may end before the size asked for.
+   */
+  const block = async (what: string, address: number, length: number, shorter = false): Promise<Uint8Array | null> => {
     const regs: number[] = [];
     const total = Math.ceil(length / 2);
-    try {
-      while (usb.usable && regs.length < total) regs.push(...await raw.read(READ_HOLDING, address + regs.length, Math.min(CHUNK, total - regs.length)));
-    } catch (e) { note(what, e); }
+    let part = CHUNK;
+    while (usb.usable && regs.length < total) {
+      const count = Math.min(part, total - regs.length);
+      try { regs.push(...await raw.read(READ_HOLDING, address + regs.length, count)); } catch (e) {
+        if (shorter && usb.usable && count > 1 && refused(e)) { part = count >> 1; continue; }
+        note(what, e);
+        break;
+      }
+    }
     return regs.length ? Uint8Array.from(regs.flatMap((v) => [v & 0xff, v >> 8])).subarray(0, length) : null; // an odd length ends inside a register
   };
 
@@ -71,6 +83,8 @@ async function record(usb: UsbCharger, raw: RawAccess, appVersion: string, creat
   } catch (e) { note('Model', e); }
   if (!usb.usable) return capture;
 
+  // A charger with one channel refuses the second one outright. It is then left out of what follows.
+  const channels = [1, 2];
   /** The live registers of a channel. What arrived before a refusal is kept: a missing status reads as not ready. */
   const channel = async (n: number): Promise<number[] | null> => {
     let regs: number[] = [];
@@ -81,7 +95,10 @@ async function record(usb: UsbCharger, raw: RawAccess, appVersion: string, creat
         regs = [];
         while (regs.length < CHANNEL_REGISTERS) regs.push(...await raw.read(READ_INPUT, n * 0x100 + regs.length, Math.min(CHUNK, CHANNEL_REGISTERS - regs.length)));
       }
-    } catch (e) { note(`Channel ${n}`, e); }
+    } catch (e) {
+      note(`Channel ${n}`, e);
+      if (n === 2 && !regs.length && refused(e)) channels.length = 1;
+    }
     return regs.length ? regs : null;
   };
   for (const n of [1, 2]) capture.channels[n - 1] = await channel(n);
@@ -89,7 +106,7 @@ async function record(usb: UsbCharger, raw: RawAccess, appVersion: string, creat
   // Read right away, so that a photo of the screen taken now shows the same moment. A charger that refuses the registers
   // past the known ones leaves the rest of the capture to be read all the same.
   capture.blocks = [null, null];
-  for (const n of [1, 2]) {
+  for (const n of channels) {
     const regs: number[] = [];
     try {
       while (usb.usable && regs.length < WHOLE_BLOCK) regs.push(...await raw.read(READ_INPUT, n * 0x100 + regs.length, Math.min(CHUNK, WHOLE_BLOCK - regs.length)));
@@ -109,11 +126,11 @@ async function record(usb: UsbCharger, raw: RawAccess, appVersion: string, creat
   progress('Reading the charger setup\u2026');
   const setup = await block('Charger setup', 0x8400, size(capture.info?.systemBytes, SYSTEM_BYTES, 'Charger setup size'));
   capture.setup = setup && toHex(setup);
-  const list = await block('Memory list', 0x8800, 2 + MAX_MEMORIES);
+  const list = await block('Memory list', 0x8800, 2 + MAX_MEMORIES, true);
   capture.list = list && toHex(list);
 
   // Selecting a memory is the one write, so not while a channel may be working.
-  if (!capture.channels.every(idle)) {
+  if (!channels.every((n) => idle(capture.channels[n - 1]!))) {
     note('Memories', 'skipped, because a channel did not read as ready. Stop both channels, go to the main screen and try again');
     return capture;
   }
@@ -134,14 +151,17 @@ async function record(usb: UsbCharger, raw: RawAccess, appVersion: string, creat
   }
   const length = size(capture.info?.memoryBytes, MEMORY_BYTES, 'Memory size');
   let asked = false; // a selection was sent, so the earlier one has to be put back
-  const bothIdle = async () => idle(await channel(1)) && idle(await channel(2));
+  const allIdle = async () => {
+    for (const n of channels) if (!idle(await channel(n))) return false;
+    return true;
+  };
   try {
     for (const [n, slot] of slots.sort((a, b) => a - b).entries()) {
       if (!usb.usable) break;
       progress(`Reading memory ${n + 1} of ${slots.length}\u2026`);
       try {
         // Someone may start a program on the charger meanwhile: then no further memory is selected.
-        if (!await bothIdle()) {
+        if (!await allIdle()) {
           note('Memories', 'stopped, because a channel is no longer ready. Stop both channels, go to the main screen and try again');
           break;
         }
@@ -156,7 +176,7 @@ async function record(usb: UsbCharger, raw: RawAccess, appVersion: string, creat
       const left = (why: string) => note('Selecting the earlier memory again', `${why}, so the charger may now have another memory selected (before, it was slot ${capture.selected})`);
       try {
         if (!usb.usable) left('the charger stopped answering');
-        else if (!await bothIdle()) left('a channel is no longer ready');
+        else if (!await allIdle()) left('a channel is no longer ready');
         else await raw.selectMemory(capture.selected);
       } catch (e) { left(e instanceof Error ? e.message : String(e)); }
     }

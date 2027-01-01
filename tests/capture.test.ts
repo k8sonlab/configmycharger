@@ -94,10 +94,10 @@ test('saves a block of an odd size without the extra byte', async () => {
 });
 
 /** Refuses the reads that `no` picks, as a charger without those registers would. */
-function refusing(f: FakeCharger, no: (fn: number, address: number) => boolean): FakeCharger {
+function refusing(f: FakeCharger, no: (fn: number, address: number, count: number) => boolean): FakeCharger {
   const send = f.send.bind(f);
   f.send = async (q) => {
-    if (no(q[2]!, (q[3]! << 8) | q[4]!)) f.replies.push(Uint8Array.of(4, 0x30, q[2]! | 0x80, 2));
+    if (no(q[2]!, (q[3]! << 8) | q[4]!, q[6]!)) f.replies.push(Uint8Array.of(4, 0x30, q[2]! | 0x80, 2));
     else await send(q);
   };
   return f;
@@ -170,4 +170,29 @@ test('nothing can be read or selected once the inspection is over', async () => 
   await assert.rejects(kept!.selectMemory(0), /is over/);
   await assert.rejects(kept!.read(4, 0, 1), /is over/);
   assert.equal(f.writes.length, 1);
+});
+
+test('reads the memories of a charger with one channel and a shorter list', async () => {
+  // Like an S6: no second channel, and the list ends after 17 registers.
+  const f = refusing(fake(), (fn, address, count) => (fn === 4 && address >= 0x200 && address < 0x300) || (fn === 3 && address >= 0x8800 && address < 0x8c00 && address + count > 0x8811));
+  const c = await run(f);
+  assert.equal(c.channels[1], null);
+  assert.equal(c.blocks?.[1], null);
+  assert.equal(c.list?.length, 17 * 4);
+  assert.equal(c.memories.length, parseInt(c.list!.slice(0, 2), 16));
+  assert.deepEqual(c.problems.filter((p) => !/Channel 2|Memory list/.test(p)), []);
+  assert.equal(c.problems.filter((p) => /Channel 2/.test(p)).length, 1);
+  assert.equal(f.selected, 2);
+});
+
+test('does not take a channel for missing when it is refused for another reason', async () => {
+  const f = fake();
+  const send = f.send.bind(f);
+  f.send = async (q) => {
+    if (q[2] === 4 && q[3] === 2) f.replies.push(Uint8Array.of(4, 0x30, 0x84, 4));
+    else await send(q);
+  };
+  const c = await run(f);
+  assert.equal(c.memories.length, 0);
+  assert.equal(f.writes.length, 0);
 });
