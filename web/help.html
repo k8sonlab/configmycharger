@@ -37,7 +37,7 @@
     <h3>1. Back up the charger</h3>
     <p>Open <strong>System Menu &rarr; Save &amp; Load Config &rarr; Save Configuration to SD card</strong>. Copy the <code>.bak</code> file to your computer (on a DX8 it is in <code>Junsi\DX8\System</code> on the card) and keep a second copy somewhere safe.</p>
     <h3>2. Open it in the editor</h3>
-    <p>Press <strong><a href="./manage.html">%MANAGE%</a></strong> at the top of any page. Then press <strong>Choose a .bak file</strong>, or drop the file on the page. To look around without one, press <strong>Try it with DX8 defaults</strong>. It cannot be saved as a <code>.bak</code>.</p>
+    <p>Press <strong><a href="./manage.html">%MANAGE%</a></strong> at the top of any page. Then press <strong>Choose a .bak file</strong>, or drop the file on the page. To look around without one, press <strong>Demo with a DX8 file</strong>. It cannot be saved as a <code>.bak</code>.</p>
     <img src="./img/editor-start.png" width="1280" height="800" alt="The start view of the editor with buttons to choose a file or connect over USB">
     <h3>3. Change a memory</h3>
     <p>Pick a memory and change it. <strong>New memory</strong> copies a built-in one or one of yours. Drag memories to change their order.</p>
@@ -84,6 +84,7 @@
     <h2>Connect over USB (DX8 and DX12)</h2>
     <ol>
       <li>Connect the charger to the computer with a USB cable that carries data, and power the charger.</li>
+      <li>Under <strong>Live from the charger</strong>, pick <strong>USB</strong>.</li>
       <li>Press <strong>Connect to a USB charger</strong> and pick the charger in the browser&rsquo;s list.</li>
       <li>You see the live values. Nothing on the charger is changed.</li>
       <li>Press <strong>Read the memories</strong> to edit them. Leave the charger&rsquo;s screen and buttons alone until this is done. It can be done while a channel runs on a DX8 or DX12 with firmware 1.19, although on a DX12 that has not been tried.</li>
@@ -98,7 +99,7 @@
     <p>With an <a href="./bridge.html#esp32">ESP32 bridge</a> on the charger&rsquo;s USB port, the editor can use the charger without a cable to your computer. Everything that works over USB works this way too: live values, Start and Stop, reading and writing memories and the charger setup. It needs bridge firmware 0.4 and has not been tried on a board yet.</p>
     <ol>
       <li>Open the bridge&rsquo;s setup page, switch on <strong>Let the website use the charger over your network</strong>, and save. It is off at first.</li>
-      <li>In the editor, under <strong>Live over your network</strong>, give the bridge&rsquo;s IP address, user <code>admin</code> and the password of the setup page.</li>
+      <li>In the editor, under <strong>Live from the charger</strong>, pick <strong>Network</strong> and give the bridge&rsquo;s IP address, user <code>admin</code> and the password of the setup page.</li>
       <li>Press <strong>Connect over network</strong>. The browser asks once whether this site may reach devices on your network: allow it.</li>
     </ol>
     <p>It needs Chrome or Edge, on the same network as the bridge. Firefox and Safari do not allow it. One browser is connected at a time: a new sign-in takes over.</p>
@@ -112,7 +113,7 @@
     <ol>
       <li>Once, at home: open the bridge&rsquo;s setup page, open <strong>Bluetooth</strong>, switch on <strong>Let the website use the charger over Bluetooth</strong> (website control over network is not needed), give a PIN of six digits and, if you like, a Bluetooth name for the browser&rsquo;s list, save, and restart the bridge. It is off at first.</li>
       <li>Also once, with a connection: open the editor on the phone or computer you will take with you, and <a href="#app">install it as an app</a> if you like. It then opens without internet.</li>
-      <li>Near the bridge, under <strong>Live over Bluetooth</strong>, give the password of the setup page and press <strong>Connect over Bluetooth</strong>. Pick the bridge in the browser&rsquo;s list.</li>
+      <li>Near the bridge, under <strong>Live from the charger</strong>, pick <strong>Bluetooth</strong>, give the password of the setup page and press <strong>Connect over Bluetooth</strong>. Pick the bridge in the browser&rsquo;s list.</li>
       <li>The first time, the device asks for the PIN.</li>
     </ol>
     <p>Look for the bridge in the list the editor opens, not in the device&rsquo;s Bluetooth settings. If it is not there, check that the setup page shows <strong>Bluetooth: visible as</strong> and a name, and that the browser may use Bluetooth (on Android it may also need location switched on).</p>

@@ -77,10 +77,22 @@ footer a { color: var(--accent); }
 .ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(19rem, 100%), 1fr)); gap: 1rem; }
 .way { display: grid; align-content: start; justify-items: center; gap: .6rem; padding: 1.4rem 1.2rem; text-align: center; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; color: var(--soft); }
 .way h2 { margin: 0; color: var(--ink); }
-.way.network { grid-column: 1 / -1; }
-.network .fields { display: flex; flex-wrap: wrap; justify-content: center; align-items: end; gap: .6rem; width: 100%; }
-.network label { display: grid; gap: .25rem; flex: 1 1 11rem; max-width: 16rem; text-align: left; }
-.network input { width: 100%; min-width: 0; padding: .42rem .6rem; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--ink); }
+.way.drop { align-content: center; }
+.picker { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; width: 100%; min-width: 0; margin: 0; padding: 0; border: 0; }
+.picker label { position: relative; display: grid; justify-items: center; gap: .15rem; padding: .7rem .25rem .6rem; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
+/* The radio covers its tile unseen, so a click anywhere on it picks it. */
+.picker input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.picker label:hover { border-color: var(--accent); }
+.picker label:has(:checked) { border-color: var(--accent); background: var(--pick); box-shadow: inset 0 0 0 1px var(--accent); }
+.picker label:has(:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
+.picker svg { width: 1.7rem; height: 1.7rem; fill: none; stroke: var(--accent); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.picker strong { color: var(--ink); font-size: .95rem; }
+.picker small { font-size: .78rem; }
+.panel { display: grid; justify-items: center; gap: .6rem; width: 100%; margin-top: .4rem; }
+.panel[hidden] { display: none; }
+.panel .fields { display: grid; gap: .6rem; width: 100%; max-width: 16rem; }
+.panel .fields label { display: grid; gap: .25rem; text-align: left; }
+.panel input { width: 100%; min-width: 0; padding: .42rem .6rem; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--ink); }
 .drop input:focus-visible + label { outline: 3px solid var(--accent); outline-offset: 2px; }
 .dropping .drop, .dropping .editor { border-color: var(--accent); }
 .support { width: 100%; border-collapse: collapse; background: var(--panel); border: 1px solid var(--line); }

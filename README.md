@@ -23,7 +23,7 @@ screen before connecting a battery.** Only part of a DX8 file made by this tool 
 Online at <https://configmycharger.app>. The **Guide** link on the page explains how to make and restore a
 backup, how to use USB, and what to do when something fails (`web/help.html`).
 
-No backup at hand? "Try it with DX8 defaults" opens a blank DX8 (the built-in memories and default settings) to look
+No backup at hand? "Demo with a DX8 file" opens a blank DX8 (the built-in memories and default settings) to look
 around in. It cannot be saved as a `.bak`.
 
 Open a `.bak`, edit memories in forms that follow the charger's menus, drag them into another order, add new ones from
