@@ -270,6 +270,7 @@ async function bridge(fake = new FakeCharger()) {
     });
   });
   await v.page.goto(`${SITE}/manage.html`);
+  await v.page.check('#by-network');
   const signIn = async (password: string) => {
     await v.page.fill('#bridge-address', '192.168.1.50');
     await v.page.fill('#bridge-password', password);
@@ -279,6 +280,19 @@ async function bridge(fake = new FakeCharger()) {
 }
 
 describe('over the network', () => {
+  test('only the picked way is asked about, and the pick is remembered', async () => {
+    const v = await visit();
+    await plugIn(v.page);
+    await v.page.goto(`${SITE}/manage.html`);
+    const shown = async () => Promise.all(['#connect', '#bridge-address', '#ble-connect'].map((id) => v.page.locator(id).isVisible()));
+    assert.deepEqual(await shown(), [true, false, false]);
+    await v.page.check('#by-network');
+    assert.deepEqual(await shown(), [false, true, false]);
+    await v.page.reload();
+    assert.deepEqual(await shown(), [false, true, false]);
+    await end(v);
+  });
+
   test('a wrong password is told, and nothing reaches the charger', async () => {
     const v = await bridge();
     await v.signIn('not-the-password');
@@ -405,6 +419,7 @@ async function bleBridge(fake = new FakeCharger(), unpaired = 0) {
     Object.assign(window, { dropBridge: () => (device.gatt.disconnect as () => void)() });
   });
   await v.page.goto(`${SITE}/manage.html`);
+  await v.page.check('#by-bluetooth');
   const signIn = async (password: string) => {
     await v.page.fill('#ble-password', password);
     await v.page.click('#ble-connect');
@@ -426,9 +441,10 @@ describe('over Bluetooth', () => {
     const v = await visit();
     await v.page.addInitScript(() => { Object.defineProperty(navigator, 'bluetooth', { configurable: true, value: undefined }); });
     await v.page.goto(`${SITE}/manage.html`);
+    await v.page.check('#by-bluetooth');
     assert.equal(await v.page.locator('#ble-connect').isDisabled(), true);
     assert.equal(await v.page.locator('#ble-password').count(), 0);
-    const card = await v.page.textContent('.way.bluetooth') ?? '';
+    const card = await v.page.textContent('#way-bluetooth') ?? '';
     assert.match(card, /firmware 0\.6\.1 or newer/);
     assert.match(card, /Needs Chrome or Edge on Android/);
     await end(v);

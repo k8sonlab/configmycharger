@@ -975,6 +975,24 @@ function chargerTable(): HTMLElement {
       usb(c)))));
 }
 
+/** Disables the button while its try to connect runs. */
+function busyWhile(button: HTMLButtonElement, run: () => Promise<void>): void {
+  button.disabled = true;
+  void run().finally(() => { button.disabled = false; });
+}
+
+const field = (input: HTMLInputElement, label: string) => el('label', { for: input.id }, label, input);
+const bridgeLink = () => el('a', { href: './bridge.html#esp32' }, 'ESP32 bridge');
+
+function usbWay(): HTMLElement {
+  return el('div', { class: 'panel', id: 'way-usb' },
+    el('p', {}, 'A cable from the charger to this computer.'),
+    el('button', { type: 'button', id: 'connect', class: 'primary', disabled: !usbSupported, onclick: (e: Event) => {
+      busyWhile(e.currentTarget as HTMLButtonElement, () => connect(openCharger));
+    } }, 'Connect to a USB charger'),
+    el('p', { id: 'usb-status', class: 'hint', role: 'status' }, usbSupported ? 'Chrome or Edge on a computer. Other firmware is read only.' : 'Needs Chrome or Edge on a computer.'));
+}
+
 /** Connecting through an ESP32 bridge, by its address and the password of its setup page. */
 function networkWay(): HTMLElement {
   let known = '';
@@ -982,34 +1000,71 @@ function networkWay(): HTMLElement {
   const address = el('input', { type: 'text', id: 'bridge-address', name: 'address', value: known, placeholder: '192.168.1.50', required: true, autocomplete: 'off', spellcheck: 'false' });
   const user = el('input', { type: 'text', id: 'bridge-user', name: 'username', value: 'admin', required: true, autocomplete: 'username' });
   const password = el('input', { type: 'password', id: 'bridge-password', name: 'password', required: true, autocomplete: 'current-password' });
-  const button = el('button', { type: 'submit', id: 'bridge-connect' }, 'Connect over network');
-  const field = (input: HTMLInputElement, label: string) => el('label', { for: input.id }, label, input);
-  return el('form', { class: 'way network', onsubmit: (e: Event) => {
+  const button = el('button', { type: 'submit', id: 'bridge-connect', class: 'primary' }, 'Connect over network');
+  return el('form', { class: 'panel', id: 'way-network', onsubmit: (e: Event) => {
     e.preventDefault();
-    button.disabled = true;
-    void connectNetwork(address.value, user.value, password.value).finally(() => { button.disabled = false; });
+    busyWhile(button, () => connectNetwork(address.value, user.value, password.value));
   } },
-    el('h2', {}, 'Live over your network'),
-    el('p', {}, 'The same as USB, through an ESP32 bridge with website control over network switched on.'),
-    el('div', { class: 'fields' }, field(address, 'Bridge IP address'), field(user, 'User'), field(password, 'Password'), button),
+    el('p', {}, 'Through an ', bridgeLink(), ', with website control over network switched on.'),
+    el('div', { class: 'fields' }, field(address, 'Bridge IP address'), field(user, 'User'), field(password, 'Password')),
+    button,
     el('p', { id: 'net-status', class: 'hint', role: 'status' }, 'Chrome or Edge, on the same network as the bridge. Needs bridge firmware 0.4.'));
 }
 
 /** Connecting through an ESP32 bridge over Bluetooth, with the password of its setup page. The device asks for the PIN. */
 function bluetoothWay(): HTMLElement {
   const password = el('input', { type: 'password', id: 'ble-password', name: 'password', required: true, autocomplete: 'current-password' });
-  const button = el('button', { type: 'submit', id: 'ble-connect', disabled: !bluetoothSupported }, 'Connect over Bluetooth');
-  return el('form', { class: 'way network bluetooth', onsubmit: (e: Event) => {
+  const button = el('button', { type: 'submit', id: 'ble-connect', class: 'primary', disabled: !bluetoothSupported }, 'Connect over Bluetooth');
+  return el('form', { class: 'panel', id: 'way-bluetooth', onsubmit: (e: Event) => {
     e.preventDefault();
-    button.disabled = true;
-    void connectBluetooth(password.value).finally(() => { button.disabled = false; });
+    busyWhile(button, () => connectBluetooth(password.value));
   } },
-    el('h2', {}, 'Live over Bluetooth'),
-    el('p', { class: 'hint' }, 'Experimental.'),
-    el('p', {}, 'Through an ESP32 bridge with Bluetooth switched on. No network needed.'),
-    el('div', { class: 'fields' }, ...(bluetoothSupported ? [el('label', { for: password.id }, 'Password of the bridge', password)] : []), button),
-    el('p', { class: 'hint' }, 'Needs bridge firmware 0.6.1 or newer.'),
+    el('p', {}, 'Through an ', bridgeLink(), ' near you, with Bluetooth switched on. No network needed.'),
+    bluetoothSupported ? el('div', { class: 'fields' }, field(password, 'Password of the bridge')) : '',
+    button,
+    el('p', { class: 'hint' }, 'Experimental. Needs bridge firmware 0.6.1 or newer.'),
     el('p', { id: 'ble-status', class: 'hint', role: 'status' }, bluetoothSupported ? 'Chrome or Edge, near the bridge.' : 'Needs Chrome or Edge on Android, Windows, macOS or ChromeOS.'));
+}
+
+const ICONS = {
+  usb: 'M12 21V4M12 4l-2.5 3.5h5zM12 17l-5-3v-3M12 14.500l5-3V9M5.5 8h3v3h-3zM17 6.500v.01M12 21v.01',
+  network: 'M2.5 9a14 14 0 0 1 19 0M6 12.500a9 9 0 0 1 12 0M9.5 16a4 4 0 0 1 5 0M12 19.500v.01',
+  bluetooth: 'M7 7l10 10-5 4V3l5 4L7 17',
+};
+type Way = keyof typeof ICONS;
+
+function icon(d: string): SVGElement {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS(ns, 'path');
+  path.setAttribute('d', d);
+  svg.append(path);
+  return svg;
+}
+
+/** One card for a live charger: pick how it is connected, and only that way asks for what it needs. */
+function liveWay(): HTMLElement {
+  let last: string | null = null;
+  try { last = localStorage.getItem('way'); } catch { /* no storage */ }
+  // Without a choice made before: the cable where the browser can use it, else what it can use.
+  const first: Way = last !== null && Object.hasOwn(ICONS, last) ? last as Way : !usbSupported && bluetoothSupported ? 'bluetooth' : 'usb';
+  const panels: Record<Way, HTMLElement> = { usb: usbWay(), network: networkWay(), bluetooth: bluetoothWay() };
+  const show = (way: Way) => { for (const [name, panel] of Object.entries(panels)) panel.hidden = name !== way; };
+  const choice = (way: Way, name: string, by: string) => el('label', {},
+    el('input', { type: 'radio', name: 'way', id: `by-${way}`, value: way, checked: way === first, onchange: () => {
+      show(way);
+      try { localStorage.setItem('way', way); } catch { /* no storage */ }
+    } }),
+    icon(ICONS[way]), el('strong', {}, name), el('small', {}, by));
+  show(first);
+  return el('div', { class: 'way charger' },
+    el('h2', {}, 'Live from the charger'),
+    el('fieldset', { class: 'picker' },
+      el('legend', { class: 'visually-hidden' }, 'How the charger is connected'),
+      choice('usb', 'USB', 'cable'), choice('network', 'Network', 'bridge'), choice('bluetooth', 'Bluetooth', 'bridge')),
+    ...Object.values(panels));
 }
 
 function startScreen(): HTMLElement {
@@ -1028,17 +1083,7 @@ function startScreen(): HTMLElement {
         el('label', { for: 'file', class: 'button primary' }, 'Choose a .bak file'),
         el('p', { class: 'hint' }, 'or drop it anywhere on this page'),
         el('button', { type: 'button', onclick: openDefaults }, 'Try it with DX8 defaults')),
-      el('div', { class: 'way' },
-        el('h2', {}, 'Live over USB'),
-        el('p', {}, 'Read and write the charger directly, and watch its values.'),
-        el('button', { type: 'button', id: 'connect', class: 'primary', disabled: !usbSupported, onclick: (e: Event) => {
-          const button = e.currentTarget as HTMLButtonElement;
-          button.disabled = true;
-          void connect(openCharger).finally(() => { button.disabled = false; });
-        } }, 'Connect to a USB charger'),
-        el('p', { id: 'usb-status', class: 'hint', role: 'status' }, usbSupported ? 'Chrome or Edge on a computer. Other firmware is read only.' : 'Needs Chrome or Edge on a computer.')),
-      networkWay(),
-      bluetoothWay()),
+      liveWay()),
     el('h2', { id: 'chargers-title' }, 'Chargers'),
     chargerTable(),
     planned.length ? el('p', { class: 'hint' }, `Planned: ${planned.join(', ')}`) : '',
