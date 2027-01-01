@@ -54,7 +54,7 @@ function memorySettings(charger: Charger, type: BatteryType): string {
       if (f.key === 'battery_type' || !appliesTo(f, type, charger)) return []; // the type is what was picked
       const def = fieldFor(f, type, charger);
       if (def.unmapped || def.tab !== tab) return [];
-      return [[def.section ? `${def.section}: ${def.label}` : def.label, values(def, charger, type)]];
+      return [[def.section ? `${def.section}: ${def.label}` : def.label, values(def, charger, type) + (def.writable ? '' : ' (shown only)')]];
     });
     return rows.length ? `<h3>${tab}</h3>\n${table(['Setting', 'Values'], rows)}` : '';
   }).join('\n');
