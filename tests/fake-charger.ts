@@ -31,7 +31,8 @@ export class FakeCharger implements HidLink {
   onModify: 'follow' | 'ignore' | 'surge' = 'follow';
   modified = 0;
   started: string[] = []; // program, memory number and channel of each start
-  onStart: 'run' | 'ignore' | 'ask' = 'run';
+  onStart: 'run' | 'ignore' | 'ask' | 'no battery' = 'run';
+  numbering: 'slot' | 'position' = 'slot'; // what the number in a start means, with no battery
   startCurrent = 45; // in 10 mA
   systemCopy = new Uint8Array(0xb4);
   onSystem: ('store' | 'ignore' | 'damage')[] = []; // what each order to store the setup does, then 'store'
@@ -130,6 +131,13 @@ export class FakeCharger implements HidLink {
           this.input.set(at + 4, this.startCurrent & 0xffff);
         }
         if (this.onStart === 'ask') this.ask(this.channel + 1);
+        if (this.onStart === 'no battery') { // an error, and the memory it took counts the run
+          this.input.set(0x100 * (this.channel + 1) + 55, 41);
+          const slot = this.numbering === 'slot' ? this.selected : this.bak[ORDER_OFFSET + 2 + this.selected]!;
+          const at = RECORDS_OFFSET + RECORD_SIZE * slot + 0x3b;
+          this.bak[at]!++;
+          if (this.bak[at] === 0) this.bak[at + 1]!++; // two bytes
+        }
       }
       if (address === 0x8004 && (value === 8 || value === 9)) {
         const at = 0x100 * (this.channel + 1);

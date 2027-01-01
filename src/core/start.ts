@@ -23,10 +23,26 @@ export interface StartPlan {
   limits: Limits;
 }
 
+const AT_SLACK_MV = 10; // a reading this close to the storage voltage counts as there
 const LEAD_SLACK_V = 0.3; // between the cells together and the channel; a cell that is not read is off by far more
 const LITHIUM: readonly string[] = ['LiPo', 'LiIo', 'LiFe', 'LiHV', 'LTO'];
 /** Only these can be checked against the measured voltage. */
 export const canBeStarted = (bak: Bak, slot: number) => LITHIUM.includes(batteryType(bak, slot));
+
+/**
+ * Two lithium memories that tell how a charger numbers memories in a start: started as number `slot`, a charger that
+ * goes by slot runs `slot`, and one that goes by place in the list runs `other`. Null when the list holds no such pair.
+ */
+export function numberingPair(bak: Bak): { slot: number; other: number } | null {
+  // A synchronous memory uses both channels, and only CH-1 is looked at.
+  const mode = FIELD_BY_KEY.get('channel_mode')!;
+  const fits = (n: number) => canBeStarted(bak, n) && (!appliesTo(mode, batteryType(bak, n), bak.charger) || getField(bak, n, mode) === 0);
+  for (const slot of bak.order) {
+    const other = bak.order[slot];
+    if (other !== undefined && other !== slot && fits(slot) && fits(other)) return { slot, other };
+  }
+  return null;
+}
 
 export function planStart(bak: Bak, slot: number, program: Program, now: ChannelStatus): StartPlan {
   const type = batteryType(bak, slot);
@@ -75,7 +91,10 @@ export function planStart(bak: Bak, slot: number, program: Program, now: Channel
   if (discharges && value('regen_mode') === 2) problems.push('Discharging into the other channel can only be started on the charger');
   if (discharges && value('regen_mode') === 1) notes.push('The energy goes back to the input. Your power supply or input battery must be able to take it.');
   if (cell && program === 'discharge' && cell <= value('discharge_cutoff_mV')) problems.push('The battery is already at or below the voltage to discharge to');
-  if (cell && program === 'storage') notes.push(cell > value('storage_mV') ? 'The battery is above this voltage, so it will be discharged.' : 'The battery is below this voltage, so it will be charged.');
+  if (cell && program === 'storage') {
+    const off = cell - value('storage_mV');
+    notes.push(Math.abs(off) <= AT_SLACK_MV ? 'The battery is at this voltage already.' : off > 0 ? 'The battery is above this voltage, so it will be discharged.' : 'The battery is below this voltage, so it will be charged.');
+  }
   if (program === 'charge') notes.push(...cautions(bak, slot));
   if (discharges && value('discharge_current_A') * 1000 > value('capacity_mAh') * 3 && value('capacity_mAh') > 0) notes.push(`Discharge current is above 3C for a ${value('capacity_mAh')} mAh battery.`);
 

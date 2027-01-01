@@ -120,6 +120,9 @@ export const channelsOf = (deviceId: number): 1 | 2 => chargerOf(deviceId)?.usb?
 /** Stop and start were switched on for this model without a try on a real one. */
 export const startUntried = (deviceId: number) => chargerOf(deviceId)?.usb?.startUntried ?? false;
 
+/** Stop and clear were tried on this model, also where start was not. */
+export const stopTried = (deviceId: number) => !startUntried(deviceId) || (chargerOf(deviceId)?.usb?.stopTried ?? false);
+
 const hasChannel = (deviceId: number, channel: number) => channel === 1 || (channel === 2 && channelsOf(deviceId) === 2);
 
 /** The sizes of a model's setup and list blocks. A list has room for as many memories as the model holds. */
@@ -156,8 +159,8 @@ export function disturbed(before: ChannelStatus, now: ChannelStatus): boolean {
 }
 
 /** Why a memory cannot be started from here although its settings are fine, or null. */
-export function startNumberProblem(deviceId: number, slot: number, position: number): string | null {
-  return chargerOf(deviceId)?.usb?.startBy || slot === position ? null
+export function startNumberProblem(deviceId: number, slot: number, position: number, found: 'slot' | 'position' | null = null): string | null {
+  return chargerOf(deviceId)?.usb?.startBy || found || slot === position ? null
     : `It is in slot ${slot} but at position ${position} in the list, and which of the two the charger goes by has not been tried yet`;
 }
 
@@ -583,7 +586,7 @@ export class UsbCharger {
         if (!hasChannel(info.deviceId, channel)) throw new Error(`There is no channel ${channel}`);
         const position = listed(list).indexOf(slot);
         if (position < 0) throw new Error('This memory is not in the list');
-        const problem = startNumberProblem(info.deviceId, slot, position);
+        const problem = startNumberProblem(info.deviceId, slot, position, this.numbering);
         if (problem) throw new Error(problem);
         const ready = async () => { if (!isReady(await this.channel(channel))) throw new Error(`Channel ${channel} is not ready`); };
         await ready();
@@ -591,7 +594,7 @@ export class UsbCharger {
         await this.selectMemory(slot);
         const uncounted = (m: Uint8Array) => { const out = Uint8Array.from(m); out.fill(0, RUN_COUNTER, RUN_COUNTER + 2); return out; };
         if (!same(uncounted(await this.readBytes(MEMORY, MEMORY_BYTES)), uncounted(memory))) throw new Error('This memory was changed on the charger since it was read. Connect again to get the current version');
-        const wanted = [PROGRAM_NUMBER[program], chargerOf(info.deviceId)?.usb?.startBy === 'position' ? position : slot, channel - 1];
+        const wanted = [PROGRAM_NUMBER[program], (chargerOf(info.deviceId)?.usb?.startBy ?? this.numbering) === 'position' ? position : slot, channel - 1];
         for (const [i, v] of wanted.entries()) await this.write(SELECT_PROGRAM + i, [v]);
         if (String(await this.read(READ_HOLDING, SELECT_PROGRAM, 3)) !== String(wanted)) throw new Error('The charger did not take the selection');
         await ready();
@@ -606,6 +609,72 @@ export class UsbCharger {
       if (!this.failed) { try { await this.stopChannel(channel, true); stopped = true; } catch { /* told by `stopped` */ } }
       throw new StartError((e as Error).message, stopped);
     }
+  }
+
+  /** What testNumbering() found on the connected charger, for a model whose `startBy` is not recorded. */
+  numbering: 'slot' | 'position' | null = null;
+
+  /**
+   * Finds out whether a start goes by slot or by place in the list, with no battery connected: one charge is ordered as
+   * number `slot`, which the charger ends with an error, and the memory whose run counter went up is the one it took.
+   * `slot` and `other` (the memory at place `slot`) must both be lithium ones, which put nothing out without a battery.
+   * One-channel chargers only: on two, the other one could start between the reads, which select memories.
+   */
+  async testNumbering({ list, slot, other, memories }: { list: Uint8Array; slot: number; other: number; memories: [Uint8Array, Uint8Array] }): Promise<'slot' | 'position' | null> {
+    const empty = async () => {
+      const c = await this.channel(1);
+      if (!isReady(c)) throw new Error('CH-1 is not ready');
+      if (c.outputV > 0.5 || c.cellsMV.length) throw new Error('A battery is connected. Disconnect both its leads first');
+    };
+    const counter = (m: Uint8Array) => m[RUN_COUNTER]! | (m[RUN_COUNTER + 1]! << 8);
+    const uncounted = (m: Uint8Array) => { const out = Uint8Array.from(m); out.fill(0, RUN_COUNTER, RUN_COUNTER + 2); return out; };
+    const stops = this.stops[1]!;
+    const stopped = () => this.stops[1] !== stops;
+    let pressed = false; // by the person, before the clean-up's own stop
+    const read = async (n: number) => { await this.selectMemory(n); return this.readBytes(MEMORY, MEMORY_BYTES); };
+    const before: number[] = [];
+    let ordered = false;
+    try {
+      await this.alone(async () => {
+        const info = await this.info();
+        if (!this.mayUse(canStart, info) || !startUntried(info.deviceId) || channelsOf(info.deviceId) !== 1) throw new Error('This test is not for this charger or its firmware');
+        if (listed(list)[slot] !== other || slot === other) throw new Error('These two memories cannot tell the numbering');
+        await empty();
+        await this.assertList(chargerOf(info.deviceId)!, list);
+        for (const [i, n] of [other, slot].entries()) {
+          const now = await read(n);
+          if (!same(uncounted(now), uncounted(memories[1 - i]!))) throw new Error('A memory was changed on the charger since it was read. Connect again');
+          before.unshift(counter(now));
+        }
+        const wanted = [PROGRAM_NUMBER.charge, slot, 0];
+        for (const [i, v] of wanted.entries()) await this.write(SELECT_PROGRAM + i, [v]);
+        if (String(await this.read(READ_HOLDING, SELECT_PROGRAM, 3)) !== String(wanted)) throw new Error('The charger did not take the selection');
+        await empty();
+        if (stopped()) throw new Error('Stop was pressed');
+        this.runAllowed = true;
+        try { await this.giveOrder(RUN, () => { ordered = true; }); } finally { this.runAllowed = false; }
+      });
+      // Watched between other calls, so that Stop gets through.
+      for (const end = Date.now() + this.settleMs * 2; !stopped() && Date.now() < end;) {
+        const c = await this.channel(1);
+        if (c.currentA !== 0) throw new Error('A current flows, so the test was stopped');
+        if (hasFailed(c)) break; // no battery: as expected
+        await new Promise((resolve) => setTimeout(resolve, Math.min(200, this.settleMs)));
+      }
+    } finally {
+      // The first stop closes the error, the second clears what is left of the run.
+      if (ordered && !this.failed) {
+        pressed = stopped();
+        await this.stopChannel(1, true);
+        await this.clearChannel(1).catch(() => {});
+      }
+    }
+    if (pressed) throw new Error('Stop was pressed');
+    return this.alone(async () => {
+      if (!isReady(await this.channel(1))) throw new Error('CH-1 is not ready');
+      const [took, took2] = [counter(await read(slot)) > before[0]!, counter(await read(other)) > before[1]!];
+      return (this.numbering = took === took2 ? null : took ? 'slot' : 'position');
+    });
   }
 
   /** The current rises slowly, so a start is watched well past the moment it begins. Others may use the charger meanwhile. */

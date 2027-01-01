@@ -6,7 +6,8 @@ import { canClear, controlText, errorText, follow, isKnownStatus, stateText, typ
 import { FIELD_BY_KEY, fieldFor } from '../src/core/fields.ts';
 import { isKnownCharger } from '../src/core/review.ts';
 import { getSystem } from '../src/core/system.ts';
-import { channelsOf, knownLayout, ChannelInUseError, MEMORY_BYTES, UsbCharger, WriteError, canWrite, exportSnapshot, firmwareText, importSnapshot, listWith, snapshotToBak, startNumberProblem, StartError, type ChannelStatus, type HidLink, type ModifyRequest, type StartRequest, canStop, canStart, startUntried, untriedFirmware } from '../src/core/usb.ts';
+import { channelsOf, knownLayout, ChannelInUseError, MEMORY_BYTES, UsbCharger, WriteError, canWrite, exportSnapshot, firmwareText, importSnapshot, listWith, snapshotToBak, startNumberProblem, StartError, type ChannelStatus, type HidLink, type ModifyRequest, type StartRequest, canStop, canStart, startUntried, stopTried, untriedFirmware } from '../src/core/usb.ts';
+import { numberingPair } from '../src/core/start.ts';
 import { FakeCharger, s6 } from './fake-charger.ts';
 import { syntheticSetupBak } from './helpers.ts';
 
@@ -1365,4 +1366,87 @@ test('USB: an S6 is read while it charges, and stopped if the reading disturbs i
   const usb = new UsbCharger(upset, 200, 10);
   await assert.rejects(usb.pull((done) => { if (done === 1) upset.input.set(0x104, 200); }, true), /CH-1 changed .* CH-1 was stopped/);
   assert.equal((await usb.channel(1)).currentA, 0);
+});
+
+test('USB: with no battery an S6 tells whether a start goes by slot or by place, and starts by that afterwards', async () => {
+  for (const numbering of ['slot', 'position'] as const) {
+    const f = s6();
+    f.numbering = numbering;
+    f.onStart = 'no battery';
+    const usb = new UsbCharger(f, 200, 10);
+    const s = await usb.pull();
+    const pair = numberingPair(snapshotToBak(s))!;
+    assert.ok(pair && [...s.order.subarray(2, 2 + s.order[0]!)][pair.slot] === pair.other);
+    const request = { list: s.order, ...pair, memories: [s.memories[pair.slot]!, s.memories[pair.other]!] as [Uint8Array, Uint8Array] };
+    assert.equal(await usb.testNumbering(request), numbering);
+    assert.equal(usb.numbering, numbering);
+    assert.deepEqual(f.started, [`0,${pair.slot},0`]);
+    assert.equal((await usb.channel(1)).run, 0); // the error is cleared away
+    assert.equal(startNumberProblem(0xa2, pair.slot, [...s.order.subarray(2, 2 + s.order[0]!)].indexOf(pair.slot), usb.numbering), null);
+
+    // With a battery connected nothing is ordered.
+    f.started.length = 0;
+    f.input.set(0x106, 3900);
+    await assert.rejects(usb.testNumbering(request), /A battery is connected/);
+    assert.deepEqual(f.started, []);
+  }
+});
+
+test('USB: the numbering test is only for a model whose starting is untried', async () => {
+  const fake = fakeDx12();
+  const usb = new UsbCharger(fake, 200, 10);
+  const s = await usb.pull();
+  fake.writes.length = 0;
+  await assert.rejects(usb.testNumbering({ list: s.order, slot: 1, other: 0, memories: [s.memories[1]!, s.memories[0]!] }), /not for this charger/);
+  assert.deepEqual(fake.writes, []);
+});
+
+test('USB: Stop was tried on an S6 and not on a DX6, and start on neither', () => {
+  assert.deepEqual([0xa2, 0xa5, 0xa6].map((id) => [stopTried(id), startUntried(id)]), [[true, true], [false, true], [true, false]]);
+});
+
+test('USB: the numbering test orders nothing for a changed memory or after Stop, and a full counter still counts', async () => {
+  const ready = async () => {
+    const f = s6();
+    f.onStart = 'no battery';
+    const usb = new UsbCharger(f, 200, 10);
+    const s = await usb.pull();
+    const pair = numberingPair(snapshotToBak(s))!;
+    return { f, usb, pair, request: () => ({ list: s.order, ...pair, memories: [s.memories[pair.slot]!, s.memories[pair.other]!].map((m) => Uint8Array.from(m)) as [Uint8Array, Uint8Array] }) };
+  };
+  const at = (slot: number) => RECORDS_OFFSET + RECORD_SIZE * slot;
+
+  const changed = await ready();
+  const asRead = changed.request();
+  changed.f.bak[at(changed.pair.other) + 0x3d]! ^= 1; // another battery type, past the counter
+  await assert.rejects(changed.usb.testNumbering(asRead), /was changed on the charger/);
+  assert.deepEqual(changed.f.started, []);
+
+  const pressed = await ready();
+  let stop: Promise<unknown> | undefined;
+  const send = pressed.f.send.bind(pressed.f);
+  pressed.f.send = async (q) => {
+    await send(q);
+    if (!stop && q[2] !== 3 && q[2] !== 4 && ((q[3]! << 8) | q[4]!) === 0x8000) stop = pressed.usb.stopChannel(1);
+  };
+  await assert.rejects(pressed.usb.testNumbering(pressed.request()), /Stop was pressed/);
+  await stop;
+  assert.deepEqual(pressed.f.started, []);
+
+  const full = await ready();
+  const byte = at(full.pair.slot) + 0x3b;
+  full.f.bak.set([255, 0], byte);
+  const s = await full.usb.pull();
+  assert.equal(await full.usb.testNumbering({ list: s.order, ...full.pair, memories: [s.memories[full.pair.slot]!, s.memories[full.pair.other]!] }), 'slot');
+});
+
+test('USB: on a DX6 there is no numbering test, as it has two channels', async () => {
+  const fake = new FakeCharger();
+  fake.input.set(0, 0xa5).set(7, 1109);
+  fake.onStart = 'no battery';
+  const usb = new UsbCharger(fake, 200, 10);
+  const s = await usb.pull();
+  const pair = { slot: 1, other: 0 };
+  await assert.rejects(usb.testNumbering({ list: s.order, ...pair, memories: [s.memories[pair.slot]!, s.memories[pair.other]!] }), /not for this charger/);
+  assert.deepEqual(fake.started, []);
 });

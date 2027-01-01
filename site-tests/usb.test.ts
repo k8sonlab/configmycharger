@@ -550,7 +550,7 @@ test('an S6 says before a start that starting was not tried on it', async () => 
   const v = await connect(fake);
   await v.page.click('#read-memories');
   await v.page.click('#live-tab');
-  await v.page.getByText('Stop, Start and answering questions have not been tried on a real S6').waitFor();
+  await v.page.getByText('Start and answering questions have not been tried on a real S6').waitFor();
   fake.ask(1);
   await v.page.getByText('On a DX8 this number means').waitFor();
   const yes = v.page.getByRole('button', { name: 'Yes', exact: true });
@@ -586,9 +586,25 @@ test('an S6 memories can be read while its channel runs, with a word that this i
   const fake = s6();
   fake.input.set(0x137, 7).set(0x104, 100).set(0x106, 3900);
   const v = await connect(fake);
-  await v.page.getByText('Reading during a run, and that stop, have not been tried on a real S6').waitFor();
+  await v.page.getByText('Reading during a run has not been tried on a real S6').waitFor();
   await v.page.click('#read-memories');
   await v.page.locator('#memories-tab').waitFor();
   assert.equal(fake.writes.filter(([a]) => a === 0x8004).length, 0);
+  await end(v);
+});
+
+test('an S6 offers to test how it numbers memories, only with nothing connected', async () => {
+  const fake = s6();
+  fake.onStart = 'no battery';
+  const v = await connect(fake);
+  await v.page.click('#read-memories');
+  await v.page.click('#live-tab');
+  await v.page.click('#start-1');
+  await v.page.selectOption('#start-memory-1', '1');
+  await v.page.click('#start-next-1');
+  await v.page.click('#test-numbering');
+  await v.page.getByText('This charger goes by slot.').waitFor();
+  assert.equal(fake.started.length, 1);
+  assert.equal(await v.page.locator('#graph-on-1').isChecked(), false);
   await end(v);
 });
