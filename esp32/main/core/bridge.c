@@ -621,10 +621,13 @@ static const char *can_stop(chg_bridge_t *b) {
   return "Stopping over USB is not supported for this charger or its firmware yet";
 }
 
+#define ONE_CHANNEL "This charger has one channel"
+
 /** Nothing is sent to a channel that is stopped already, because a second stop clears its results. */
 static const char *stop_channel(chg_bridge_t *b, int n) {
   const char *problem = can_stop(b);
   if (problem) return problem;
+  if (n >= channels(b)) return ONE_CHANNEL; // known only now, when a command came before the first poll
   bool starting = b->channel[n].state == STARTING;
   chg_status_t s;
   if ((problem = look(b, n, &s))) return problem;
@@ -641,6 +644,7 @@ static const char *stop_channel(chg_bridge_t *b, int n) {
 static const char *clear_channel(chg_bridge_t *b, int n) {
   const char *problem = can_stop(b);
   if (problem) return problem;
+  if (n >= channels(b)) return ONE_CHANNEL;
   if (b->channel[n].state == STARTING) return "The channel is starting, so nothing was cleared";
   chg_status_t s;
   if ((problem = look(b, n, &s))) return problem;
@@ -670,7 +674,6 @@ void chg_bridge_command(chg_bridge_t *b, const char *name, const char *payload) 
   } else if (!strcmp(name, "stop") || !strcmp(name, "clear")) {
     if (!(channel = number(payload, 2))) problem = "The payload is the channel, 1 or 2";
     else if (b->attached && held(b)) problem = IN_USE;
-    else if (channel > channels(b)) problem = "This charger has one channel";
     else problem = name[0] == 's' ? stop_channel(b, channel - 1) : clear_channel(b, channel - 1);
   } else if (!strcmp(name, "interval")) {
     if (!(seconds = number(payload, 60))) problem = "The payload is the seconds, 1 to 60";

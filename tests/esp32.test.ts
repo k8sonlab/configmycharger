@@ -231,6 +231,17 @@ test('the bridge reads an S6 with its one channel, its six cells and its shorter
   assert.ok(messages.every((m) => !m.topic.startsWith('ch/2/')));
 }, s6()));
 
+test('the bridge refuses channel 2 of an S6 also before its first poll', { skip }, async () => {
+  for (const command of ['stop', 'clear']) {
+    await withBridge(async (charger, run) => {
+      await run('attach');
+      const { messages } = await run(`cmd ${command} 2`);
+      assert.match(json(messages, 'events').message, /one channel/);
+      assert.equal(charger.writes.length, 0);
+    }, s6());
+  }
+});
+
 test('a second read of the memories sends only what changed', { skip }, () => withBridge(async (charger, run) => {
   const kept = (messages: Message[]) => messages.map((m) => m.topic).filter((t) => t === 'setup' || t.startsWith('memor'));
   await run('attach');
