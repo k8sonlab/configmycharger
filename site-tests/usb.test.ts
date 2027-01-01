@@ -551,6 +551,14 @@ test('an S6 says before a start that starting was not tried on it', async () => 
   await v.page.click('#read-memories');
   await v.page.click('#live-tab');
   await v.page.getByText('Stop, Start and answering questions have not been tried on a real S6').waitFor();
+  fake.ask(1);
+  await v.page.getByText('On a DX8 this number means').waitFor();
+  const yes = v.page.getByRole('button', { name: 'Yes', exact: true });
+  assert.equal(await yes.isDisabled(), true);
+  await v.page.check('#question-read-1');
+  assert.equal(await yes.isDisabled(), false);
+  fake.input.set(0x137, 0).set(0x139, 0);
+  await v.page.locator('#start-1:not([disabled])').waitFor();
   await v.page.click('#start-1');
   await v.page.selectOption('#start-memory-1', '2');
   await v.page.click('#start-next-1');
