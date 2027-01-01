@@ -216,13 +216,13 @@ describe('backup editor', () => {
     await end(v);
   });
 
-  test('the charger setup of an S6 shows its one input', async () => {
+  test('the charger setup of an S6 shows its four input sources', async () => {
     const bytes = syntheticSetupBak().slice(0, 0x3a00);
     bytes.set([0xa2, 0x00, 0x01, 0x00, 0x01, 0x00]);
     const v = await editor({ name: 's6.bak', bytes });
     await v.page.click('#setup');
     await v.page.locator('#s-input1_current_A').waitFor();
-    assert.equal(await v.page.locator('.sources button').count(), 0);
+    assert.equal(await v.page.locator('.sources button').count(), 4);
     await end(v);
   });
 
