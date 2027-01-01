@@ -34,9 +34,12 @@ export const canBeStarted = (bak: Bak, slot: number) => LITHIUM.includes(battery
  * goes by slot runs `slot`, and one that goes by place in the list runs `other`. Null when the list holds no such pair.
  */
 export function numberingPair(bak: Bak): { slot: number; other: number } | null {
+  // A synchronous memory uses both channels, and only CH-1 is looked at.
+  const mode = FIELD_BY_KEY.get('channel_mode')!;
+  const fits = (n: number) => canBeStarted(bak, n) && (!appliesTo(mode, batteryType(bak, n), bak.charger) || getField(bak, n, mode) === 0);
   for (const slot of bak.order) {
     const other = bak.order[slot];
-    if (other !== undefined && other !== slot && canBeStarted(bak, slot) && canBeStarted(bak, other)) return { slot, other };
+    if (other !== undefined && other !== slot && fits(slot) && fits(other)) return { slot, other };
   }
   return null;
 }

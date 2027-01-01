@@ -1404,3 +1404,38 @@ test('USB: the numbering test is only for a model whose starting is untried', as
 test('USB: Stop was tried on an S6 and not on a DX6, and start on neither', () => {
   assert.deepEqual([0xa2, 0xa5, 0xa6].map((id) => [stopTried(id), startUntried(id)]), [[true, true], [false, true], [true, false]]);
 });
+
+test('USB: the numbering test orders nothing for a changed memory or after Stop, and a full counter still counts', async () => {
+  const ready = async () => {
+    const f = s6();
+    f.onStart = 'no battery';
+    const usb = new UsbCharger(f, 200, 10);
+    const s = await usb.pull();
+    const pair = numberingPair(snapshotToBak(s))!;
+    return { f, usb, pair, request: () => ({ list: s.order, ...pair, memories: [s.memories[pair.slot]!, s.memories[pair.other]!].map((m) => Uint8Array.from(m)) as [Uint8Array, Uint8Array] }) };
+  };
+  const at = (slot: number) => RECORDS_OFFSET + RECORD_SIZE * slot;
+
+  const changed = await ready();
+  const asRead = changed.request();
+  changed.f.bak[at(changed.pair.other) + 0x3d]! ^= 1; // another battery type, past the counter
+  await assert.rejects(changed.usb.testNumbering(asRead), /was changed on the charger/);
+  assert.deepEqual(changed.f.started, []);
+
+  const pressed = await ready();
+  let stop: Promise<unknown> | undefined;
+  const send = pressed.f.send.bind(pressed.f);
+  pressed.f.send = async (q) => {
+    await send(q);
+    if (!stop && q[2] !== 3 && q[2] !== 4 && ((q[3]! << 8) | q[4]!) === 0x8000) stop = pressed.usb.stopChannel(1);
+  };
+  await assert.rejects(pressed.usb.testNumbering(pressed.request()), /Stop was pressed/);
+  await stop;
+  assert.deepEqual(pressed.f.started, []);
+
+  const full = await ready();
+  const byte = at(full.pair.slot) + 0x3b;
+  full.f.bak.set([255, 0], byte);
+  const s = await full.usb.pull();
+  assert.equal(await full.usb.testNumbering({ list: s.order, ...full.pair, memories: [s.memories[full.pair.slot]!, s.memories[full.pair.other]!] }), 'slot');
+});

@@ -626,6 +626,10 @@ export class UsbCharger {
       if (c.outputV > 0.5 || c.cellsMV.length) throw new Error('A battery is connected. Disconnect both its leads first');
     };
     const counter = (m: Uint8Array) => m[RUN_COUNTER]! | (m[RUN_COUNTER + 1]! << 8);
+    const uncounted = (m: Uint8Array) => { const out = Uint8Array.from(m); out.fill(0, RUN_COUNTER, RUN_COUNTER + 2); return out; };
+    const stops = this.stops[1]!;
+    const stopped = () => this.stops[1] !== stops;
+    let pressed = false; // by the person, before the clean-up's own stop
     const read = async (n: number) => { await this.selectMemory(n); return this.readBytes(MEMORY, MEMORY_BYTES); };
     const before: number[] = [];
     let ordered = false;
@@ -638,29 +642,33 @@ export class UsbCharger {
         await this.assertList(chargerOf(info.deviceId)!, list);
         for (const [i, n] of [other, slot].entries()) {
           const now = await read(n);
-          if (!same(now.subarray(0, RUN_COUNTER), memories[1 - i]!.subarray(0, RUN_COUNTER))) throw new Error('A memory was changed on the charger since it was read. Connect again');
+          if (!same(uncounted(now), uncounted(memories[1 - i]!))) throw new Error('A memory was changed on the charger since it was read. Connect again');
           before.unshift(counter(now));
         }
         const wanted = [PROGRAM_NUMBER.charge, slot, 0];
         for (const [i, v] of wanted.entries()) await this.write(SELECT_PROGRAM + i, [v]);
         if (String(await this.read(READ_HOLDING, SELECT_PROGRAM, 3)) !== String(wanted)) throw new Error('The charger did not take the selection');
         await empty();
+        if (stopped()) throw new Error('Stop was pressed');
         this.runAllowed = true;
         try { await this.giveOrder(RUN, () => { ordered = true; }); } finally { this.runAllowed = false; }
-        for (const end = Date.now() + this.settleMs * 2; Date.now() < end;) {
-          const c = await this.channel(1);
-          if (c.currentA !== 0) throw new Error('A current flows, so the test was stopped');
-          if (hasFailed(c)) break; // no battery: as expected
-          await new Promise((resolve) => setTimeout(resolve, Math.min(200, this.settleMs)));
-        }
       });
+      // Watched between other calls, so that Stop gets through.
+      for (const end = Date.now() + this.settleMs * 2; !stopped() && Date.now() < end;) {
+        const c = await this.channel(1);
+        if (c.currentA !== 0) throw new Error('A current flows, so the test was stopped');
+        if (hasFailed(c)) break; // no battery: as expected
+        await new Promise((resolve) => setTimeout(resolve, Math.min(200, this.settleMs)));
+      }
     } finally {
       // The first stop closes the error, the second clears what is left of the run.
       if (ordered && !this.failed) {
+        pressed = stopped();
         await this.stopChannel(1, true);
         await this.clearChannel(1).catch(() => {});
       }
     }
+    if (pressed) throw new Error('Stop was pressed');
     return this.alone(async () => {
       const [took, took2] = [counter(await read(slot)) > before[0]!, counter(await read(other)) > before[1]!];
       return (this.numbering = took === took2 ? null : took ? 'slot' : 'position');
