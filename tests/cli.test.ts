@@ -19,7 +19,7 @@ test('the CLI changes no file with a header it does not know', () => {
     const run = (...args: string[]) => execFileSync(process.execPath, [CLI, ...args], { stdio: 'pipe' });
     for (const known of [syntheticBak(), syntheticDx12Bak()]) {
       const other = Uint8Array.from(known);
-      other[2] = 0x56; // another firmware
+      other[2] = 0x54; // an older firmware
       writeFileSync(inp, other);
       for (const args of [['set', inp, out, '0', 'cells=2'], ['move', inp, out, '0', '0'], ['copy', inp, out, '0', 'x']]) {
         assert.throws(() => run(...args), /can be read but not changed/);

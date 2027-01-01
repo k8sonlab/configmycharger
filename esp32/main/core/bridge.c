@@ -614,8 +614,9 @@ static const char *can_stop(chg_bridge_t *b) {
   if (!b->attached) return "No charger is connected";
   if (b->charger.failed && !chg_recover(&b->charger)) return b->charger.error;
   if (!identify(b)) return b->charger.error;
+  /* As canStop() in src/core/usb.ts: a version that was tried, or a newer one. 0x8000 is "no value". */
   for (size_t i = 0; b->model && i < sizeof b->model->stop_firmware / sizeof *b->model->stop_firmware; i++) {
-    if (b->model->stop_firmware[i] && b->model->stop_firmware[i] == b->info.firmware) return NULL;
+    if (b->model->stop_firmware[i] && b->info.firmware >= b->model->stop_firmware[i] && b->info.firmware < 0x8000) return NULL;
   }
   return "Stopping over USB is not supported for this charger or its firmware yet";
 }

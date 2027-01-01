@@ -219,6 +219,15 @@ describe('USB in the browser', () => {
     await end(v);
   });
 
+  test('a newer firmware can be written, and says so', async () => {
+    const fake = new FakeCharger();
+    fake.input.set(7, 1200);
+    const v = await read(fake);
+    assert.match(await v.page.textContent('#notice') ?? '', /1\.20 is newer than the editor was tried with.*Starting a channel from this page is off/);
+    assert.equal(await v.page.locator('#f-capacity_mAh').isDisabled(), false);
+    await end(v);
+  });
+
   test('a browser without WebHID says so', async () => {
     const v = await visit();
     await v.page.addInitScript(() => { delete (Navigator.prototype as unknown as { hid?: unknown }).hid; });
@@ -501,7 +510,7 @@ test('an S6 shows one channel', async () => {
   for (let r = 0x111; r < 0x11b; r++) fake.input.set(r, 3904);
   const v = await connect(fake);
   await v.page.locator('#link-state', { hasText: 'Connected' }).waitFor();
-  await v.page.getByText('USB with the S6 is under testing').waitFor();
+  assert.equal(await v.page.getByText('under testing').count(), 0);
   assert.equal(await v.page.locator('#live .channel').count(), 1);
   await v.page.getByText('The channel must be ready').waitFor();
   assert.equal(await v.page.locator('#no-cells-1').isVisible(), true);

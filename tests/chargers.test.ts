@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FIELD_BY_KEY, fieldFor, formatValue } from '../src/core/fields.ts';
 import { RECORDS_OFFSET, recordOffset, addMemory, batteryType, getField, moveInOrder, parseBak, setField, setName, setSystem } from '../src/core/bak.ts';
-import { CHARGERS, S6, detectCharger } from '../src/core/chargers.ts';
+import { CHARGERS, S6, detectCharger, newerFirmware } from '../src/core/chargers.ts';
 import { isKnownCharger, layoutProblems, unexpectedChanges } from '../src/core/review.ts';
 import { applyCsv, exportCsv } from '../src/core/csv.ts';
 import { applyJson, exportJson } from '../src/core/json.ts';
@@ -50,8 +50,17 @@ test('both 406 Duo firmware builds can be edited', () => {
   for (const build of ['Dec 12 2016 11:51:14', 'Jul  9 2020 16:43:26']) assert.equal(isKnownCharger(parseBak(syntheticDuoBak('406DUO', build))), true);
 });
 
-test('a Duo with another firmware is never changed', () => {
+test('a Duo with newer firmware can be edited', () => {
   const bytes = syntheticDuoBak('406DUO', 'Jan  1 2030 00:00:00');
+  bytes.set([2200 & 0xff, 2200 >> 8], 2);
+  const bak = parseBak(bytes);
+  assert.equal(isKnownCharger(bak), true);
+  assert.equal(newerFirmware(bak.charger, bytes), 2200);
+});
+
+test('a Duo with older firmware is never changed', () => {
+  const bytes = syntheticDuoBak('406DUO');
+  bytes.set([2107 & 0xff, 2107 >> 8], 2);
   const bak = parseBak(bytes);
   assert.equal(isKnownCharger(bak), false);
   assert.deepEqual(applyCsv(bak, exportCsv(bak)), []);
@@ -178,7 +187,7 @@ test('only the DX12 takes a regen voltage limit of 50 V', () => {
 
 test('a DX12 with another header version is never written as a DX12', () => {
   const bytes = syntheticDx12Bak();
-  bytes[2] = 0x56;
+  bytes[2] = 0x54; // an older version
   assert.equal(isKnownCharger(parseBak(bytes)), false);
 });
 
@@ -216,7 +225,7 @@ test('an S6 is told by its header: a shorter file, 32 memories, 6 cells, 40 A an
   assert.deepEqual(bak.warnings, []);
   assert.deepEqual(layoutProblems(bak), []);
   assert.equal(isKnownCharger(bak), true);
-  assert.equal(bak.charger.untried, true);
+  assert.equal(bak.charger.untried, undefined);
   assert.deepEqual([bak.charger.usb?.write, bak.charger.usb?.start], [[2103], []]); // no start or stop
   const slot = bak.order.find((s) => batteryType(bak, s) === 'LiPo')!;
   setField(bak, slot, 'charge_current_A', 40);
@@ -277,4 +286,18 @@ test('every setting a Duo lacks is listed as a gap, and no other charger lists o
     }
     assert.equal(duo.setupGaps!.some((g) => duo.system!.some((d) => d.section === g.where && d.label === g.label)), false);
   }
+});
+
+test('a DX file with newer firmware can be edited, with an older one or another hardware it cannot', () => {
+  const at = (version: number, hardware = 0xe8) => {
+    const b = syntheticBak();
+    b.set([version & 0xff, version >> 8, hardware], 2);
+    return parseBak(b);
+  };
+  for (const [version, known, newer] of [[1109, true, null], [1200, true, 1200], [1108, false, null], [0x8000, false, null]] as const) {
+    const bak = at(version);
+    assert.equal(isKnownCharger(bak), known, String(version));
+    assert.equal(newerFirmware(bak.charger, bak.bytes), newer, String(version));
+  }
+  assert.equal(isKnownCharger(at(1200, 0xe9)), false);
 });

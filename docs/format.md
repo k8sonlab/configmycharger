@@ -103,7 +103,7 @@ From one backup of each (2026-12-23). Size, order table, record layout, name han
 - Each model is a profile in `src/core/chargers.ts` (how to recognise it, type numbers, limits that differ).
 - Conversion (`src/core/convert.ts`) adds copies of the target's own memories and writes only known settings into them. Battery types and values the target does not take are refused.
 - The u16 at 0x0E00 (also at 0x0002) reads as the firmware version: 2109 in both 2.19 backups (builds `Jul  9 2020 16:43:26` on the 406, `16:14:34` on the 4010) and 2108 in the older 406 one (`Dec 12 2016`, taken to be 2.18).
-- Editable, on those three builds only. Not checked by a one-setting diff or a restore on either charger.
+- Editable with those versions or newer ones (`match.versions`); the build date is not compared. Not checked by a one-setting diff or a restore on either charger.
 
 ## Not known
 - Checksum: none seen, not proven absent.

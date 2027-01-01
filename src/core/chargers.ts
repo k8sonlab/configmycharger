@@ -14,9 +14,9 @@ export interface Gap {
 export interface Charger {
   id: string; // as written in exports
   name: string; // as shown to people
-  // How a backup is recognised. `build` narrows a profile to one firmware, so list it before the general one.
-  match: { model?: string; build?: string; header?: readonly number[] };
-  builds?: readonly string[]; // firmware builds this profile may write to; any other opens view only
+  // How a backup is recognised. `versions`: the firmware versions (1109 = 1.19) of the files it was worked out from,
+  // as written at 0x0002. Those and newer ones may be edited. Where absent, no version is known to be in the file.
+  match: { model?: string; header?: readonly number[]; versions?: readonly number[] };
   types: readonly BatteryType[]; // battery type byte -> type
   viewOnly: boolean; // recognised, but nothing is written
   retype?: readonly BatteryType[]; // types a memory can be changed between; absent where that is not supported
@@ -28,7 +28,8 @@ export interface Charger {
   gaps?: readonly Gap[]; // memory settings not worked out
   setupGaps?: readonly Gap[]; // charger setup settings not worked out
   // Over USB: the device ID in register 0, and the firmware (1109 = 1.19) that writing was tried with on a real
-  // charger; any other is view only. Absent until a real one was read.
+  // charger. Writing, stopping and reading during a run also work with newer firmware (supportedVersion); an older
+  // one is view only. Starting is for the listed ones only. Absent until a real one was read.
   // `stop` and `start` are the same for stopping and starting a channel. `startBy` says what the number of a memory
   // means in a start: its slot or its place in the list. While that is not known, only a memory where both are the same is started.
   // `readRunning`: the firmware that memories are read with while a channel runs. Tried on the DX8; the DX12 took it over from there.
@@ -45,7 +46,7 @@ export const DX8: Charger = {
   id: 'DX8', name: 'DX8',
   // The first 6 header bytes (one DX8, firmware 1.19; 0x02 reads as the version, as on the Duos). The bytes
   // after them changed after a configuration was loaded on the charger, so they are not compared.
-  match: { header: [0xe6, 0x75, 0x55, 0x04, 0xe8, 0x03] },
+  match: { header: [0xe6, 0x75, 0x55, 0x04, 0xe8, 0x03], versions: [1109] },
   types: BATTERY_TYPES,
   viewOnly: false,
   system: DX8_SYSTEM,
@@ -71,7 +72,7 @@ const DX12_PB_CELLS: FieldOption[] = [
 export const DX12: Charger = {
   ...DX8,
   id: 'DX12', name: 'DX12',
-  match: { header: [0x0e, 0x76, 0x55, 0x04, 0xe8, 0x03] },
+  match: { header: [0x0e, 0x76, 0x55, 0x04, 0xe8, 0x03], versions: [1109] },
   system: DX12_SYSTEM,
   syncCurrentA: 50,
   usb: { id: 0xa7, write: [1109], stop: [1109], start: [1109], startBy: 'slot', readRunning: [1109] },
@@ -93,7 +94,7 @@ export const DX12: Charger = {
 export const DX6: Charger = {
   ...DX8,
   id: 'DX6', name: 'DX6',
-  match: { header: [0xd2, 0x75, 0x55, 0x04, 0xe8, 0x03] },
+  match: { header: [0xd2, 0x75, 0x55, 0x04, 0xe8, 0x03], versions: [1109] },
   untried: true,
   system: DX6_SYSTEM,
   // No DX6 has been connected. Its device ID is a guess (the DX8 is 0xA6, the DX12 0xA7), so it is read only: a
@@ -119,13 +120,13 @@ export const S6: Charger = {
   ...DX8,
   id: 'S6', name: 'S6',
   match: { header: [0xa2, 0x00, 0x01, 0x00, 0x01, 0x00] },
-  untried: true,
   fileSize: 0x3a00,
   maxMemories: 32, // 10 built-in + 22 custom
   system: S6_SYSTEM,
   // From captures (firmware 2103, no battery) of a charger with ID 162, the number an S6 backup starts with. Its
   // setup, list and memories matched that backup. It refused channel 2, and its cell registers past the 6th held 3904.
-  // Writing was switched on by the owner's call before it was tried on a real one.
+  // The owner read the memories of a real one with the editor. Writing was switched on, and the S6 listed as
+  // supported, by the owner's call before writing or restoring was tried on it.
   usb: { id: 0xa2, write: [2103], stop: [], start: [], channels: 1, cells: 6, systemBytes: 156 },
   gaps: [], // its Pb menu has not been checked
   setupGaps: ['Charge power limit', 'Discharge power limit', 'Anti-sparking of output port'].map((label) => ({ where: 'Output power', label })),
@@ -202,14 +203,11 @@ export const CHARGERS: readonly Charger[] = [
   DX6,
   S6,
   {
-    id: '406DUO', name: '406 Duo', match: { model: '406DUO' }, ...DUO,
-    // One entry per accepted firmware, as written at 0x0E1A in its backups: 2.18, then 2.19.
-    builds: ['Dec 12 2016 11:51:14', 'Jul  9 2020 16:43:26'],
+    id: '406DUO', name: '406 Duo', match: { model: '406DUO', versions: [2108, 2109] }, ...DUO, // 2.18 and 2.19
     fields: { ...DUO_FIELDS, cells: { ...cells(6), types: { Pb: { min: 0, ...cells(12) } } } },
   },
   {
-    id: '4010DUO', name: '4010 Duo', match: { model: '4010DUO' }, ...DUO,
-    builds: ['Jul  9 2020 16:14:34'], // 2.19
+    id: '4010DUO', name: '4010 Duo', match: { model: '4010DUO', versions: [2109] }, ...DUO, // 2.19
     fields: {
       ...DUO_FIELDS,
       // The manual's feature list says 10S for lithium, its setup page 8S.
@@ -228,19 +226,43 @@ function textAt(bytes: Uint8Array, at: number, length: number): string {
   return s;
 }
 
+const versionOf = (bytes: Uint8Array) => bytes[2]! | (bytes[3]! << 8);
+
 /**
- * The profile naming the model (and firmware) in the file, or else the one whose header it carries. Anything
- * else is read with the DX8 layout.
+ * Junsi's newer firmware only fixes things (the owner's call), so a version that was tried, and any newer one, is
+ * supported. 0x8000 is the charger's "no value" mark, not a version.
+ */
+export const supportedVersion = (tried: readonly number[], version: number) =>
+  tried.length > 0 && version >= Math.min(...tried) && version < 0x8000;
+
+/** Newer than every version that was tried: supported, but the person is told. */
+export const newerVersion = (tried: readonly number[], version: number) =>
+  supportedVersion(tried, version) && version > Math.max(...tried);
+
+/** The firmware of a backup when it is newer than any the profile was worked out from, or null. */
+export function newerFirmware(charger: Charger, bytes: Uint8Array): number | null {
+  const { versions } = charger.match;
+  return !charger.viewOnly && versions && newerVersion(versions, versionOf(bytes)) ? versionOf(bytes) : null;
+}
+
+/**
+ * The profile naming the model in the file, or else the one whose header it carries. Anything else is read with
+ * the DX8 layout.
  */
 export function detectCharger(bytes: Uint8Array): Charger {
   const model = textAt(bytes, 0x0e0a, 16); // the Duo models write their name here
-  const build = textAt(bytes, 0x0e1a, 24); // and here what looks like the firmware's build date
-  const found = CHARGERS.find((c) => c.match.model === model && (!c.match.build || c.match.build === build));
+  const found = CHARGERS.find((c) => c.match.model === model);
   if (!found) return CHARGERS.find((c) => headerMatches(c, bytes)) ?? DX8;
-  return found.builds && !found.builds.includes(build) ? { ...found, viewOnly: true } : found;
+  const { versions } = found.match;
+  return versions && !supportedVersion(versions, versionOf(bytes)) ? { ...found, viewOnly: true } : found;
 }
 
-/** False when the file does not carry the header this profile was verified with. */
+/**
+ * False when the file does not carry the header this profile was verified with. Bytes 2 and 3 of a header with
+ * `versions` are the firmware, which may also be newer.
+ */
 export function headerMatches(charger: Charger, bytes: Uint8Array): boolean {
-  return !!charger.match.header?.every((v, i) => bytes[i] === v);
+  const { header, versions } = charger.match;
+  if (!header || (versions && !supportedVersion(versions, versionOf(bytes)))) return false;
+  return header.every((v, i) => (versions && (i === 2 || i === 3)) || bytes[i] === v);
 }
