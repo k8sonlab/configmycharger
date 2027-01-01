@@ -1,4 +1,4 @@
-// What web/manual.html shows for a chosen charger and battery type, made from the field tables and the charger
+// What the Manual tab of web/help.html shows for a chosen charger and battery type, made from the field tables and the charger
 // profiles, so that the manual lists what the editor knows and nothing else.
 
 import { FIELDS, TABS, VOLTAGES, appliesTo, fieldFor, formatValue, type BatteryType, type FieldDef } from '../src/core/fields.ts';
