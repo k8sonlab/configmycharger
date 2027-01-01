@@ -785,6 +785,8 @@ function showQuestion(mine: Connection, index: number, c: ChannelStatus): void {
   const known = !!text && !untried;
   const problem = el('p', { class: 'hint bad', role: 'alert' });
   const reply = async (yes: boolean) => {
+    const read = () => known || wasRead.checked; // may be unticked while an answer is on its way
+    if (!read()) return;
     for (const b of buttons) b.disabled = true;
     problem.textContent = '';
     own.reply = yes ? 'Yes' : 'No';
@@ -792,7 +794,7 @@ function showQuestion(mine: Connection, index: number, c: ChannelStatus): void {
       own.reply = '';
       problem.textContent = `${(e as Error).message}.`;
       logUsb(`CH-${n} answer: ${(e as Error).message}`);
-      for (const b of buttons) b.disabled = false;
+      for (const b of buttons) b.disabled = !read();
       if (!mine.usb.usable && connection === mine) {
         disconnect();
         alertLost();
