@@ -40,7 +40,8 @@ export function generate(): string {
   const SIZE = { u8: 1, u16: 2, u32: 4 };
 
   const models: string[] = [];
-  for (const c of CHARGERS.filter((m) => m.usb)) {
+  // Not a charger with one channel: the bridge reads two of everything.
+  for (const c of CHARGERS.filter((m) => m.usb && m.usb.channels !== 1)) {
     const types = c.types.map((type) => {
       const rows = FIELDS.filter((d) => d.key !== 'battery_type' && appliesTo(d, type, c))
         .map((d) => fieldFor(d, type, c)).filter((d) => !d.unmapped)

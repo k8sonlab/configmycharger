@@ -9,12 +9,19 @@ DX12, both on firmware 1.19 (2026-12-23). The code is `src/core/usb.ts` (protoco
 | DX8 | 0xA6 | 1.19 | read and write |
 | DX12 | 0xA7 | 1.19 | read and write |
 | DX6 | 0xA5 (guess) | none | read only |
+| S6 | 0xA2 | none (2103 captured) | live values only |
 
 The DX6 entry was added at the owner's request before any DX6 was connected: the ID is guessed from the other two. A DX6 with another ID is not read, and the page shows its number. Confirm the ID before adding a firmware under `write`, `stop` or `start`.
 
 This is the `usb` entry of each profile in `src/core/chargers.ts`. The start page takes its list from there. The DX12 answers
 at the same addresses with the same block sizes, its built-in memories read like the DX8's, and every setup value was within
 the DX12's limits. The model comes from the device ID, because the file header that tells them apart is not found over USB.
+
+The S6 entry comes from one capture (firmware 2103, hardware 1000, no battery) of a charger with ID 162, the number an S6
+backup starts with. It has one channel and refuses channel 2. Its setup is 156 bytes and it refused the memory list,
+so memories are not read. The cell registers past the 6th held 3904, so only 6 are taken. Seen to make sense: run
+status 0, input voltage and internal temperature. Cell voltages, current, capacity and resistances were all 0 or not
+connected, and are assumed to be where the DX8 has them.
 
 ## Transport
 USB HID, vendor 0x0483, product 0x5751. Several models share this ID, so the model is read from register 0.

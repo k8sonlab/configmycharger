@@ -494,3 +494,18 @@ describe('over Bluetooth', () => {
     await end(v);
   });
 });
+
+test('an S6 shows one channel and offers no reading of memories', async () => {
+  const fake = new FakeCharger();
+  fake.input.set(0, 162).set(7, 2103).set(9, 156);
+  for (let r = 0x111; r < 0x11b; r++) fake.input.set(r, 3904);
+  const v = await connect(fake);
+  await v.page.locator('#link-state', { hasText: 'Connected' }).waitFor();
+  await v.page.getByText('Live values of the S6 are under testing').waitFor();
+  assert.equal(await v.page.locator('#live .channel').count(), 1);
+  assert.equal(await v.page.locator('#read-memories').count(), 0);
+  assert.equal(await v.page.locator('#no-cells-1').isVisible(), true);
+  assert.equal(fake.writes.length, 0);
+  if (process.env.SHOT) await v.page.screenshot({ path: process.env.SHOT, fullPage: true });
+  await end(v);
+});
