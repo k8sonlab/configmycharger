@@ -51,7 +51,7 @@ export function generate(): string {
     const typeList = shared('chg_type_t', 'TYPES', types);
     const system = shared('chg_field_t', 'SYSTEM', (c.system ?? []).map((d) =>
       field(d.key, d.offset - SYSTEM_OFFSET, d.kind === 'u32' ? 4 : 2, -1, d.scale, d.decimals, d.zeroMeans, d.options)));
-    models.push(`{ ${c.usb!.id}, ${quote(c.name)}, ${typeList.name}, ${typeList.count}, ${system.name}, ${system.count}, { ${c.usb!.stop.join(', ')} } }`);
+    models.push(`{ ${c.usb!.id}, ${quote(c.name)}, ${typeList.name}, ${typeList.count}, ${system.name}, ${system.count}, { ${c.usb!.stop.join(', ') || 0} } }`);
   }
   out.push('', `static const chg_model_t IC_MODELS[] = {\n${models.map((m) => `  ${m},`).join('\n')}\n};`);
   out.push('', `static const chg_option_t IC_QUESTIONS[] = {\n${Object.entries(QUESTION).map(([n, t]) => `  { ${n}, ${quote(t)} },`).join('\n')}\n};`, '');

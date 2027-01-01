@@ -79,7 +79,9 @@ export const DX6: Charger = {
   match: { header: [0xd2, 0x75, 0x55, 0x04, 0xe8, 0x03] },
   untried: true,
   system: DX6_SYSTEM,
-  usb: undefined, // not the DX8's: its device ID is not known
+  // No DX6 has been connected. Its device ID is a guess (the DX8 is 0xA6, the DX12 0xA7), so it is read only: a
+  // wrong guess shows the real number on the page, to be reported.
+  usb: { id: 0xa5, write: [], stop: [], start: [] },
   fields: {
     cells: { ...cells(6), types: { Pb: { min: 0, max: 12, options: DX12_PB_CELLS.slice(0, 13) } } },
     charge_current_A: { max: 32 },

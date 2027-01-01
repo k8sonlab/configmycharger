@@ -6,7 +6,7 @@ import { canClear, controlText, errorText, follow, isKnownStatus, stateText, typ
 import { FIELD_BY_KEY, fieldFor } from '../src/core/fields.ts';
 import { isKnownCharger } from '../src/core/review.ts';
 import { getSystem } from '../src/core/system.ts';
-import { ChannelInUseError, MEMORY_BYTES, UsbCharger, WriteError, canWrite, exportSnapshot, firmwareText, importSnapshot, listWith, snapshotToBak, startNumberProblem, StartError, type ChannelStatus, type HidLink, type ModifyRequest, type StartRequest } from '../src/core/usb.ts';
+import { ChannelInUseError, MEMORY_BYTES, UsbCharger, WriteError, canWrite, exportSnapshot, firmwareText, importSnapshot, listWith, snapshotToBak, startNumberProblem, StartError, type ChannelStatus, type HidLink, type ModifyRequest, type StartRequest, canStop, canStart } from '../src/core/usb.ts';
 import { FakeCharger } from './fake-charger.ts';
 import { syntheticSetupBak } from './helpers.ts';
 
@@ -47,10 +47,24 @@ test('USB: nothing is written while a channel is in use', async () => {
   }
 });
 
+test('USB: a DX6 is read and never written to', async () => {
+  const dx6 = new FakeCharger();
+  dx6.input.set(0, 0xa5);
+  dx6.selected = 2;
+  const snapshot = await new UsbCharger(dx6).pull();
+  const bak = snapshotToBak(snapshot);
+  assert.equal(bak.charger.id, 'DX6');
+  assert.equal(listRecords(bak)[1]!.name, 'LiPo_test');
+  assert.deepEqual(dx6.writes, [[0x8001, 0], [0x8001, 1], [0x8001, 2], [0x8001, 2]]);
+  assert.equal(dx6.selected, 2);
+  const id = { deviceId: 0xa5, firmware: 1109 };
+  assert.deepEqual([canWrite(id), canStop(id), canStart(id)], [false, false, false]);
+});
+
 test('USB: an unknown model or another layout is not pulled', async () => {
   const other = new FakeCharger();
-  other.input.set(0, 0xa5);
-  await assert.rejects(new UsbCharger(other).pull(), /ID 165\) is not known.*DX8, DX12/);
+  other.input.set(0, 0x40);
+  await assert.rejects(new UsbCharger(other).pull(), /ID 64\) is not known.*DX8, DX12, DX6\. Report this number/);
   const layout = new FakeCharger();
   layout.input.set(10, 0xc4);
   await assert.rejects(new UsbCharger(layout).pull(), /another layout/);
