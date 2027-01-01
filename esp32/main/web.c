@@ -57,9 +57,33 @@ static bool same_site(httpd_req_t *req) {
   return false;
 }
 
-// An empty chunk is how a chunked answer ends, so empty text is not sent.
-static void chunk(httpd_req_t *req, const char *text) {
-  if (*text) httpd_resp_sendstr_chunk(req, text);
+// A page is put together from many small pieces. They are gathered, because each chunk that is sent costs several
+// writes to the socket. One buffer is enough: the web server runs its handlers in one task.
+static char gathered[1024];
+static size_t gathered_length;
+
+static void flush(httpd_req_t *req) {
+  // An empty chunk is how a chunked answer ends, so nothing is not sent.
+  if (gathered_length) httpd_resp_send_chunk(req, gathered, gathered_length);
+  gathered_length = 0;
+}
+
+static void add(httpd_req_t *req, const char *text, size_t length) {
+  if (length > sizeof gathered - gathered_length) flush(req);
+  if (length > sizeof gathered) {
+    httpd_resp_send_chunk(req, text, length);
+    return;
+  }
+  memcpy(gathered + gathered_length, text, length);
+  gathered_length += length;
+}
+
+static void chunk(httpd_req_t *req, const char *text) { add(req, text, strlen(text)); }
+
+/** Sends what is left and ends the answer. */
+static esp_err_t finish(httpd_req_t *req) {
+  flush(req);
+  return httpd_resp_send_chunk(req, NULL, 0);
 }
 
 /** Text that may hold anything, for use in HTML. */
@@ -69,7 +93,7 @@ static void escaped(httpd_req_t *req, const char *s) {
     else if (*s == '<') chunk(req, "&lt;");
     else if (*s == '>') chunk(req, "&gt;");
     else if (*s == '"') chunk(req, "&quot;");
-    else httpd_resp_send_chunk(req, s, 1);
+    else add(req, s, 1);
   }
 }
 
@@ -299,7 +323,7 @@ static esp_err_t page(httpd_req_t *req) {
   // Someone who signed in and got this page can reach the bridge, so a new version is fit to stay.
   if (config.admin_password[0]) update_confirm();
   chunk(req, "</main>");
-  return httpd_resp_sendstr_chunk(req, NULL);
+  return finish(req);
 }
 
 static void decode(char *s) {
@@ -338,6 +362,14 @@ static bool form_value(const char *body, const char *name, char *out, size_t siz
     free(value);
     return fits;
   }
+  return false;
+}
+
+/** Whether the form sent the field at all, also empty. */
+static bool has_field(const char *body, const char *name) {
+  size_t n = strlen(name);
+  for (const char *at = body; at; at = strchr(at, '&'), at = at ? at + 1 : NULL)
+    if (!strncmp(at, name, n) && at[n] == '=') return true;
   return false;
 }
 
@@ -382,28 +414,31 @@ static esp_err_t save(httpd_req_t *req) {
   const char *problem = NULL;
   bool restore = strstr(req->uri, "?restart") != NULL;
   char secret[65], number[8];
-#define TEXT(name, field) if (!form_value(body, name, next->field, sizeof next->field)) problem = "A value is missing or too long";
-#define SECRET(name, field) if (!form_value(body, name, secret, sizeof secret)) problem = "A password is too long"; else if (secret[0]) strcpy(next->field, secret);
-  TEXT("ssid", wifi_ssid)
-  TEXT("uri", mqtt_uri)
-  TEXT("muser", mqtt_user)
-  TEXT("prefix", mqtt_prefix)
-  TEXT("ntp", ntp_server)
-  TEXT("ca", mqtt_ca)
-  SECRET("wpass", wifi_password)
-  SECRET("mpass", mqtt_password)
-  SECRET("admin", admin_password)
+#define TEXT(name, field) do { if (!form_value(body, name, next->field, sizeof next->field)) problem = "A value is missing or too long"; } while (0)
+#define SECRET(name, field) do { \
+    if (!form_value(body, name, secret, sizeof secret)) problem = "A password is too long"; \
+    else if (secret[0]) strcpy(next->field, secret); \
+  } while (0)
+  TEXT("ssid", wifi_ssid);
+  TEXT("uri", mqtt_uri);
+  TEXT("muser", mqtt_user);
+  TEXT("prefix", mqtt_prefix);
+  TEXT("ntp", ntp_server);
+  TEXT("ca", mqtt_ca);
+  SECRET("wpass", wifi_password);
+  SECRET("mpass", mqtt_password);
+  SECRET("admin", admin_password);
   // Without the field, as in a backup from before Bluetooth, the PIN stays.
-  if (strstr(body, "bpin=") == body || strstr(body, "&bpin=")) {
+  if (has_field(body, "bpin")) {
     if (!form_value(body, "bpin", secret, sizeof secret) || (secret[0] && !pin_ok(secret))) problem = "The Bluetooth PIN: six digits, not all the same and not 123456";
     else if (secret[0]) strcpy(next->ble_pin, secret);
   }
   next->bluetooth = form_value(body, "ble", number, sizeof number);
   // Empty is allowed: the device name is used then. Without the field, as in an older backup, the name stays.
-  if ((strstr(body, "bname=") == body || strstr(body, "&bname=")) && !form_value(body, "bname", next->ble_name, sizeof next->ble_name))
+  if (has_field(body, "bname") && !form_value(body, "bname", next->ble_name, sizeof next->ble_name))
     problem = "The Bluetooth name: up to 29 characters";
   // Without the field, as in a backup from before there was a name, it stays.
-  if (strstr(body, "name=") == body || strstr(body, "&name=")) TEXT("name", name)
+  if (has_field(body, "name")) TEXT("name", name);
   // A password is not carried over to another network, or kept without a user.
   form_value(body, "wpass", secret, sizeof secret);
   if (!secret[0] && strcmp(next->wifi_ssid, config.wifi_ssid)) next->wifi_password[0] = 0;
@@ -496,7 +531,7 @@ static esp_err_t backup(httpd_req_t *req) {
   char seconds[8];
   snprintf(seconds, sizeof seconds, "%d", config.poll_seconds);
   pair(req, "poll", seconds);
-  return httpd_resp_sendstr_chunk(req, NULL);
+  return finish(req);
 }
 
 static esp_err_t update(httpd_req_t *req) {

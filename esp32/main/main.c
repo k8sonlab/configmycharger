@@ -1,6 +1,6 @@
 // iCharger bridge: reads a charger over USB and publishes what it reads to MQTT. See esp32/README.md.
+#include <stdatomic.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 #include <time.h>
 #include <sys/time.h>
@@ -32,30 +32,33 @@
 #define ABOUT_EVERY_S 30
 
 static TaskHandle_t bridge_task_handle;
-static volatile bool read_wanted;
-static volatile bool channel_running;
-static volatile uint32_t looks; // rounds of the bridge's task
 static QueueHandle_t commands;
-static char charger_text[48] = "none";
-static volatile bool charger_open, poll_now;
-static volatile bool relay_wanted, relay_ended;
+// What the other tasks and the bridge's task tell each other. The two cores see the atomic ones in the order they were
+// written, so the data that goes with a flag is complete once the flag is seen.
+static atomic_bool read_wanted, poll_now, relay_wanted, relay_ended, capture_wanted;
+static atomic_bool channel_running, charger_open;
+static atomic_uint looks; // rounds of the bridge's task
+static _Atomic(const config_t *) new_settings;
+static _Atomic(const char *) charger_text = "none"; // always points to text that stays
+static atomic_uint synced_at; // seconds after the start, plus one; 0 = no answer from the time server yet
+static SemaphoreHandle_t relayed, applied, captured;
 static uint8_t relay_request[IC_REPORT_SIZE], relay_reply[IC_REPORT_SIZE];
 static const char *relay_problem;
-static SemaphoreHandle_t relayed, applied;
-static const config_t *volatile new_settings;
-static volatile bool capture_wanted;
-static SemaphoreHandle_t captured;
 static char *capture_out;
 static size_t capture_size;
 static const char *capture_problem;
 static int capture_id;
-static volatile uint32_t synced_at; // seconds after the start, plus one; 0 = no answer from the time server yet
 
-// Called by the web server's one task, so there is one request at a time.
+/** Wakes the bridge's task. */
+static void wake_bridge(void) {
+  if (bridge_task_handle) xTaskNotifyGive(bridge_task_handle);
+}
+
+// remote.c lets one report through at a time, whether it came over the network or Bluetooth.
 const char *app_relay(const uint8_t *request, uint8_t *reply) {
   memcpy(relay_request, request, sizeof relay_request);
   relay_wanted = true;
-  xTaskNotifyGive(bridge_task_handle);
+  wake_bridge();
   xSemaphoreTake(relayed, portMAX_DELAY);
   memcpy(reply, relay_reply, sizeof relay_reply);
   return relay_problem;
@@ -63,7 +66,7 @@ const char *app_relay(const uint8_t *request, uint8_t *reply) {
 
 void app_relay_end(void) {
   relay_ended = true;
-  if (bridge_task_handle) xTaskNotifyGive(bridge_task_handle);
+  wake_bridge();
 }
 
 bool app_charger_plugged(void) { return charger_open; }
@@ -73,7 +76,7 @@ static bool relay_waiting(void) { return relay_wanted; }
 
 void app_read_memories(void) {
   read_wanted = true;
-  xTaskNotifyGive(bridge_task_handle);
+  wake_bridge();
 }
 
 // Called by the web server's one task, as app_relay() is.
@@ -81,7 +84,7 @@ const char *app_capture(char *out, size_t size, int *device_id) {
   capture_out = out;
   capture_size = size;
   capture_wanted = true;
-  xTaskNotifyGive(bridge_task_handle);
+  wake_bridge();
   xSemaphoreTake(captured, portMAX_DELAY);
   *device_id = capture_id;
   return capture_problem;
@@ -92,7 +95,7 @@ const char *app_charger_text(void) { return charger_text; }
 // Called by the web server's one task. The bridge's task does the work, because the MQTT client is its own.
 void app_apply(const config_t *next) {
   new_settings = next;
-  xTaskNotifyGive(bridge_task_handle);
+  wake_bridge();
   xSemaphoreTake(applied, portMAX_DELAY);
 }
 
@@ -100,13 +103,13 @@ bool app_channel_running(void) {
   if (remote_in_use(NULL)) return true; // the bridge may not be looking, so this counts as working
   uint32_t before = looks;
   poll_now = true;
-  xTaskNotifyGive(bridge_task_handle);
+  wake_bridge();
   // Two rounds: one may have been under way already. A charger that does not answer makes this give up.
   for (int i = 0; i < 100 && looks - before < 2; i++) {
     vTaskDelay(pdMS_TO_TICKS(50));
     if (looks - before == 1) {
       poll_now = true;
-      xTaskNotifyGive(bridge_task_handle);
+      wake_bridge();
     }
   }
   return channel_running;
@@ -114,7 +117,7 @@ bool app_channel_running(void) {
 
 /** Called by the MQTT client's task; the bridge's task runs the command. */
 static void queue_command(const mqtt_command_t *command) {
-  if (xQueueSend(commands, command, 0) == pdTRUE && bridge_task_handle) xTaskNotifyGive(bridge_task_handle);
+  if (xQueueSend(commands, command, 0) == pdTRUE) wake_bridge();
 }
 
 static uint32_t seconds_up(void) { return (uint32_t)(esp_timer_get_time() / 1000000); }
@@ -159,12 +162,12 @@ static void about(void) {
   int rssi;
   wifi_status(ip, sizeof ip, &rssi);
   snprintf(json, sizeof json, "{\"version\":\"%s\",\"ip\":\"%s\",\"rssi\":%d,\"uptime_s\":%lld,\"free_heap\":%lu,\"restart_reason\":%d}",
-    esp_app_get_description()->version, ip, rssi, (long long)(esp_timer_get_time() / 1000000), (unsigned long)esp_get_free_heap_size(), (int)esp_reset_reason());
+    esp_app_get_description()->version, ip, rssi, (long long)seconds_up(), (unsigned long)esp_get_free_heap_size(), (int)esp_reset_reason());
   mqtt_send(NULL, "bridge", json, true);
 }
 
 /** Records what the charger answers, for a model the editor does not know. */
-static const char *capture(chg_bridge_t *bridge) {
+static const char *capture(chg_bridge_t *bridge, int *device_id) {
   if (!bridge->attached) return "No charger is plugged in";
   if (remote_in_use(NULL)) return "The website is using the charger. Disconnect there first";
   time_t now = time(NULL);
@@ -174,10 +177,8 @@ static const char *capture(chg_bridge_t *bridge) {
   snprintf(version, sizeof version, "esp32 %s", esp_app_get_description()->version);
   json_t j;
   json_start(&j, capture_out, capture_size);
-  chg_capture(&bridge->charger, version, created, &j);
-  // The model from the file itself: the bridge may not have identified it.
-  const char *id = strstr(capture_out, "\"deviceId\":");
-  capture_id = id ? atoi(id + 11) : 0;
+  // The model as the capture read it: the bridge may not have identified it.
+  *device_id = chg_capture(&bridge->charger, version, created, &j);
   return j.overflow ? "The capture did not fit" : NULL;
 }
 
@@ -215,8 +216,7 @@ static void bridge_task(void *unused) {
     // A browser that left is cleaned up before the next one's request: its lock must not undo the new one's unlock.
     // The request is looked for first, so that one that came after an end cannot be seen without it.
     bool wanted = relay_wanted;
-    if (relay_ended) {
-      relay_ended = false;
+    if (atomic_exchange(&relay_ended, false)) {
       chg_bridge_relay_end(&bridge);
     }
     if (wanted) {
@@ -226,7 +226,7 @@ static void bridge_task(void *unused) {
     }
     if (capture_wanted) {
       capture_wanted = false;
-      capture_problem = capture(&bridge);
+      capture_problem = capture(&bridge, &capture_id);
       xSemaphoreGive(captured);
     }
     mqtt_command_t command;
@@ -245,8 +245,7 @@ static void bridge_task(void *unused) {
     }
     // A request of the website wakes this task too, so the time of the last look says when the next one is due.
     bool due = poll_now || !polled || esp_timer_get_time() - polled >= config.poll_seconds * 1000000LL;
-    if (read_wanted) {
-      read_wanted = false;
+    if (atomic_exchange(&read_wanted, false)) {
       auto_pending = false;
       chg_bridge_read_memories(&bridge);
     } else if (due) {
@@ -267,7 +266,7 @@ static void bridge_task(void *unused) {
       auto_pending = false;
       chg_bridge_read_memories(&bridge);
     }
-    snprintf(charger_text, sizeof charger_text, "%s", !open ? "none" : !bridge.responding ? "not answering" : bridge.model ? bridge.model->name : "unknown model");
+    charger_text = !open ? "none" : !bridge.responding ? "not answering" : bridge.model ? bridge.model->name : "unknown model";
     if (!told || esp_timer_get_time() - told > ABOUT_EVERY_S * 1000000LL) {
       told = esp_timer_get_time();
       about();
@@ -276,7 +275,8 @@ static void bridge_task(void *unused) {
     mqtt_catch_up();
     if (!relay_wanted) { // one may have come while the charger was being read
       int64_t left = polled + config.poll_seconds * 1000000LL - esp_timer_get_time();
-      ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(left > 0 ? left / 1000 + 1 : 100));
+      // A tick more, so that a wait shorter than one is not no wait at all, which would spin until the look is due.
+      ulTaskNotifyTake(pdTRUE, left > 0 ? pdMS_TO_TICKS(left / 1000) + 1 : pdMS_TO_TICKS(100));
     }
   }
 }
