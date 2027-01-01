@@ -86,7 +86,7 @@ From one backup (2027-01-01). Order table, record layout and type numbers are th
 
 - 14848 bytes (0x3A00), not 23040. Memories: 10 built-in and up to 22 custom.
 - The header is not the DX8's: A2 00 01 00 01 00, then zeros (no serial number). A2 (162) looks like the model number the charger would give over USB (DX8 166, DX12 167); not confirmed, no S6 has been connected.
-- Global block at 0x200: there is no USB PD at 0x208, so the settings after it sit two bytes below the DX8's places (one input source at 0x22E). Output power limits and anti-sparking are not located.
+- Global block at 0x200: there is no USB PD at 0x208, so the settings after it sit two bytes below the DX8's places (four input sources of 18 bytes from 0x22E; all four hold the same values in the backups seen, and which one is selected is not located). Output power limits and anti-sparking are not located.
 - Limits (S6 manual V1.0.4): 6S, Pb 12S, 40 A, NiMH and NiCd discharge 25 V, Power output 2-26.5 V and 1-40 A, regeneration to the input only.
 - Not checked: a one-setting diff or restoring a written file.
 

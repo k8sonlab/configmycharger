@@ -245,7 +245,13 @@ test('the S6 charger setup sits two bytes below the DX8 places, and holds nothin
   assert.equal(at('fan_off_delay_min')!.offset, 0x208);
   assert.equal(at('input1_low_voltage_V')!.offset, 0x22e);
   assert.equal(at('usb_pd'), undefined);
-  assert.equal(at('input2_current_A'), undefined);
+  // Four input sources of 18 bytes, as on the DX8.
+  for (const n of [1, 2, 3, 4]) {
+    assert.equal(at(`input${n}_low_voltage_V`)!.offset, 0x22e + (n - 1) * 18);
+    assert.equal(at(`input${n}_current_A`)!.max, 45);
+    assert.equal(at(`input${n}_regen_current_A`)!.max, 45);
+  }
+  assert.equal(at('input4_regen_capacity_mAh')!.offset + 4, 0x276);
   assert.equal(at('language')!.writable, false);
 });
 
