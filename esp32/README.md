@@ -30,7 +30,7 @@ The S3 is needed: the C3 Super Mini has no USB host.
 - USB D- is GPIO19 and D+ is GPIO20. The log comes out of the **TX** pin (GPIO43) at 115200 baud, not over USB.
 
 ## Download
-The [releases](https://github.com/k8sonlab/icharger-dx-editor/releases) named `esp32-v…` have two files. They are made
+The [releases](https://github.com/k8sonlab/configmycharger/releases) named `esp32-v…` have two files. They are made
 when a change to `main` raises `PROJECT_VER` in `CMakeLists.txt`, apart from the site's releases.
 
 - `icharger-bridge-esp32s3-VERSION-full.bin` for a new board, written over USB at `0x0` (see below). It overwrites any

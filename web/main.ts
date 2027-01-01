@@ -738,7 +738,7 @@ function showQuestion(mine: Connection, index: number, c: ChannelStatus): void {
     const unknown = !QUESTION[Number(last)];
     box.hidden = !unknown;
     box.replaceChildren(...(unknown ? [el('p', { class: 'hint' }, `The charger asked question No. ${last}${own.reply ? `, answered here with ${own.reply}` : ''}. Please `,
-      el('a', { href: 'https://github.com/k8sonlab/icharger-dx-editor/issues', target: '_blank', rel: 'noreferrer' }, 'report this number'), ' with the exact text that was on the screen.')] : []));
+      el('a', { href: 'https://github.com/k8sonlab/configmycharger/issues', target: '_blank', rel: 'noreferrer' }, 'report this number'), ' with the exact text that was on the screen.')] : []));
     return;
   }
   own.reply = '';

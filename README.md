@@ -4,7 +4,7 @@
 > capacity, currents and the two discharge switches. No restored file has been confirmed on a DX12, DX6 or Duo. The
 > tool is worked out from backups of the DX8 (1.19), DX12 (1.19), 406 Duo (2.18 and 2.19) and 4010 Duo (2.19). Keep
 > your original backup, check every value on the charger before you connect a battery, and
-> [report back](https://github.com/k8sonlab/icharger-dx-editor/issues) what worked and what did not.
+> [report back](https://github.com/k8sonlab/configmycharger/issues) what worked and what did not.
 
 Unofficial web editor and command line tool for the Junsi iCharger: it edits the battery memories in a `.bak`
 backup, and talks to a DX8 or DX12 over USB. Not affiliated with Junsi. The file formats and much of the USB
