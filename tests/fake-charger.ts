@@ -167,3 +167,17 @@ export class FakeCharger implements HidLink {
   async receive(): Promise<Uint8Array | null> { return this.replies.shift() ?? null; }
   drain(): void { this.replies = []; }
 }
+
+/** A fake that answers like an S6, holding an S6-sized copy of the synthetic backup, and refuses what an S6 refuses. */
+export function s6(): FakeCharger {
+  const f = new FakeCharger();
+  for (const [r, v] of [[0, 162], [7, 2103], [9, 156]] as const) f.input.set(r, v);
+  const send = f.send.bind(f);
+  f.send = async (q) => {
+    const address = (q[3]! << 8) | q[4]!, end = address + q[6]!;
+    const none = (q[2] === 4 && address >= 0x200 && address < 0x300) || (q[2] === 3 && ((address >= 0x8400 && address < 0x8800 && end > 0x844e) || (address >= 0x8800 && address < 0x8c00 && end > 0x8811)));
+    if (none) f.replies.push(Uint8Array.of(4, 0x30, q[2]! | 0x80, 2));
+    else await send(q);
+  };
+  return f;
+}

@@ -98,7 +98,9 @@ export const DX6: Charger = {
   system: DX6_SYSTEM,
   // No DX6 has been connected. Its device ID is a guess (the DX8 is 0xA6, the DX12 0xA7), so it is read only: a
   // wrong guess shows the real number on the page, to be reported.
-  usb: { id: 0xa5, write: [], stop: [], start: [] },
+  // Writing: the owner's call, before any DX6 was connected, for the firmware it was tried with on the DX8 and DX12.
+  // Another firmware, ID or block size is not written to.
+  usb: { id: 0xa5, write: [1109], stop: [], start: [] },
   fields: {
     cells: { ...cells(6), types: { Pb: { min: 0, max: 12, options: DX12_PB_CELLS.slice(0, 13) } } },
     charge_current_A: { max: 32 },
@@ -123,7 +125,8 @@ export const S6: Charger = {
   system: S6_SYSTEM,
   // From captures (firmware 2103, no battery) of a charger with ID 162, the number an S6 backup starts with. Its
   // setup, list and memories matched that backup. It refused channel 2, and its cell registers past the 6th held 3904.
-  usb: { id: 0xa2, write: [], stop: [], start: [], channels: 1, cells: 6, systemBytes: 156 },
+  // Writing was switched on by the owner's call before it was tried on a real one.
+  usb: { id: 0xa2, write: [2103], stop: [], start: [], channels: 1, cells: 6, systemBytes: 156 },
   gaps: [], // its Pb menu has not been checked
   setupGaps: ['Charge power limit', 'Discharge power limit', 'Anti-sparking of output port'].map((label) => ({ where: 'Output power', label })),
   fields: {

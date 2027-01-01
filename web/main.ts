@@ -27,7 +27,7 @@ import { QUESTION, canClear, controlText, endedBy, errorText, follow, hasFailed,
 import { addSample, recordingCsv, type Recording } from '../src/core/record.ts';
 import { drawCells, drawCharts } from './chart.ts';
 import { PROGRAM_NAME, canBeStarted, planStart, type Program } from '../src/core/start.ts';
-import { channelsOf, knownLayout, canReadRunning, MEMORY_BYTES, SYSTEM_BYTES, SYSTEM_OFFSET, UsbCharger, WriteError, StartError, canStart, canStop, canWrite, startNumberProblem, exportSnapshot, firmwareText, importSnapshot, listWith, modelOf, snapshotToBak, type ChannelStatus, type UsbInfo, type UsbSnapshot } from '../src/core/usb.ts';
+import { channelsOf, knownLayout, canReadRunning, MEMORY_BYTES, SYSTEM_OFFSET, UsbCharger, WriteError, StartError, canStart, canStop, canWrite, startNumberProblem, exportSnapshot, firmwareText, importSnapshot, listWith, modelOf, snapshotToBak, type ChannelStatus, type UsbInfo, type UsbSnapshot } from '../src/core/usb.ts';
 import { cautions, isKnownCharger, layoutProblems, listChanges, unexpectedChanges } from '../src/core/review.ts';
 
 declare const __APP_VERSION__: string;
@@ -209,7 +209,7 @@ function showUsb(snapshot: UsbSnapshot): void {
   const editable = canWrite(snapshot);
   const over = connection?.bridge ? 'through your bridge' : 'over USB';
   showSnapshot(snapshot, `Firmware ${firmwareText(snapshot.firmware)}`, editable
-    ? `Connected ${over}. You can add memories, edit your own and the charger setup, and write them to the charger. You can also move memories in the list. Built-in memories cannot be edited.`
+    ? `Connected ${over}. You can add memories, edit your own and the charger setup, and write them to the charger. You can also move memories in the list. Built-in memories cannot be edited.${CHARGERS.find((c) => c.name === modelOf(snapshot))?.untried ? ' Writing to this model is under testing: first save a backup to the SD card on the charger, and check what you wrote on its screen.' : ''}`
     : `Connected ${over}. View only: writing has not been tried on a ${modelOf(snapshot)} with firmware ${firmwareText(snapshot.firmware)} yet. You can look at everything, watch the live values and save a USB backup.`, !editable);
 }
 
@@ -249,7 +249,7 @@ function watchView(info: UsbInfo): HTMLElement {
   return el('div', { class: 'watch' },
     el('p', {}, `${info.model}, firmware ${firmwareText(info.firmware)}. Connected. Only live values are read, and nothing on the charger is changed until you use a button here.`),
     !!CHARGERS.find((c) => c.name === info.model)?.untried && el('p', { class: 'hint' }, `USB with the ${info.model} is under testing, so check what you see against the charger\u2019s screen.`),
-    knownLayout(info) && el('p', { class: 'hint' }, `Read the memories to ${canWrite(info) ? 'edit them or to start one' : 'look at them'}. This selects each memory on the charger for a moment, so leave the charger's screen and buttons alone until it is done. ${readsRunning(info) ? 'If a channel is running, it is stopped when reading disturbs it.' : channelsOf(info.deviceId) === 1 ? 'The channel must be ready.' : 'Both channels must be ready.'}`),
+    knownLayout(info) && el('p', { class: 'hint' }, `Read the memories to ${canStart(info) ? 'edit them or to start one' : canWrite(info) ? 'edit them' : 'look at them'}. This selects each memory on the charger for a moment, so leave the charger's screen and buttons alone until it is done. ${readsRunning(info) ? 'If a channel is running, it is stopped when reading disturbs it.' : channelsOf(info.deviceId) === 1 ? 'The channel must be ready.' : 'Both channels must be ready.'}`),
     liveView(),
     el('div', { class: 'buttons' },
       knownLayout(info) && el('button', { type: 'button', id: 'read-memories', class: 'primary', disabled: true, onclick: () => void readWatched() }, 'Read the memories'),
@@ -980,7 +980,7 @@ function chargerTable(): HTMLElement {
   const state = (kind: 'ok' | 'trial' | 'none', text: string) => el('td', {}, el('span', { class: `state ${kind}` }, text));
   const usb = (c: Charger) => (!c.usb ? state('none', 'Not yet')
     : !c.usb.write.length ? state(c.untried ? 'trial' : 'ok', c.untried ? 'Read only, under testing' : 'Read only')
-      : el('td', {}, el('span', { class: 'state ok' }, 'Read and write'), ' ', el('span', { class: 'hint' }, `firmware ${c.usb.write.map(firmwareText).join(', ')}`)));
+      : el('td', {}, el('span', { class: `state ${c.untried ? 'trial' : 'ok'}` }, c.untried ? 'Read and write, under testing' : 'Read and write'), ' ', el('span', { class: 'hint' }, `firmware ${c.usb.write.map(firmwareText).join(', ')}`)));
   return el('table', { class: 'support', 'aria-labelledby': 'chargers-title' },
     el('thead', {}, el('tr', {}, ...['Model', 'Backup file', 'Live over USB'].map((h) => el('th', { scope: 'col' }, h)))),
     el('tbody', {}, ...CHARGERS.map((c) => el('tr', {},
@@ -1742,7 +1742,8 @@ function reviewDialog(s: Session): void {
         const known = { slot, name: getDisplayName(s.bak, slot).name, after };
         return hasMemory(s.original, slot) ? { ...known, kind: 'edit', before: memoryBytes(s.original, slot) } : { ...known, kind: 'add', before: after };
       });
-      const [before, after] = [setupBytes(s.original), setupBytes(s.bak)];
+      const size = s.usb!.system.length;
+      const [before, after] = [setupBytes(s.original, size), setupBytes(s.bak, size)];
       const setup: MemoryWrite[] = sameBytes(before, after) ? [] : [{ kind: 'setup', slot: SETUP_SLOT, name: 'Charger setup', before, after }];
       const empty = new Uint8Array(0);
       const move: MemoryWrite[] = moved ? [{ kind: 'order', slot: ORDER_SLOT, name: 'List order', before: empty, after: empty, order, previous: s.original.order }] : [];
@@ -1756,7 +1757,9 @@ function reviewDialog(s: Session): void {
       el('thead', {}, el('tr', {}, ...['Memory', 'Setting', 'Before', 'After'].map((h) => el('th', { scope: 'col' }, h)))),
       el('tbody', {}, ...changes.map((c) => el('tr', {}, ...[c.memory, c.label, c.from, c.to].map((t) => el('td', {}, t))))))),
     ...(warn.length || added || s.bak.charger.untried ? [el('ul', { class: 'cautions' },
-      s.bak.charger.untried && el('li', {}, `No edited ${s.bak.charger.name} file has been restored on a charger yet.`),
+      s.bak.charger.untried && el('li', {}, s.usb
+        ? `Writing to the ${s.bak.charger.name} over USB has not been tried on a real one. Save a backup to its SD card first: a USB backup cannot be restored yet.`
+        : `No edited ${s.bak.charger.name} file has been restored on a charger yet.`),
       added && el('li', {}, `${s.bak.charger.untried ? 'Adding memories has not been tested on this charger yet. ' : ''}${s.usb ? 'Afterwards' : 'After restoring'}, check the whole memory list.`),
       ...warn.map((w) => el('li', {}, w)))] : []),
     ...backup.row,
@@ -1769,7 +1772,7 @@ function reviewDialog(s: Session): void {
 
 // ---------- writing to the charger ----------
 const memoryBytes = (bak: Bak, slot: number) => bak.bytes.slice(recordOffset(slot), recordOffset(slot) + MEMORY_BYTES);
-const setupBytes = (bak: Bak) => bak.bytes.slice(SYSTEM_OFFSET, SYSTEM_OFFSET + SYSTEM_BYTES);
+const setupBytes = (bak: Bak, length: number) => bak.bytes.slice(SYSTEM_OFFSET, SYSTEM_OFFSET + length); // the models differ in size
 
 function saveUsbBackup(s: Session): void {
   const now = new Date().toISOString();

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { RECORDS_OFFSET, RECORD_SIZE, getField, parseBak, setField } from '../src/core/bak.ts';
 import { FIELD_BY_KEY } from '../src/core/fields.ts';
 import { importSnapshot, snapshotToBak } from '../src/core/usb.ts';
-import { FakeCharger } from '../tests/fake-charger.ts';
+import { FakeCharger, s6 } from '../tests/fake-charger.ts';
 import { SITE, downloaded, end, plugIn, startBrowser, stopBrowser, upload, visit, type Visit } from './harness.ts';
 
 before(startBrowser);
@@ -507,5 +507,30 @@ test('an S6 shows one channel', async () => {
   assert.equal(await v.page.locator('#no-cells-1').isVisible(), true);
   assert.equal(fake.writes.length, 0);
   if (process.env.SHOT) await v.page.screenshot({ path: process.env.SHOT, fullPage: true });
+  await end(v);
+});
+
+test('an S6 setup edit is written with its 156 bytes after it was confirmed, and can be undone', async () => {
+  const v = await connect(s6());
+  await v.page.click('#read-memories');
+  await v.page.click('#setup');
+  const whole = () => v.fake.bak.slice(0x200, 0x2b4);
+  const before = whole();
+  await v.page.fill('#s-key_tone_volume', '7');
+  await v.page.press('#s-key_tone_volume', 'Tab');
+  await v.page.click('#review');
+  await v.page.check('#ack');
+  await downloaded(v.page, () => v.page.click('#write'));
+  await v.page.locator('#dialog-title', { hasText: 'Written to the charger' }).waitFor();
+  const after = whole();
+  assert.notDeepEqual(after, before);
+  assert.deepEqual(after.slice(156), before.slice(156));
+
+  await v.page.getByRole('button', { name: 'Done' }).click();
+  await v.page.click('#menu-button');
+  await v.page.click('#undo-write');
+  await v.page.click('#undo-now');
+  await v.page.locator('#dialog-title', { hasText: 'The old version is back' }).waitFor();
+  assert.deepEqual(whole(), before);
   await end(v);
 });
