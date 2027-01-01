@@ -107,5 +107,5 @@ test('JSON carries the charger setup, and an unedited export changes nothing', (
 
   data.setup.input1_current_A = 99;
   assert.throws(() => applyJson(bak, JSON.stringify(data)), /between/);
-  assert.equal(JSON.parse(exportJson(parseBak(syntheticDuoBak()), { appVersion: 't' })).setup, undefined);
+  assert.deepEqual(Object.keys(JSON.parse(exportJson(parseBak(syntheticDuoBak()), { appVersion: 't' })).setup).sort(), ['fan_off_delay_min', 'fan_on_temp_C', 'temp_power_reduce_C', 'temp_shut_down_C']);
 });

@@ -92,15 +92,19 @@ test('Duo exports leave out the settings the model lacks, so unchecked bytes do 
   assert.deepEqual(applyCsv(target, exportCsv(parseBak(syntheticDuoBak('406DUO')))), []);
 });
 
-test('a Duo export leaves out voltages whose place on the Duos is not known', () => {
-  const source = syntheticDuoBak();
-  const target = parseBak(syntheticDuoBak());
-  for (const b of [source, target.bytes]) b[RECORDS_OFFSET + 0x3d] = 3; // NiMH
-  source[RECORDS_OFFSET + 0x78] ^= 1;
-  const other = parseBak(source);
-  assert.equal(JSON.parse(exportJson(other, { appVersion: 't' })).memories.find((m: { slot: number }) => m.slot === 0).settings.discharge_cutoff_mV, undefined);
-  assert.deepEqual(applyJson(target, exportJson(other, { appVersion: 't' })), []);
-  assert.deepEqual(applyCsv(target, exportCsv(other)), []);
+test('the Duos read and write the NiMH settings and the temperatures where the DX8 keeps them', () => {
+  const bytes = syntheticDuoBak();
+  bytes[RECORDS_OFFSET + 0x3d] = 3; // NiMH on a Duo
+  const bak = parseBak(bytes);
+  for (const key of ['discharge_cutoff_mV', 'peak_sensitivity_mV', 'trickle']) assert.equal(JSON.parse(exportJson(bak, { appVersion: 't' })).memories.find((m: { slot: number }) => m.slot === 0).settings[key] !== undefined, true, key);
+  assert.equal(JSON.parse(exportJson(bak, { appVersion: 't' })).memories.find((m: { slot: number }) => m.slot === 0).settings.allow_0V, undefined);
+  const [duo406, duo4010] = ['406DUO', '4010DUO'].map((id) => CHARGERS.find((c) => c.id === id)!);
+  const pack = FIELD_BY_KEY.get('discharge_cutoff_mV')!;
+  assert.deepEqual([fieldFor(pack, 'NiMH', duo406).max, fieldFor(pack, 'NiMH', duo4010).max], [35000, 40000]);
+  setSystem(bak, 'temp_shut_down_C', 70);
+  assert.throws(() => setSystem(bak, 'temp_shut_down_C', 80));
+  assert.throws(() => setSystem(bak, 'usb_pd', 1));
+  assert.deepEqual(unexpectedChanges(parseBak(bytes), bak), []);
 });
 
 test('the DX12 takes its manual\'s limits', () => {

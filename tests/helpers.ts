@@ -17,6 +17,9 @@ export function syntheticBak(): Uint8Array {
     u16(0x28, 5600); b[o + 0x39] = 10; b[o + 0x3a] = 0; b[o + 0x3b] = 0x02; b[o + 0x3c] = 0; b[o + 0x3d] = 0; b[o + 0x3e] = 3; b[o + 0x3f] = 0; b[o + 0x2d] = 0; b[o + 0x41] = 0; b[o + 0x47] = 1; b[o + 0x4b] = 5; b[o + 0x4c] = 0; b[o + 0x4d] = 5; b[o + 0x4e] = 1; b[o + 0x4f] = 0; b[o + 0x6a] = 0; b[o + 0x8c] = 0; b[o + 0x99] = 0; b[o + 0x9e] = 1; b[o + 0x9f] = 10; b[o + 0x48] = 2;
     u16(0x50, 4200); u16(0x56, 3850); u16(0x5c, 3300);
     u16(0x62, 890); u16(0x64, 1120); u16(0x66, 10); u16(0x68, 50); u16(0x82, 1000); u16(0x8f, 120); u16(0x91, 450); u16(0x8d, 0); u16(0x84, 3); u16(0x86, 10); u16(0x88, 3); u16(0x8a, 3); u16(0x93, 0); u16(0x9c, 100); u16(0x95, 90); u16(0x97, 450); u16(0x9a, 12000);
+    // Factory values of the NiMH and NiCd options and of the NiMH, NiCd, Pb and NiZn voltages.
+    b[o + 0x43] = 0; b[o + 0x6c] = 3; b[o + 0x6e] = 3; b[o + 0x70] = 0; b[o + 0x76] = 1;
+    u16(0x72, 5); u16(0x74, 5); u16(0x78, 800); u16(0x7a, 2400); u16(0x7c, 1800); u16(0xa1, 1900); u16(0xa3, 1100);
   };
   rec(0, 0x0000, 2, 'LiPo');
   rec(2, 0x0000, 2, 'LiFe');
@@ -36,6 +39,8 @@ export function syntheticDx12Bak(): Uint8Array {
 export function syntheticDuoBak(model = '4010DUO', build = model === '406DUO' ? 'Dec 12 2016 11:51:14' : 'Jul  9 2020 16:14:34'): Uint8Array {
   const b = syntheticBak();
   b.fill(0xff, 0, 0x200);
+  // The four charger setup values a Duo is read for.
+  for (const [at, v] of [[0x202, 750], [0x204, 400], [0x206, 100], [0x20a, 2]] as const) { b[at] = v & 0xff; b[at + 1] = v >> 8; }
   for (let i = 0; i < model.length; i++) b[0x0e0a + i] = model.charCodeAt(i);
   b[0x0e0a + model.length] = 0;
   for (let i = 0; i < build.length; i++) b[0x0e1a + i] = build.charCodeAt(i);

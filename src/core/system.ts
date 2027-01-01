@@ -121,6 +121,13 @@ export const S6_SYSTEM: readonly SystemField[] = dxSystem([9, 31], [9, 31], 1100
     writable: d.writable && !S6_SHOWN.has(d.key),
   }));
 
+// The Duos keep these four where the DX8 does: one 4010 Duo and two 406 Duo backups hold the defaults of their
+// manuals there, but for a fan temperature within its range. Nothing else of their charger setup is worked out,
+// and none of these has been tried on a Duo. The shut down range is the Duo manuals'.
+export const DUO_SYSTEM: readonly SystemField[] = DX8_SYSTEM
+  .filter((d) => ['temp_shut_down_C', 'temp_power_reduce_C', 'fan_on_temp_C', 'fan_off_delay_min'].includes(d.key))
+  .map((d) => (d.key === 'temp_shut_down_C' ? { ...d, min: 60, max: 75 } : d));
+
 export const systemSize = (def: SystemField): number => (def.kind === 'u32' ? 4 : 2);
 
 export function getSystem(bytes: Uint8Array, def: SystemField): number {
