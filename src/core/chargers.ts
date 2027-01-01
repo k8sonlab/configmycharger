@@ -2,7 +2,7 @@
 // entry here and not new code. Browser-safe, no Node-only APIs.
 
 import { DX12_SYSTEM, DX6_SYSTEM, DX8_SYSTEM, S6_SYSTEM, type SystemField } from './system.ts';
-import { BATTERY_TYPES, FIELD_BY_KEY, type BatteryType, type ChargerFields, type FieldOption } from './fields.ts';
+import { BATTERY_TYPES, CYCLE_MODES, FIELD_BY_KEY, type BatteryType, type ChargerFields, type FieldOption } from './fields.ts';
 
 export interface Charger {
   id: string; // as written in exports
@@ -121,7 +121,7 @@ export const S6: Charger = {
   },
 };
 
-// Limits from the makers' manuals: 406DUO V1.2.0 and 4010DUO V2.5. Where a manual has less than a backup of the
+// Limits from the makers' manuals: 406DUO V1.2.0 and 4010DUO V2.8, the one in Junsi's download. Where a manual has less than a backup of the
 // same model (LiHV, more cycle modes), the firmware is newer than the manual and the DX8 table stands.
 const DUO_FIELDS: ChargerFields = {
   // Where the Duos keep "Show" and the two discharge switches has not been checked.
@@ -140,6 +140,9 @@ const DUO_FIELDS: ChargerFields = {
   discharge_current_A: { max: 40 },
   regen_voltage_limit_V: { min: 0.1, max: 40 },
   regen_current_limit_A: { max: 40 },
+  // The Duo manuals give NiMH and NiCd the lithium cycle page, so all six modes, unlike the DX8. The two ending
+  // in storage have not been seen in a NiMH or NiCd memory or tried on a Duo.
+  cycle_mode: { types: { NiMH: { max: 5, options: CYCLE_MODES }, NiCd: { max: 5, options: CYCLE_MODES } } },
 };
 
 // The Duo models have no LTO and number the types differently. Worked out from the names of the built-in
@@ -170,7 +173,6 @@ export const CHARGERS: readonly Charger[] = [
       cells: { ...cells(10), types: { NiZn: cells(8), Pb: { min: 0, ...cells(15) } } },
       charge_current_A: { max: 40, types: { NiZn: { max: 30 } } },
       discharge_current_A: { max: 40, types: { NiZn: { max: 30 } } },
-      balance_over_charge_mV: { max: 10 },
     },
   },
 ];

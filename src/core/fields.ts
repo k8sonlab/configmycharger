@@ -107,7 +107,7 @@ const BALANCE_START: FieldOption[] = [
   { value: 1.1, label: 'Always' },
 ];
 // In the order of the manual, which is the order of the stored values (as for every other list here).
-const CYCLE_MODES: FieldOption[] = [
+export const CYCLE_MODES: FieldOption[] = [
   { value: 0, label: 'CHG>DCHG' },
   { value: 1, label: 'DCHG>CHG' },
   { value: 2, label: 'CHG>DCHG CHG' },
