@@ -86,7 +86,7 @@ const graphShown = [true, true]; // the checkbox of each channel; a hidden graph
 /** The run whose limits can be changed: started from here, or named by the person. */
 interface Picked { slot: number; kind: RunKind; cells: number /* counted at a start from here, else 0 */; named: boolean /* by the person */ }
 /** What a run that was started from here uses. The charger does not report it. */
-interface Job { name: string; program: Program; cells: number; targetMV: number /* per cell */; chargeA: number; dischargeA: number }
+interface Job { name: string; program: Program; cells: number; targetMV: number /* per cell */; chargeA: number; dischargeA: number; down?: boolean /* discharging, by the last current that flowed */ }
 interface Amps extends ModifyPlan { note: string /* about the last change; the form is drawn anew with the page */ }
 
 /** What the Live tab knows of a channel. `busy`: an order was given and its result is awaited. */
@@ -677,12 +677,13 @@ function showChannel(mine: Connection, index: number, c: ChannelStatus): void {
   if (!own.busy && (hasFailed(c) || (own.seen.state !== 'running' && own.seen.state !== 'starting'))) own.picked = own.amps = undefined;
   // "May be running" stays until the channel is seen to be ready, or to have stopped since; any other problem until it runs.
   const state = own.seen.state;
+  // Also while the Live tab is not shown, as the next run may be one that was started on the charger.
+  if (state === 'ready' && !own.busy) { own.job = null; own.cells = ''; }
   if (!own.busy && (own.problem.includes(' may ') ? state === 'ready' || (state === 'stopped' && before !== 'stopped') : state === 'running')) own.problem = '';
   if (!document.getElementById(`values-${n}`)) return;
   const item = (label: string, value: string, set = '') => el('div', {}, el('dt', {}, label), el('dd', {}, value, set && el('small', {}, set)));
   const cells = c.cellsMV;
   const ran = own.seen.state !== 'ready'; // before that, these are left from the last run
-  if (!ran && !own.busy) { own.job = null; own.cells = ''; }
   showAmps(own, n, c);
   byId(`state-${n}`).textContent = own.busy === 'stop' ? 'Stopping\u2026' : stateText(own.seen, c);
   // Names only. A number the page has no name for is shown, to report it: the badge holds it for a status, unless
@@ -706,8 +707,10 @@ function showChannel(mine: Connection, index: number, c: ChannelStatus): void {
     run.className = job ? 'run' : 'run unknown';
     run.replaceChildren(el('strong', {}, told[0]!), ...(told[1] ? [' ', el('span', { class: 'badge' }, told[1])] : []), ' ', el('span', {}, told[2]!));
   }
-  // A storage charges or discharges: the current tells which, and before it flows the voltage does.
-  const down = !!job && (c.currentA !== 0 ? c.currentA < 0 : job.program === 'discharge' || (job.program === 'storage' && c.outputV * 1000 > job.targetMV * job.cells));
+  // A storage charges or discharges: the current tells which, and before it flows the voltage does. Near its end
+  // the current reads 0 at the target voltage, so the direction seen last is kept.
+  if (job && c.currentA !== 0) job.down = c.currentA < 0;
+  const down = !!job && (job.down ?? (job.program === 'discharge' || (job.program === 'storage' && c.outputV * 1000 > job.targetMV * job.cells)));
   byId(`values-${n}`).replaceChildren(
     el('dl', { class: 'meter main' }, item('Voltage', `${c.outputV.toFixed(2)} V`, job ? `Target ${((job.targetMV * job.cells) / 1000).toFixed(2)} V` : ''),
       item('Current', `${c.currentA.toFixed(2)} A`, job ? `Set ${(down ? job.dischargeA : job.chargeA).toFixed(2)} A` : ''),
