@@ -1436,10 +1436,10 @@ function gapRows(gaps: readonly Gap[]): HTMLElement[] {
     el('div', { class: 'control' }, el('input', { type: 'text', value: 'Not known yet', disabled: true, 'aria-label': `${g.label}: not known yet` }))));
 }
 
-function gapNote(s: Session, change: string): HTMLElement {
+function gapNote(s: Session, where: string): HTMLElement {
   const name = s.bak.charger.name;
   return el('p', { class: 'hint gap-note' },
-    `Greyed settings are on the charger, but where a ${name} backup keeps them is not known yet. Own a ${name}? You can help: ${change}, save a backup to the SD card, and `,
+    `Greyed settings are on the charger, but where a ${name} backup keeps them is not known yet. Own a ${name}? You can help: save a backup to the SD card, change one greyed setting ${where}, and save a second backup under another name. Note the old and new value. Do the same for each setting you can, one change per backup. Then `,
     el('a', { href: 'https://github.com/k8sonlab/configmycharger/issues', target: '_blank', rel: 'noreferrer' }, 'open a report'),
     '. Do not attach the backup there: reports are public, and a backup holds your memory names and may hold the charger\u2019s serial number. Ask in the report how to send it privately.');
 }
@@ -1458,7 +1458,7 @@ function setupEditor(s: Session): HTMLElement {
     ...[...new Set(gaps.map((g) => g.where))].map((where) => el('fieldset', { class: 'group' },
       el('legend', {}, fields.some((d) => d.section === where) ? `${where}, more` : where),
       ...gapRows(gaps.filter((g) => g.where === where))))),
-    gaps.length > 0 && gapNote(s, 'on the charger, set the greyed settings to something other than what they are now'));
+    gaps.length > 0 && gapNote(s, 'on the charger'));
 }
 
 function editor(s: Session): HTMLElement {
@@ -1505,7 +1505,7 @@ function editor(s: Session): HTMLElement {
       gaps.length > 0 && el('fieldset', {},
         el('legend', {}, 'Not known yet'),
         ...gapRows(gaps),
-        gapNote(s, 'on the charger, change the greyed settings in one memory'))));
+        gapNote(s, 'in one memory on the charger'))));
 }
 
 // ---------- moving, adding and removing memories ----------
