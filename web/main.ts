@@ -668,9 +668,13 @@ function showChannel(mine: Connection, index: number, c: ChannelStatus): void {
   if (ended === 'error') own.errorTold = true;
   if (ended === 'error') alertPerson('error', `CH-${n} stopped with an error`, `${errorText(c.error) || `Error ${c.error}`}. Check the charger.`, `channel-${n}`);
   own.seen = follow(own.seen, c, now);
+  // A run that ended in an error reads as running until it is cleared, so the end of the error is looked for too.
+  const cleared = !!own.now && hasFailed(own.now) && !hasFailed(c);
   own.now = c;
   // A run that starts again without the page was started on the charger, maybe with another memory.
-  if (!own.busy && (before === 'stopped' || before === 'finished') && (own.seen.state === 'running' || own.seen.state === 'starting')) own.job = null;
+  if (!own.busy && (cleared || before === 'stopped' || before === 'finished') && (own.seen.state === 'running' || own.seen.state === 'starting')) own.job = null;
+  // A storage charges or discharges, which the current tells. Near its end it reads 0, so the direction seen last is kept.
+  if (own.job && c.currentA !== 0) own.job.down = c.currentA < 0;
   recordings[index] = addSample(recordings[index]!, c, now, links);
   // Forgotten also while the Live tab is not shown: the next charge may be one that was started on the charger.
   // A charge that ended in an error still reads as running.
@@ -707,9 +711,7 @@ function showChannel(mine: Connection, index: number, c: ChannelStatus): void {
     run.className = job ? 'run' : 'run unknown';
     run.replaceChildren(el('strong', {}, told[0]!), ...(told[1] ? [' ', el('span', { class: 'badge' }, told[1])] : []), ' ', el('span', {}, told[2]!));
   }
-  // A storage charges or discharges: the current tells which, and before it flows the voltage does. Near its end
-  // the current reads 0 at the target voltage, so the direction seen last is kept.
-  if (job && c.currentA !== 0) job.down = c.currentA < 0;
+  // Before any current flowed, the voltage tells which way a storage goes.
   const down = !!job && (job.down ?? (job.program === 'discharge' || (job.program === 'storage' && c.outputV * 1000 > job.targetMV * job.cells)));
   byId(`values-${n}`).replaceChildren(
     el('dl', { class: 'meter main' }, item('Voltage', `${c.outputV.toFixed(2)} V`, job ? `Target ${((job.targetMV * job.cells) / 1000).toFixed(2)} V` : ''),
