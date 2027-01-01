@@ -203,7 +203,7 @@ describe('the Help page', () => {
       assert.equal(await page.locator('.help-tab:visible').count(), 1, name);
     }
 
-    for (const [address, expected, section] of [['help.html#usb', guide, '#usb'], ['help.html#setup', manual, '#setup']] as const) {
+    for (const [address, expected, section] of [['help.html#usb', guide, '#usb'], ['help.html#setup', manual, '#setup'], ['help.html#%75sb', guide, '#usb']] as const) {
       await page.goto('about:blank');
       await page.goto(`${SITE}/${address}`);
       assert.deepEqual(await shown(), expected, address);
