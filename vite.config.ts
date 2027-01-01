@@ -3,7 +3,6 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import { manifest, writeServiceWorker } from './scripts/pwa.ts';
-import { settingsReference } from './scripts/reference.ts';
 
 const { version } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string };
 
@@ -45,8 +44,6 @@ const MANAGE = 'Manage charger';
 
 const PAGES = [['./', 'Home'], ['./help.html', 'Guide'], ['./manual.html', 'Manual'], ['./bridge.html', 'Bridge'], ['./downloads.html', 'Downloads']] as const;
 
-const reference = settingsReference();
-
 /** The Node-RED function, shown on the Bridge page and offered as a file from web/public. */
 const telegram = readFileSync(new URL('./web/public/telegram-function.js', import.meta.url), 'utf8').replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
@@ -73,7 +70,7 @@ function shared(html: string, path: string): string {
   <p><strong>%SITE%</strong> by K8sOnLab &copy; 2026 &middot; Independent, free and open-source project. <strong>Not affiliated with or endorsed by Junsi or iCharger.</strong> Use at your own risk.</p>
   <p><a href="https://github.com/k8sonlab/configmycharger" rel="noreferrer">Source code</a> &middot; AGPL-3.0 &middot; Version ${VERSION}</p>
 </footer>`;
-  return html.replace('%TELEGRAM%', () => telegram).replace('%REFERENCE%', reference).replace('%HEADER%', header).replace('%NAV%', `${nav}\n  ${manage}`).replace('%FOOTER%', footer).replaceAll('%MANAGE%', MANAGE).replaceAll('%BRIDGE%', BRIDGE).replaceAll('%SITE%', SITE).replaceAll('%ESP32%', esp32Version());
+  return html.replace('%TELEGRAM%', () => telegram).replace('%HEADER%', header).replace('%NAV%', `${nav}\n  ${manage}`).replace('%FOOTER%', footer).replaceAll('%MANAGE%', MANAGE).replaceAll('%BRIDGE%', BRIDGE).replaceAll('%SITE%', SITE).replaceAll('%ESP32%', esp32Version());
 }
 
 export default defineConfig({

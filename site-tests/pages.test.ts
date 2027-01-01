@@ -93,10 +93,20 @@ describe('every page', () => {
     await end(v);
   });
 
-  test('the manual lists the settings the editor knows', async () => {
+  test('the manual lists the settings of the chosen charger and battery type', async () => {
     const v = await visit();
     await v.page.goto(`${SITE}/manual.html`);
-    for (const id of ['voltages', 'memory', 'setup', 'dx', 's', 'duo']) assert.ok(await v.page.locator(`#${id} table`).count() > 0, id);
+    const shown = () => v.page.locator('#reference').innerText();
+    assert.match(await shown(), /LiPo on the DX8[\s\S]*Channel mode/);
+    await v.page.selectOption('#battery', 'NiMH');
+    assert.match(await shown(), /Trickle charge/);
+    await v.page.selectOption('#charger', 'S6');
+    assert.equal(await v.page.inputValue('#battery'), 'NiMH', 'the type is kept');
+    assert.doesNotMatch(await shown(), /Channel mode/);
+    await v.page.selectOption('#battery', 'LTO');
+    await v.page.selectOption('#charger', '406DUO');
+    assert.equal(await v.page.locator('#battery option', { hasText: 'LTO' }).count(), 0);
+    assert.match(await shown(), /LiPo on the 406 Duo/);
     await end(v);
   });
 
