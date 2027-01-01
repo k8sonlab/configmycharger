@@ -566,3 +566,20 @@ test('the bridge captures a charger with one channel and a shorter list as the w
   assert.deepEqual(bridge, web);
   assert.deepEqual(writes, webWrites);
 });
+
+test('the bridge keeps a second channel that answered and is refused later', { skip }, async () => {
+  for (const status of [0, 0x8000]) {
+    const { web, bridge, writes } = await bothCaptures((charger) => {
+      unknownModel(charger);
+      charger.input.set(0x200 + 55, status);
+      const send = charger.send.bind(charger);
+      let reads = 0;
+      charger.send = async (q) => {
+        if (q[2] === 4 && q[3] === 2 && q[4] === 0 && ++reads > 1) charger.replies.push(Uint8Array.of(4, 0x30, 0x84, 2));
+        else await send(q);
+      };
+    });
+    assert.equal(writes.length, 0, `status ${status}`);
+    assert.deepEqual(bridge, web);
+  }
+});

@@ -83,25 +83,31 @@ async function record(usb: UsbCharger, raw: RawAccess, appVersion: string, creat
   } catch (e) { note('Model', e); }
   if (!usb.usable) return capture;
 
-  // A charger with one channel refuses the second one outright. It is then left out of what follows.
+  // A charger with one channel refuses the second one outright. It is then left out of what follows. That is decided
+  // once, at the first look: a channel that has answered is there, also when it refuses later.
   const channels = [1, 2];
+  let absent = false; // the last channel read refused before anything of it arrived
   /** The live registers of a channel. What arrived before a refusal is kept: a missing status reads as not ready. */
   const channel = async (n: number): Promise<number[] | null> => {
     let regs: number[] = [];
+    let answered = false;
+    absent = false;
     try {
       // The charger now and then answers with its "no value" mark instead of a status. All of it is read again then,
       // so that the current is as new as the status.
       for (let i = 0; i < 4 && (i === 0 || regs[55] === 0x8000); i++) {
         regs = [];
         while (regs.length < CHANNEL_REGISTERS) regs.push(...await raw.read(READ_INPUT, n * 0x100 + regs.length, Math.min(CHUNK, CHANNEL_REGISTERS - regs.length)));
+        answered = true;
       }
     } catch (e) {
       note(`Channel ${n}`, e);
-      if (n === 2 && !regs.length && refused(e)) channels.length = 1;
+      absent = !answered && !regs.length && refused(e);
     }
     return regs.length ? regs : null;
   };
   for (const n of [1, 2]) capture.channels[n - 1] = await channel(n);
+  if (absent) channels.length = 1; // of channel 2, which was read last
 
   // Read right away, so that a photo of the screen taken now shows the same moment. A charger that refuses the registers
   // past the known ones leaves the rest of the capture to be read all the same.

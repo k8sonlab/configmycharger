@@ -45,14 +45,20 @@ static int read_block(chg_charger_t *c, uint16_t address, int length, uint8_t *o
   return bytes;
 }
 
-/** The live registers of channel 1 or 2. All of it is read again while the status is the "no value" mark. */
-static int read_channel(chg_charger_t *c, int channel, uint16_t *regs, problems_t *p) {
+/**
+ * The live registers of channel 1 or 2. All of it is read again while the status is the "no value" mark. `absent`, when
+ * given, tells whether the channel was refused before anything of it arrived.
+ */
+static int read_channel(chg_charger_t *c, int channel, uint16_t *regs, bool *absent, problems_t *p) {
   char what[16];
   snprintf(what, sizeof what, "Channel %d", channel);
   int got = 0;
+  bool answered = false;
   for (int i = 0; i < 4 && (i == 0 || (got > 55 && regs[55] == 0x8000)); i++) {
     got = read_parts(c, IC_FN_INPUT, (uint16_t)(channel * 0x100), CHANNEL_REGISTERS, regs, false, p, what);
+    answered = answered || got > 0;
   }
+  if (absent) *absent = !answered && refused(c);
   return got;
 }
 
@@ -62,7 +68,7 @@ static bool idle(const uint16_t *regs, int got) { return got > 55 && regs[55] ==
 static bool all_idle(chg_charger_t *c, int channels, problems_t *p) {
   uint16_t regs[CHANNEL_REGISTERS];
   for (int n = 1; n <= channels; n++) {
-    if (!idle(regs, read_channel(c, n, regs, p))) return false;
+    if (!idle(regs, read_channel(c, n, regs, NULL, p))) return false;
   }
   return true;
 }
@@ -202,8 +208,9 @@ int chg_capture(chg_charger_t *c, const char *app_version, const char *created, 
   json_open(j, "channels", '[');
   for (int n = 1; n <= 2; n++) {
     uint16_t regs[CHANNEL_REGISTERS];
-    int got = c->failed ? 0 : read_channel(c, n, regs, p);
-    if (n == 2 && !got && refused(c)) channels = 1;
+    bool absent = false;
+    int got = c->failed ? 0 : read_channel(c, n, regs, &absent, p);
+    if (n == 2 && absent) channels = 1;
     else ready = ready && idle(regs, got);
     if (!got) { json_null(j, NULL); continue; }
     json_open(j, NULL, '[');

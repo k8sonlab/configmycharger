@@ -196,3 +196,15 @@ test('does not take a channel for missing when it is refused for another reason'
   assert.equal(c.memories.length, 0);
   assert.equal(f.writes.length, 0);
 });
+
+test('keeps a second channel that answered and is refused later', async () => {
+  for (const status of [0, 0x8000]) { // at 0x8000 the channel is read again at once, and that is refused
+    const f = fake();
+    f.input.set(0x200 + 55, status);
+    let reads = 0;
+    refusing(f, (fn, address) => fn === 4 && address === 0x200 && ++reads > 1);
+    const c = await run(f);
+    assert.equal(c.memories.length, 0, `status ${status}`);
+    assert.equal(f.writes.length, 0, `status ${status}`);
+  }
+});
