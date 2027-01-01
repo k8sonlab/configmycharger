@@ -252,7 +252,8 @@ test('the S6 charger setup sits two bytes below the DX8 places, and holds nothin
     assert.equal(at(`input${n}_regen_current_A`)!.max, 45);
   }
   assert.equal(at('input4_regen_capacity_mAh')!.offset + 4, 0x276);
-  assert.equal(at('language')!.writable, false);
+  assert.deepEqual([at('temp_unit')!.offset, at('done_beep_length')!.offset, at('language')!.offset], [0x200, 0x214, 0x226]);
+  assert.ok(S6.system!.every((d) => d.writable));
 });
 
 test('the Duos offer storage cycle modes for NiMH and NiCd, and the 4010 balances over charge to 50 mV', () => {
