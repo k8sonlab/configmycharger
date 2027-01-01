@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Guide - %SITE%</title>
-<meta name="description" content="How to use the Junsi iCharger Backup Editor: backup files, USB, safety and problems.">
+<title>Help - %SITE%</title>
+<meta name="description" content="How to use the Junsi iCharger Backup Editor, and what the settings of a memory are: backup files, USB, battery types, safety and problems.">
 <meta name="referrer" content="no-referrer">
 <link rel="icon" href="./icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="./style.css">
@@ -12,186 +12,253 @@
 <body>
 %HEADER%
 <main class="help">
-  <h1>Guide</h1>
-  <p>A first edit step by step, then help with everything else.</p>
-  <p class="care">This is an unofficial tool in beta. Keep your original backup, and check battery type, cells, voltages and currents on the charger&rsquo;s screen before you connect a battery. Wrong values can cause a fire.</p>
-  <nav aria-label="On this page">
-    <ul>
-      <li><a href="#file">Your first edit, step by step</a></li>
-      <li><a href="#chargers">Which chargers and browsers work</a></li>
-      <li><a href="#convert">Move memories to another charger</a></li>
-      <li><a href="#usb">Connect over USB</a></li>
-      <li><a href="#network">Connect over your network</a></li>
-      <li><a href="#bluetooth">Connect over Bluetooth</a></li>
-      <li><a href="#live">Live values, Start and Stop</a></li>
-      <li><a href="#alerts">Alerts</a></li>
-      <li><a href="#app">Install as an app, and offline</a></li>
-      <li><a href="#problems">When something goes wrong</a></li>
-      <li><a href="#privacy">Your data</a></li>
-    </ul>
+  <h1>Help</h1>
+  <nav class="tabs" aria-label="Help">
+    <a href="#guide" aria-current="true">Guide</a>
+    <a href="#manual">Manual</a>
   </nav>
 
-  <section id="file">
-    <h2>Your first edit, step by step</h2>
-    <p>Menu names on the charger are from the DX8 manual.</p>
-    <h3>1. Back up the charger</h3>
-    <p>Open <strong>System Menu &rarr; Save &amp; Load Config &rarr; Save Configuration to SD card</strong>. Copy the <code>.bak</code> file to your computer (on a DX8 it is in <code>Junsi\DX8\System</code> on the card) and keep a second copy somewhere safe.</p>
-    <h3>2. Open it in the editor</h3>
-    <p>Press <strong><a href="./manage.html">%MANAGE%</a></strong> at the top of any page. Then press <strong>Choose a .bak file</strong>, or drop the file on the page. To look around without one, press <strong>Demo with a DX8 file</strong>. It cannot be saved as a <code>.bak</code>.</p>
-    <img src="./img/editor-start.png" width="1280" height="800" alt="The start view of the editor with buttons to choose a file or connect over USB">
-    <h3>3. Change a memory</h3>
-    <p>Pick a memory and change it. <strong>New memory</strong> copies a built-in one or one of yours. Drag memories to change their order.</p>
-    <img src="./img/editor-memory.png" width="1280" height="800" alt="The list of memories and the settings of one of them">
-    <h3>4. Review and save</h3>
-    <p>Press <strong>Review and save</strong>, check every change in the list, and download the new file. Your original is not changed.</p>
-    <h3>5. Restore and check</h3>
-    <p>Copy the new file to the SD card, then choose <strong>Load Configuration from SD card</strong> on the charger. Check the changed memories on the charger before you connect a battery.</p>
-    <p>Everything else, such as export, import, converting, closing the file (or disconnecting over USB), the light or dark theme, is under <strong>Menu</strong> at the top right.</p>
-    <p>Loading a file replaces all of the charger&rsquo;s memories and settings, except its calibration. Make a fresh backup before you edit, so that you do not lose changes made on the charger since the last one.</p>
-    <p>On a DX8, DX12, DX6 or S6 file, the <strong>Charger setup</strong> tab changes temperature, fans, power limits, sounds, screen and other settings. <strong>Export JSON</strong> saves your settings in a readable file, and <strong>Import JSON</strong> applies such a file to an open backup.</p>
-  </section>
+  <div id="guide" class="help-tab">
+    <p>A first edit step by step, then help with everything else.</p>
+    <p class="care">This is an unofficial tool in beta. Keep your original backup, and check battery type, cells, voltages and currents on the charger&rsquo;s screen before you connect a battery. Wrong values can cause a fire.</p>
+    <nav aria-label="On the Guide tab">
+      <ul>
+        <li><a href="#file">Your first edit, step by step</a></li>
+        <li><a href="#chargers">Which chargers and browsers work</a></li>
+        <li><a href="#convert">Move memories to another charger</a></li>
+        <li><a href="#usb">Connect over USB</a></li>
+        <li><a href="#network">Connect over your network</a></li>
+        <li><a href="#bluetooth">Connect over Bluetooth</a></li>
+        <li><a href="#live">Live values, Start and Stop</a></li>
+        <li><a href="#alerts">Alerts</a></li>
+        <li><a href="#app">Install as an app, and offline</a></li>
+        <li><a href="#problems">When something goes wrong</a></li>
+        <li><a href="#privacy">Your data</a></li>
+      </ul>
+    </nav>
 
-  <section id="chargers">
-    <h2>Which chargers and browsers work</h2>
-    <table>
-      <thead><tr><th scope="col">Charger</th><th scope="col">Backup file</th><th scope="col">USB</th></tr></thead>
-      <tbody>
-        <tr><th scope="row">DX8, DX12</th><td>Edit</td><td>Read and write with firmware 1.19, read only with other firmware</td></tr>
-        <tr><th scope="row">DX6</th><td>Under testing</td><td>Read only, under testing</td></tr>
-        <tr><th scope="row">406 Duo, 4010 Duo</th><td>Under testing</td><td>Not yet</td></tr>
-        <tr><th scope="row">S6</th><td>Under testing</td><td>Not yet</td></tr>
-      </tbody>
-    </table>
-    <p>Under testing means that no edited file has been restored on that charger yet. No DX6 backup has been seen at all, and no DX6 has been connected over USB. A file from a charger or firmware the editor does not know opens view only. For a model it does not know, the page shows a number: report it to the team, with a <code>.bak</code> file, to add support.</p>
-    <p>On a DX12, a memory whose <strong>Channel mode</strong> is Synchronous takes a charge and discharge current of up to 50 A, otherwise 30 A. Changing the mode back lowers a higher current to 30 A. A current above 30 A has not been tried on a DX12, from a file or over USB. Check it on the charger before you connect a battery.</p>
-    <p>On a DX12 the regenerative discharge voltage limit goes from 2 to 50 V. The DX12 manual (V1.0.3) gives 36.5 V as the maximum, and a value above that has not been tried on a DX12, from a file or over USB. Check it on the charger before you discharge.</p>
-    <p>Backup files work in any current browser. USB needs Chrome or Edge on a computer. It has not been tried on a phone, and it does not work on an iPhone. Without a cable, an ESP32 bridge can connect you <a href="#network">over your network</a> or <a href="#bluetooth">over Bluetooth</a>.</p>
-    <p>The <strong>Beta</strong> button in the editor lists what has been tried on a real charger.</p>
-  </section>
+    <section id="file">
+      <h2>Your first edit, step by step</h2>
+      <p>Menu names on the charger are from the DX8 manual.</p>
+      <h3>1. Back up the charger</h3>
+      <p>Open <strong>System Menu &rarr; Save &amp; Load Config &rarr; Save Configuration to SD card</strong>. Copy the <code>.bak</code> file to your computer (on a DX8 it is in <code>Junsi\DX8\System</code> on the card) and keep a second copy somewhere safe.</p>
+      <h3>2. Open it in the editor</h3>
+      <p>Press <strong><a href="./manage.html">%MANAGE%</a></strong> at the top of any page. Then press <strong>Choose a .bak file</strong>, or drop the file on the page. To look around without one, press <strong>Demo with a DX8 file</strong>. It cannot be saved as a <code>.bak</code>.</p>
+      <img src="./img/editor-start.png" width="1280" height="800" alt="The start view of the editor with buttons to choose a file or connect over USB">
+      <h3>3. Change a memory</h3>
+      <p>Pick a memory and change it. <strong>New memory</strong> copies a built-in one or one of yours. Drag memories to change their order.</p>
+      <img src="./img/editor-memory.png" width="1280" height="800" alt="The list of memories and the settings of one of them">
+      <h3>4. Review and save</h3>
+      <p>Press <strong>Review and save</strong>, check every change in the list, and download the new file. Your original is not changed.</p>
+      <h3>5. Restore and check</h3>
+      <p>Copy the new file to the SD card, then choose <strong>Load Configuration from SD card</strong> on the charger. Check the changed memories on the charger before you connect a battery.</p>
+      <p>Everything else, such as export, import, converting, closing the file (or disconnecting over USB), the light or dark theme, is under <strong>Menu</strong> at the top right.</p>
+      <p>Loading a file replaces all of the charger&rsquo;s memories and settings, except its calibration. Make a fresh backup before you edit, so that you do not lose changes made on the charger since the last one.</p>
+      <p>On a DX8, DX12, DX6 or S6 file, the <strong>Charger setup</strong> tab changes temperature, fans, power limits, sounds, screen and other settings. <strong>Export JSON</strong> saves your settings in a readable file, and <strong>Import JSON</strong> applies such a file to an open backup.</p>
+    </section>
 
-  <section id="convert">
-    <h2>Move memories to another charger</h2>
-    <ol>
-      <li>Make a backup on both chargers.</li>
-      <li>Open the backup you want to copy from.</li>
-      <li>Under <strong>Convert to</strong>, pick the other charger, then open its backup.</li>
-      <li>Choose the memories and add them. Ones that the other charger cannot take are marked with the reason.</li>
-      <li>Press <strong>Review and save</strong>, restore the new file to the other charger, and check the added memories there.</li>
-    </ol>
-    <p>The memories are added to the other charger&rsquo;s own backup. Its settings and existing memories stay as they are.</p>
-  </section>
+    <section id="chargers">
+      <h2>Which chargers and browsers work</h2>
+      <table>
+        <thead><tr><th scope="col">Charger</th><th scope="col">Backup file</th><th scope="col">USB</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">DX8, DX12</th><td>Edit</td><td>Read and write with firmware 1.19, read only with other firmware</td></tr>
+          <tr><th scope="row">DX6</th><td>Under testing</td><td>Read only, under testing</td></tr>
+          <tr><th scope="row">406 Duo, 4010 Duo</th><td>Under testing</td><td>Not yet</td></tr>
+          <tr><th scope="row">S6</th><td>Under testing</td><td>Not yet</td></tr>
+        </tbody>
+      </table>
+      <p>Under testing means that no edited file has been restored on that charger yet. No DX6 backup has been seen at all, and no DX6 has been connected over USB. A file from a charger or firmware the editor does not know opens view only. For a model it does not know, the page shows a number: report it to the team, with a <code>.bak</code> file, to add support.</p>
+      <p>On a DX12, a memory whose <strong>Channel mode</strong> is Synchronous takes a charge and discharge current of up to 50 A, otherwise 30 A. Changing the mode back lowers a higher current to 30 A. A current above 30 A has not been tried on a DX12, from a file or over USB. Check it on the charger before you connect a battery.</p>
+      <p>On a DX12 the regenerative discharge voltage limit goes from 2 to 50 V. The DX12 manual (V1.0.3) gives 36.5 V as the maximum, and a value above that has not been tried on a DX12, from a file or over USB. Check it on the charger before you discharge.</p>
+      <p>Backup files work in any current browser. USB needs Chrome or Edge on a computer. It has not been tried on a phone, and it does not work on an iPhone. Without a cable, an ESP32 bridge can connect you <a href="#network">over your network</a> or <a href="#bluetooth">over Bluetooth</a>.</p>
+      <p>The <strong>Beta</strong> button in the editor lists what has been tried on a real charger.</p>
+    </section>
 
-  <section id="usb">
-    <h2>Connect over USB (DX8 and DX12)</h2>
-    <ol>
-      <li>Connect the charger to the computer with a USB cable that carries data, and power the charger.</li>
-      <li>Under <strong>Live from the charger</strong>, pick <strong>USB</strong>.</li>
-      <li>Press <strong>Connect to a USB charger</strong> and pick the charger in the browser&rsquo;s list.</li>
-      <li>You see the live values. Nothing on the charger is changed.</li>
-      <li>Press <strong>Read the memories</strong> to edit them. Leave the charger&rsquo;s screen and buttons alone until this is done. It can be done while a channel runs on a DX8 or DX12 with firmware 1.19, although on a DX12 that has not been tried.</li>
-    </ol>
-    <p>To change something, edit it and press <strong>Review and write</strong>. Both channels must be ready. The page offers a backup first, then reads back what it wrote. <strong>Undo last write</strong> works until you close the page. You can add, edit, move and delete your own memories. Built-in memories cannot be changed over USB.</p>
-    <p>The editor stays blank when another site shows it inside its own page. Open it in its own tab.</p>
-    <p><strong>Save USB backup</strong> stores what was read. It opens in the editor again, but it is not a <code>.bak</code> and cannot be restored yet. To have something you can restore, also make a backup to the SD card.</p>
-  </section>
+    <section id="convert">
+      <h2>Move memories to another charger</h2>
+      <ol>
+        <li>Make a backup on both chargers.</li>
+        <li>Open the backup you want to copy from.</li>
+        <li>Under <strong>Convert to</strong>, pick the other charger, then open its backup.</li>
+        <li>Choose the memories and add them. Ones that the other charger cannot take are marked with the reason.</li>
+        <li>Press <strong>Review and save</strong>, restore the new file to the other charger, and check the added memories there.</li>
+      </ol>
+      <p>The memories are added to the other charger&rsquo;s own backup. Its settings and existing memories stay as they are.</p>
+    </section>
 
-  <section id="network">
-    <h2>Connect over your network (ESP32 bridge)</h2>
-    <p>With an <a href="./bridge.html#esp32">ESP32 bridge</a> on the charger&rsquo;s USB port, the editor can use the charger without a cable to your computer. Everything that works over USB works this way too: live values, Start and Stop, reading and writing memories and the charger setup. It needs bridge firmware 0.4 and has not been tried on a board yet.</p>
-    <ol>
-      <li>Open the bridge&rsquo;s setup page, switch on <strong>Let the website use the charger over your network</strong>, and save. It is off at first.</li>
-      <li>In the editor, under <strong>Live from the charger</strong>, pick <strong>Network</strong> and give the bridge&rsquo;s IP address, user <code>admin</code> and the password of the setup page.</li>
-      <li>Press <strong>Connect over network</strong>. The browser asks once whether this site may reach devices on your network: allow it.</li>
-    </ol>
-    <p>It needs Chrome or Edge, on the same network as the bridge. Firefox and Safari do not allow it. One browser is connected at a time: a new sign-in takes over.</p>
-    <p>The bridge goes on publishing to MQTT. While you write to the charger it waits a few seconds, and it refuses MQTT commands meanwhile.</p>
-    <p class="care">The network is not encrypted, so use a password that you use nowhere else, and keep the bridge off networks you do not trust. Never forward its port to the internet. If Wi-Fi drops while a channel runs, the page cannot stop it: the charger goes on by its own settings. Stay at the charger.</p>
-  </section>
+    <section id="usb">
+      <h2>Connect over USB (DX8 and DX12)</h2>
+      <ol>
+        <li>Connect the charger to the computer with a USB cable that carries data, and power the charger.</li>
+        <li>Under <strong>Live from the charger</strong>, pick <strong>USB</strong>.</li>
+        <li>Press <strong>Connect to a USB charger</strong> and pick the charger in the browser&rsquo;s list.</li>
+        <li>You see the live values. Nothing on the charger is changed.</li>
+        <li>Press <strong>Read the memories</strong> to edit them. Leave the charger&rsquo;s screen and buttons alone until this is done. It can be done while a channel runs on a DX8 or DX12 with firmware 1.19, although on a DX12 that has not been tried.</li>
+      </ol>
+      <p>To change something, edit it and press <strong>Review and write</strong>. Both channels must be ready. The page offers a backup first, then reads back what it wrote. <strong>Undo last write</strong> works until you close the page. You can add, edit, move and delete your own memories. Built-in memories cannot be changed over USB.</p>
+      <p>The editor stays blank when another site shows it inside its own page. Open it in its own tab.</p>
+      <p><strong>Save USB backup</strong> stores what was read. It opens in the editor again, but it is not a <code>.bak</code> and cannot be restored yet. To have something you can restore, also make a backup to the SD card.</p>
+    </section>
 
-  <section id="bluetooth">
-    <h2>Connect over Bluetooth (ESP32 bridge)</h2>
-    <p>The same as over your network, but with no network at all, such as at the flying field. It is experimental and needs bridge firmware 0.6.1 or newer.</p>
-    <ol>
-      <li>Once, at home: open the bridge&rsquo;s setup page, open <strong>Bluetooth</strong>, switch on <strong>Let the website use the charger over Bluetooth</strong> (website control over network is not needed), give a PIN of six digits and, if you like, a Bluetooth name for the browser&rsquo;s list, save, and restart the bridge. It is off at first.</li>
-      <li>Also once, with a connection: open the editor on the phone or computer you will take with you, and <a href="#app">install it as an app</a> if you like. It then opens without internet.</li>
-      <li>Near the bridge, under <strong>Live from the charger</strong>, pick <strong>Bluetooth</strong>, give the password of the setup page and press <strong>Connect over Bluetooth</strong>. Pick the bridge in the browser&rsquo;s list.</li>
-      <li>The first time, the device asks for the PIN.</li>
-    </ol>
-    <p>Look for the bridge in the list the editor opens, not in the device&rsquo;s Bluetooth settings. If it is not there, check that the setup page shows <strong>Bluetooth: visible as</strong> and a name, and that the browser may use Bluetooth (on Android it may also need location switched on).</p>
-    <p>It needs Chrome or Edge on Android, Windows, macOS or ChromeOS. It does not work on an iPhone or iPad. One browser is connected at a time, over Bluetooth or the network: a new sign-in takes over.</p>
-    <p>After three pairings in a row without success, the bridge is not to be found for a while, longer each time. Restarting it ends the wait. If pairing fails, the setup page says how under <strong>Last pairing</strong>. After a new PIN, remove the bridge from your device&rsquo;s Bluetooth settings and connect again.</p>
-    <p class="care">Choose a PIN and a password that are not easy to guess. If Bluetooth drops while a channel runs, for instance because you walk away, the page cannot stop it: the charger goes on by its own settings. Stay at the charger.</p>
-  </section>
+    <section id="network">
+      <h2>Connect over your network (ESP32 bridge)</h2>
+      <p>With an <a href="./bridge.html#esp32">ESP32 bridge</a> on the charger&rsquo;s USB port, the editor can use the charger without a cable to your computer. Everything that works over USB works this way too: live values, Start and Stop, reading and writing memories and the charger setup. It needs bridge firmware 0.4 and has not been tried on a board yet.</p>
+      <ol>
+        <li>Open the bridge&rsquo;s setup page, switch on <strong>Let the website use the charger over your network</strong>, and save. It is off at first.</li>
+        <li>In the editor, under <strong>Live from the charger</strong>, pick <strong>Network</strong> and give the bridge&rsquo;s IP address, user <code>admin</code> and the password of the setup page.</li>
+        <li>Press <strong>Connect over network</strong>. The browser asks once whether this site may reach devices on your network: allow it.</li>
+      </ol>
+      <p>It needs Chrome or Edge, on the same network as the bridge. Firefox and Safari do not allow it. One browser is connected at a time: a new sign-in takes over.</p>
+      <p>The bridge goes on publishing to MQTT. While you write to the charger it waits a few seconds, and it refuses MQTT commands meanwhile.</p>
+      <p class="care">The network is not encrypted, so use a password that you use nowhere else, and keep the bridge off networks you do not trust. Never forward its port to the internet. If Wi-Fi drops while a channel runs, the page cannot stop it: the charger goes on by its own settings. Stay at the charger.</p>
+    </section>
 
-  <section id="live">
-    <h2>Live values, Start and Stop (firmware 1.19)</h2>
-    <p>The <strong>Live</strong> tab shows both channels about once a second. It can:</p>
+    <section id="bluetooth">
+      <h2>Connect over Bluetooth (ESP32 bridge)</h2>
+      <p>The same as over your network, but with no network at all, such as at the flying field. It is experimental and needs bridge firmware 0.6.1 or newer.</p>
+      <ol>
+        <li>Once, at home: open the bridge&rsquo;s setup page, open <strong>Bluetooth</strong>, switch on <strong>Let the website use the charger over Bluetooth</strong> (website control over network is not needed), give a PIN of six digits and, if you like, a Bluetooth name for the browser&rsquo;s list, save, and restart the bridge. It is off at first.</li>
+        <li>Also once, with a connection: open the editor on the phone or computer you will take with you, and <a href="#app">install it as an app</a> if you like. It then opens without internet.</li>
+        <li>Near the bridge, under <strong>Live from the charger</strong>, pick <strong>Bluetooth</strong>, give the password of the setup page and press <strong>Connect over Bluetooth</strong>. Pick the bridge in the browser&rsquo;s list.</li>
+        <li>The first time, the device asks for the PIN.</li>
+      </ol>
+      <p>Look for the bridge in the list the editor opens, not in the device&rsquo;s Bluetooth settings. If it is not there, check that the setup page shows <strong>Bluetooth: visible as</strong> and a name, and that the browser may use Bluetooth (on Android it may also need location switched on).</p>
+      <p>It needs Chrome or Edge on Android, Windows, macOS or ChromeOS. It does not work on an iPhone or iPad. One browser is connected at a time, over Bluetooth or the network: a new sign-in takes over.</p>
+      <p>After three pairings in a row without success, the bridge is not to be found for a while, longer each time. Restarting it ends the wait. If pairing fails, the setup page says how under <strong>Last pairing</strong>. After a new PIN, remove the bridge from your device&rsquo;s Bluetooth settings and connect again.</p>
+      <p class="care">Choose a PIN and a password that are not easy to guess. If Bluetooth drops while a channel runs, for instance because you walk away, the page cannot stop it: the charger goes on by its own settings. Stay at the charger.</p>
+    </section>
+
+    <section id="live">
+      <h2>Live values, Start and Stop (firmware 1.19)</h2>
+      <p>The <strong>Live</strong> tab shows both channels about once a second. It can:</p>
+      <ul>
+        <li><strong>Start</strong> a charge, storage or discharge with a lithium memory. Read the memories first. The memory needs a fixed number of cells that fits the measured voltage. With Cells on Auto, connect a balance lead: the page counts the cells from it, checks that they add up to the measured voltage and asks you to confirm the number.</li>
+        <li>While current flows, show what limits it, as on the charger&rsquo;s screen, such as <em>O.CC</em> (holding the output current), <em>B.CV</em> (holding the cell voltage) or <em>C.CP</em> (at the charger&rsquo;s power limit). A status or limit that the page does not know shows as a number. Please report it with what the screen says, also when a name differs from the screen; the USB debug log records each number.</li>
+        <li>When a program ends with an error, show the message from the DX8 manual with the charger&rsquo;s code. Check the charger&rsquo;s screen: only the low-battery-voltage message has been compared with a charger.</li>
+        <li><strong>Stop</strong> a channel. <strong>Clear results</strong> then makes it ready again.</li>
+        <li>Answer a question that the charger asks. Read the question on the charger&rsquo;s screen if the page only shows its number.</li>
+      </ul>
+      <p>With a balance lead, a table lists the voltage and resistance of each cell. A filled dot means that the charger reports the cell as balancing right now. This matched the screen of a DX12 with a 3S LiPo.</p>
+      <p>While a channel charges or discharges, the tab draws graphs of its voltage, current, capacity and, with a balance lead, the difference between the cells. They start when this page first reads the run, so parts of a run before you connected are missing. After a dropped connection, connect again and the graph goes on, with a gap. The <strong>Live graph</strong> box on each channel shows or hides its graph, also during a run; a hidden graph goes on being recorded. <strong>Cell details</strong>, below the graph, opens one chart with the cells added on top of each other. Below it, a row of dots for each cell shows one dot a minute, large where the charger reported the cell as balancing. <strong>Save as CSV</strong> keeps the values: they are lost when you close or reload the page, and the next run on a channel replaces them. Logs that the charger saved to its SD card cannot be opened here yet.</p>
+      <p><strong>Change amps (being tried, not on the normal page yet).</strong> With <code>?amps</code> at the end of the address, a running channel shows a box to change its limits:</p>
+      <ul>
+        <li>A charge or storage: the current.</li>
+        <li>A discharge: the current and the voltage it ends at.</li>
+        <li>The channel that takes a regenerative discharge of the other one: the current and the voltage limit.</li>
+      </ul>
+      <p>Read the memories first. For a run that you did not start from this page, choose what is running and with which memory, as the charger does not tell. The memory&rsquo;s values are the limits: no more current than saved there, a discharge no lower than its voltage, a regenerative output no higher than its voltage limit. Nothing is changed unless the charger reports the values that the page expects, so a wrong choice, or a value that you already changed on the charger, is refused. This has not been tried on a charger, so start by lowering the current and stay at the charger.</p>
+      <p class="care">Stay at the charger and never leave a battery unattended. Stop on this page works only while it is connected, by cable, over the network or over Bluetooth, so be ready to use the charger&rsquo;s own button.</p>
+      <p>Starting and stopping has been tried with 1S LiPo batteries only, not with larger packs or a balance lead.</p>
+    </section>
+
+    <section id="alerts">
+      <h2>Alerts</h2>
+      <p>Under <strong>Live values</strong>, switch on <strong>Alert me on this device</strong> and allow notifications. You then get a sound, a vibration where the device has it, and a notification when:</p>
+      <ul>
+        <li>a program comes to its end by itself,</li>
+        <li>the charger stops a program with an error,</li>
+        <li>the connection is lost, over USB, your network or Bluetooth. Disconnecting yourself gives no alert.</li>
+      </ul>
+      <p>Switching it on shows a first alert, so you know what your device lets through. A silent or do-not-disturb setting of the device can hide the sound or the notification. <strong>Keep the screen on</strong> holds the screen while a charger is connected.</p>
+      <p class="care">Alerts need this page open and on screen. With the screen off or another app in front, the device may pause the page, and an alert then comes late or not at all. Once the page is closed there are none. Do not rely on them to keep a charge safe. Alerts have not been tried on a phone or with a real charge yet. The end of a program was seen on a DX8 after a storage; other programs and the DX12 may not report it the same way.</p>
+      <p>For alerts with the page closed, the <a href="./bridge.html">ESP32 bridge</a> can publish over Wi-Fi to your own MQTT server, for a service such as a Telegram bot to watch.</p>
+    </section>
+
+    <section id="problems">
+      <h2>When something goes wrong</h2>
+      <dl>
+        <dt>The file opens view only</dt>
+        <dd>The editor does not know the charger or firmware it came from. Nothing can be changed, so the file is safe.</dd>
+        <dt>Review and save stays grey</dt>
+        <dd>Nothing has changed yet, or the file is view only or the built-in DX8 defaults.</dd>
+        <dt>Connect is grey, or the charger is not in the list</dt>
+        <dd>Use Chrome or Edge on a computer. Try another cable and USB port, and close other programs that talk to the charger.</dd>
+        <dt>The connection drops</dt>
+        <dd>A channel may still be running, so check the charger. Then connect again. When you report it, save the <strong>USB debug log</strong> at the bottom of the page and attach it, and say what was plugged in. Save it before you reload the page.</dd>
+        <dt>The charger&rsquo;s screen stops responding during USB use</dt>
+        <dd>Unplug the USB cable. If it stays stuck, disconnect the batteries and switch the charger off and on.</dd>
+        <dt>The page says a memory may be damaged</dt>
+        <dd>Do not use that memory until you have checked it on the charger. Use <strong>Put the old version back</strong> if the page offers it.</dd>
+        <dt>A restored value is wrong on the charger</dt>
+        <dd>Do not connect a battery. Load your original backup again, and report it.</dd>
+      </dl>
+      <p><a href="https://github.com/k8sonlab/configmycharger/issues" target="_blank" rel="noreferrer">Report a problem or what worked</a>, with your charger model and firmware. A backup file holds a serial number and your memory names, so do not attach it to a public report.</p>
+    </section>
+
+    <section id="app">
+      <h2>Install as an app, and offline</h2>
+      <p>The site can be installed like an app, and then opens in its own window. On Android, open it in Chrome and choose <strong>&#8942; &rarr; Add to Home screen &rarr; Install</strong>. In Chrome or Edge on a computer, use the install button in the address bar or the browser&rsquo;s menu. On an iPhone or iPad, choose <strong>Share &rarr; Add to Home Screen</strong> in Safari.</p>
+      <p>After one visit with a connection, the pages and the editor also open without one, installed or not. Editing and saving backup files works offline, and so does USB where the browser supports it. A bridge on your network needs that network, but no internet, and a bridge over Bluetooth needs neither. Links to other sites, such as firmware downloads, need the internet.</p>
+      <p>With a connection you get the newest version each time you open a page. A page that is already open is never reloaded for you, so close and reopen the app to update it.</p>
+    </section>
+
+    <section id="privacy">
+      <h2>Your data</h2>
+      <p>Files are read and changed in your browser and are never uploaded. The browser stores a copy of the site&rsquo;s own pages so that they open offline; your files and memories are not part of it. Over your network or Bluetooth, the password and what is read from and written to the charger go between your browser and your own bridge, and nowhere else. The browser remembers the bridge&rsquo;s address. When you open a backup file that holds the charger&rsquo;s serial number, it is shown at the top of the page, so cover it in a screenshot you share. The serial number is not kept when you use USB.</p>
+      <p>Visits to the published page are counted with <a href="https://www.goatcounter.com/help/privacy" target="_blank" rel="noreferrer">GoatCounter</a>, without cookies. It is told which view you opened (home, guide, manual, bridge, downloads, or the editor&rsquo;s start, memories, charger setup or live view) with the charger model it shows, the charger model when you open a backup or connect a charger, and the address of the site you came from. It is told nothing else about your file or charger: no memories, settings, file names or serial number. Like any web server it also sees your IP address and browser name. The page runs no script of theirs, and its security policy lets it contact only that counting address besides its own site. If your browser blocks the counter, the editor works the same.</p>
+    </section>
+  </div>
+
+  <div id="manual" class="help-tab">
+    <p>How memories work and what each setting is, as far as this project knows. It is not the maker&rsquo;s manual: for wiring, safety and the charger&rsquo;s own screens, read the manual that came with your charger.</p>
+    <p class="care">A wrong battery type, cell count, voltage or current can cause a fire. Check them on the charger before you connect a battery, and never leave a charge unattended.</p>
+    <nav aria-label="On the Manual tab">
     <ul>
-      <li><strong>Start</strong> a charge, storage or discharge with a lithium memory. Read the memories first. The memory needs a fixed number of cells that fits the measured voltage. With Cells on Auto, connect a balance lead: the page counts the cells from it, checks that they add up to the measured voltage and asks you to confirm the number.</li>
-      <li>While current flows, show what limits it, as on the charger&rsquo;s screen, such as <em>O.CC</em> (holding the output current), <em>B.CV</em> (holding the cell voltage) or <em>C.CP</em> (at the charger&rsquo;s power limit). A status or limit that the page does not know shows as a number. Please report it with what the screen says, also when a name differs from the screen; the USB debug log records each number.</li>
-      <li>When a program ends with an error, show the message from the DX8 manual with the charger&rsquo;s code. Check the charger&rsquo;s screen: only the low-battery-voltage message has been compared with a charger.</li>
-      <li><strong>Stop</strong> a channel. <strong>Clear results</strong> then makes it ready again.</li>
-      <li>Answer a question that the charger asks. Read the question on the charger&rsquo;s screen if the page only shows its number.</li>
+      <li><a href="#memories">Memories</a></li>
+      <li><a href="#types">Battery types</a></li>
+      <li><a href="#programs">Programs</a></li>
+      <li><a href="#settings">Memory settings and limits</a></li>
+      <li><a href="#setup">Charger setup</a></li>
     </ul>
-    <p>With a balance lead, a table lists the voltage and resistance of each cell. A filled dot means that the charger reports the cell as balancing right now. This matched the screen of a DX12 with a 3S LiPo.</p>
-    <p>While a channel charges or discharges, the tab draws graphs of its voltage, current, capacity and, with a balance lead, the difference between the cells. They start when this page first reads the run, so parts of a run before you connected are missing. After a dropped connection, connect again and the graph goes on, with a gap. The <strong>Live graph</strong> box on each channel shows or hides its graph, also during a run; a hidden graph goes on being recorded. <strong>Cell details</strong>, below the graph, opens one chart with the cells added on top of each other. Below it, a row of dots for each cell shows one dot a minute, large where the charger reported the cell as balancing. <strong>Save as CSV</strong> keeps the values: they are lost when you close or reload the page, and the next run on a channel replaces them. Logs that the charger saved to its SD card cannot be opened here yet.</p>
-    <p><strong>Change amps (being tried, not on the normal page yet).</strong> With <code>?amps</code> at the end of the address, a running channel shows a box to change its limits:</p>
-    <ul>
-      <li>A charge or storage: the current.</li>
-      <li>A discharge: the current and the voltage it ends at.</li>
-      <li>The channel that takes a regenerative discharge of the other one: the current and the voltage limit.</li>
-    </ul>
-    <p>Read the memories first. For a run that you did not start from this page, choose what is running and with which memory, as the charger does not tell. The memory&rsquo;s values are the limits: no more current than saved there, a discharge no lower than its voltage, a regenerative output no higher than its voltage limit. Nothing is changed unless the charger reports the values that the page expects, so a wrong choice, or a value that you already changed on the charger, is refused. This has not been tried on a charger, so start by lowering the current and stay at the charger.</p>
-    <p class="care">Stay at the charger and never leave a battery unattended. Stop on this page works only while it is connected, by cable, over the network or over Bluetooth, so be ready to use the charger&rsquo;s own button.</p>
-    <p>Starting and stopping has been tried with 1S LiPo batteries only, not with larger packs or a balance lead.</p>
-  </section>
+    </nav>
 
-  <section id="alerts">
-    <h2>Alerts</h2>
-    <p>Under <strong>Live values</strong>, switch on <strong>Alert me on this device</strong> and allow notifications. You then get a sound, a vibration where the device has it, and a notification when:</p>
-    <ul>
-      <li>a program comes to its end by itself,</li>
-      <li>the charger stops a program with an error,</li>
-      <li>the connection is lost, over USB, your network or Bluetooth. Disconnecting yourself gives no alert.</li>
-    </ul>
-    <p>Switching it on shows a first alert, so you know what your device lets through. A silent or do-not-disturb setting of the device can hide the sound or the notification. <strong>Keep the screen on</strong> holds the screen while a charger is connected.</p>
-    <p class="care">Alerts need this page open and on screen. With the screen off or another app in front, the device may pause the page, and an alert then comes late or not at all. Once the page is closed there are none. Do not rely on them to keep a charge safe. Alerts have not been tried on a phone or with a real charge yet. The end of a program was seen on a DX8 after a storage; other programs and the DX12 may not report it the same way.</p>
-    <p>For alerts with the page closed, the <a href="./bridge.html">ESP32 bridge</a> can publish over Wi-Fi to your own MQTT server, for a service such as a Telegram bot to watch.</p>
-  </section>
+    <section id="memories">
+      <h2>Memories</h2>
+      <p>A memory is a saved set of settings for one battery or pack: its type, number of cells, capacity, currents and voltages. The charger has built-in memories, one for each type, and you make your own from them. Name one after the pack it is for, and pick it on the charger before you start.</p>
+    </section>
 
-  <section id="problems">
-    <h2>When something goes wrong</h2>
-    <dl>
-      <dt>The file opens view only</dt>
-      <dd>The editor does not know the charger or firmware it came from. Nothing can be changed, so the file is safe.</dd>
-      <dt>Review and save stays grey</dt>
-      <dd>Nothing has changed yet, or the file is view only or the built-in DX8 defaults.</dd>
-      <dt>Connect is grey, or the charger is not in the list</dt>
-      <dd>Use Chrome or Edge on a computer. Try another cable and USB port, and close other programs that talk to the charger.</dd>
-      <dt>The connection drops</dt>
-      <dd>A channel may still be running, so check the charger. Then connect again. When you report it, save the <strong>USB debug log</strong> at the bottom of the page and attach it, and say what was plugged in. Save it before you reload the page.</dd>
-      <dt>The charger&rsquo;s screen stops responding during USB use</dt>
-      <dd>Unplug the USB cable. If it stays stuck, disconnect the batteries and switch the charger off and on.</dd>
-      <dt>The page says a memory may be damaged</dt>
-      <dd>Do not use that memory until you have checked it on the charger. Use <strong>Put the old version back</strong> if the page offers it.</dd>
-      <dt>A restored value is wrong on the charger</dt>
-      <dd>Do not connect a battery. Load your original backup again, and report it.</dd>
-    </dl>
-    <p><a href="https://github.com/k8sonlab/configmycharger/issues" target="_blank" rel="noreferrer">Report a problem or what worked</a>, with your charger model and firmware. A backup file holds a serial number and your memory names, so do not attach it to a public report.</p>
-  </section>
+    <section id="types">
+      <h2>Battery types</h2>
+      <dl>
+        <dt>LiPo, LiIo, LiFe, LiHV, LTO</dt><dd>Lithium packs. They differ in their full, storage and empty voltages, so the type must match the pack. Use the balance lead.</dd>
+        <dt>NiZn</dt><dd>Charged to a voltage like lithium, with balancing, but has no storage program.</dd>
+        <dt>NiMH, NiCd</dt><dd>Nickel packs, charged by current until the charger sees the pack is full. The discharge voltage is for the whole pack.</dd>
+        <dt>Pb</dt><dd>Lead-acid batteries.</dd>
+        <dt>Power</dt><dd>Not a battery: the charger works as an adjustable power supply.</dd>
+      </dl>
+    </section>
 
-  <section id="app">
-    <h2>Install as an app, and offline</h2>
-    <p>The site can be installed like an app, and then opens in its own window. On Android, open it in Chrome and choose <strong>&#8942; &rarr; Add to Home screen &rarr; Install</strong>. In Chrome or Edge on a computer, use the install button in the address bar or the browser&rsquo;s menu. On an iPhone or iPad, choose <strong>Share &rarr; Add to Home Screen</strong> in Safari.</p>
-    <p>After one visit with a connection, the pages and the editor also open without one, installed or not. Editing and saving backup files works offline, and so does USB where the browser supports it. A bridge on your network needs that network, but no internet, and a bridge over Bluetooth needs neither. Links to other sites, such as firmware downloads, need the internet.</p>
-    <p>With a connection you get the newest version each time you open a page. A page that is already open is never reloaded for you, so close and reopen the app to update it.</p>
-  </section>
+    <section id="programs">
+      <h2>Programs</h2>
+      <dl>
+        <dt>Charge</dt><dd>Fills the pack with the charge current, then, for types charged to a voltage, holds that voltage until the current has fallen.</dd>
+        <dt>Storage</dt><dd>Charges or discharges a lithium pack to the voltage at which it keeps best when unused.</dd>
+        <dt>Discharge</dt><dd>Drains the pack down to the discharge voltage.</dd>
+        <dt>Cycle</dt><dd>Charges and discharges in turn, to measure a pack.</dd>
+        <dt>Balance only</dt><dd>Evens out the cells without charging.</dd>
+      </dl>
+    </section>
 
-  <section id="privacy">
-    <h2>Your data</h2>
-    <p>Files are read and changed in your browser and are never uploaded. The browser stores a copy of the site&rsquo;s own pages so that they open offline; your files and memories are not part of it. Over your network or Bluetooth, the password and what is read from and written to the charger go between your browser and your own bridge, and nowhere else. The browser remembers the bridge&rsquo;s address. When you open a backup file that holds the charger&rsquo;s serial number, it is shown at the top of the page, so cover it in a screenshot you share. The serial number is not kept when you use USB.</p>
-    <p>Visits to the published page are counted with <a href="https://www.goatcounter.com/help/privacy" target="_blank" rel="noreferrer">GoatCounter</a>, without cookies. It is told which view you opened (home, guide, manual, bridge, downloads, or the editor&rsquo;s start, memories, charger setup or live view) with the charger model it shows, the charger model when you open a backup or connect a charger, and the address of the site you came from. It is told nothing else about your file or charger: no memories, settings, file names or serial number. Like any web server it also sees your IP address and browser name. The page runs no script of theirs, and its security policy lets it contact only that counting address besides its own site. If your browser blocks the counter, the editor works the same.</p>
-  </section>
+    <section id="settings">
+      <h2>Memory settings and limits</h2>
+      <p>Pick your charger and a battery type to see the settings it has and the range the editor accepts for each.</p>
+      <div class="picks">
+        <label>Charger <select id="charger"></select></label>
+        <label>Battery type <select id="battery"></select></label>
+      </div>
+      <div id="reference" class="lists" aria-live="polite"><noscript>The lists need JavaScript.</noscript></div>
+    </section>
+
+    <section id="setup">
+      <h2>Charger setup</h2>
+      <p>Settings for the whole charger, the same for every battery type.</p>
+      <div class="picks">
+        <label>Charger <select id="setup-charger"></select></label>
+      </div>
+      <div id="setup-reference" class="lists" aria-live="polite"><noscript>The lists need JavaScript.</noscript></div>
+    </section>
+  </div>
 </main>
 %FOOTER%
 <script type="module" src="./help.ts"></script>

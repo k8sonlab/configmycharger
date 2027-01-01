@@ -269,6 +269,13 @@ a.button { text-decoration: none; }
 .help dd { margin: 0 0 .5rem; }
 .help code { overflow-wrap: anywhere; }
 .help .care { padding: .6rem .8rem; border-radius: 6px; background: var(--changed-bg); color: var(--changed); font-weight: 600; }
+.help .tabs a { flex: 1; max-width: 12rem; padding: .6rem 1rem; border-bottom: 3px solid transparent; color: var(--soft); font-weight: 600; text-align: center; text-decoration: none; }
+.help .tabs a:focus-visible { outline-offset: -3px; }
+.help .tabs a[aria-current] { color: var(--ink); border-bottom-color: var(--accent); }
+/* One tab at a time: the Manual when the address names it or a section in it, otherwise the Guide. */
+.help-tab { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.4rem; scroll-margin-top: 20rem; }
+.help #manual, .help:has(#manual:target, #manual :target) #guide { display: none; }
+.help:has(#manual:target, #manual :target) #manual { display: grid; }
 
 @media (max-width: 860px) {
   .top .actions { gap: .35rem; }

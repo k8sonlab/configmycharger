@@ -1,4 +1,4 @@
-// The Manual page's lists: a charger and a battery type for memory settings, a charger alone for its setup.
+// The Manual tab's lists: a charger and a battery type for memory settings, a charger alone for its setup.
 
 import { CHARGERS } from '../src/core/chargers.ts';
 import { reference, setupReference } from './reference.ts';

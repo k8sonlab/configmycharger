@@ -5,11 +5,11 @@ import { fileURLToPath } from 'node:url';
 import { SITE, end, startBrowser, stopBrowser, visit } from './harness.ts';
 
 /** Old addresses, which only send visitors on. */
-const MOVED = ['editor.html', 'icharger2mqtt.html'];
+const MOVED = ['editor.html', 'icharger2mqtt.html', 'manual.html'];
 
 /** Every page of web/, so that a new one is checked without being listed here. */
 const PAGES = readdirSync(new URL('../web', import.meta.url)).filter((f) => f.endsWith('.html') && !MOVED.includes(f)).sort();
-const WITH_SITE_HEADER = ['index.html', 'help.html', 'manual.html', 'bridge.html', 'downloads.html'];
+const WITH_SITE_HEADER = ['index.html', 'help.html', 'bridge.html', 'downloads.html'];
 
 before(startBrowser);
 after(stopBrowser);
@@ -95,7 +95,7 @@ describe('every page', () => {
 
   test('the manual lists the settings of the chosen charger and battery type', async () => {
     const v = await visit();
-    await v.page.goto(`${SITE}/manual.html`);
+    await v.page.goto(`${SITE}/help.html#settings`);
     const shown = () => v.page.locator('#reference').innerText();
     assert.match(await shown(), /LiPo on the DX8[\s\S]*Channel mode/);
     await v.page.selectOption('#battery', 'NiMH');
@@ -172,6 +172,47 @@ describe('the old address of the Bridge page', () => {
   });
 });
 
+describe('the Help page', () => {
+  test('shows one tab at a time, the one with the section in the address', async () => {
+    const v = await visit({ viewport: { width: 360, height: 700 } });
+    const { page } = v;
+    const shown = async () => ({
+      guide: await page.locator('#guide').isVisible(),
+      manual: await page.locator('#manual').isVisible(),
+      tab: await page.locator('.tabs a[aria-current]').innerText(),
+    });
+    const guide = { guide: true, manual: false, tab: 'Guide' };
+    const manual = { guide: false, manual: true, tab: 'Manual' };
+
+    await page.goto(`${SITE}/help.html`);
+    assert.deepEqual(await shown(), guide);
+    await page.click('.tabs >> text=Manual');
+    assert.deepEqual(await shown(), manual);
+    assert.ok(await page.locator('.tabs').evaluate((t) => t.getBoundingClientRect().top >= 0), 'the tabs stay in view');
+    await page.goBack();
+    assert.deepEqual(await shown(), guide);
+
+    for (const [address, expected, section] of [['help.html#usb', guide, '#usb'], ['help.html#setup', manual, '#setup']] as const) {
+      await page.goto('about:blank');
+      await page.goto(`${SITE}/${address}`);
+      assert.deepEqual(await shown(), expected, address);
+      await page.waitForFunction((id) => Math.abs(document.querySelector(id)!.getBoundingClientRect().top) < 100, section);
+    }
+    await end(v);
+  });
+
+  test('is where the old address of the Manual goes, at the same section', async () => {
+    const v = await visit();
+    for (const [from, to] of [['manual.html', 'help.html#manual'], ['manual.html#types', 'help.html#types']]) {
+      await v.page.goto('about:blank');
+      await v.page.goto(`${SITE}/${from}`);
+      await v.page.waitForURL(`${SITE}/${to}`);
+      await v.page.locator('#types').waitFor();
+    }
+    await end(v);
+  });
+});
+
 describe('visit counter', () => {
   test('counts each view once, with only its name and the site the visitor came from', async () => {
     const v = await visit();
@@ -182,7 +223,7 @@ describe('visit counter', () => {
     assert.equal(v.counted[0]!.get('r'), 'https://forum.example');
 
     v.counted.length = 0;
-    for (const name of ['', 'manual.html', 'bridge.html', 'downloads.html']) {
+    for (const name of ['', 'help.html#manual', 'bridge.html', 'downloads.html']) {
       await v.page.goto(`${SITE}/${name}`);
       await v.page.waitForLoadState('networkidle');
     }
