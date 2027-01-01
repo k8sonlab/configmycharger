@@ -27,7 +27,7 @@ Stop, start, answering a question and changing the current are on for both as we
 the program numbers, the channel selection, the run status and control status numbers, register 57 for a question, the
 current's scale and sign, and what registers 0x8005 and 0x8006 hold. The checks are the DX8's, with the model's own limits,
 and an S6 refuses channel 2. `usb.startBy` is not set for either, so only a memory whose slot is its place in the list is
-started, until `testNumbering()` has told which it is on the connected charger: one charge ordered with no battery, as was
+started, until `testNumbering()` has told which it is on the connected charger (one-channel chargers only, so not the DX6): one charge ordered with no battery, as was
 done on the DX8 and DX12 to settle theirs.
 
 This is the `usb` entry of each profile in `src/core/chargers.ts`. The start page takes its list from there. The DX12 answers

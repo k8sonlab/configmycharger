@@ -916,7 +916,7 @@ function checkPanel(index: number, slot: number, program: Program): void {
 function numberingTest(index: number, slot: number, program: Program, now: ChannelStatus): Node[] {
   const s = session!;
   const pair = numberingPair(s.original);
-  if (index !== 0 || !pair) return [el('p', { class: 'hint' }, 'Only a memory in the same slot as its place in the list can be started until that is known.')];
+  if (index !== 0 || !pair || channelsOf(s.usb!.deviceId) !== 1) return [el('p', { class: 'hint' }, 'Only a memory in the same slot as its place in the list can be started until that is known.')];
   const button = el('button', { type: 'button', id: 'test-numbering', onclick: async () => {
     const mine = connection;
     const own = mine?.channels[index];
@@ -924,6 +924,9 @@ function numberingTest(index: number, slot: number, program: Program, now: Chann
     button.disabled = true;
     own.busy = 'start';
     own.errorTold = true; // the error is the expected end
+    const stop = byId(`stop-${index + 1}`) as HTMLButtonElement;
+    stop.disabled = false; // from the first moment, as for a start
+    stop.focus();
     const say = (text: string) => { own.problem = text; const line = document.getElementById(`problem-${index + 1}`); if (line) line.textContent = text; };
     say('Testing\u2026');
     try {
