@@ -59,15 +59,14 @@ static bool both_idle(chg_charger_t *c, problems_t *p) {
 
 static void hex(json_t *j, const char *name, const uint8_t *bytes, int length) {
   json_key(j, name);
-  if (!bytes) { json_raw(j, "null"); return; }
-  json_raw(j, "\"");
-  for (int i = 0; i < length; i++) json_raw(j, "%02x", bytes[i]);
-  json_raw(j, "\"");
-}
-
-static void null_value(json_t *j, const char *name) {
-  json_key(j, name);
-  json_raw(j, "null");
+  if (!bytes) { json_text(j, "null"); return; }
+  static const char DIGIT[] = "0123456789abcdef";
+  json_char(j, '"');
+  for (int i = 0; i < length; i++) {
+    const char two[2] = { DIGIT[bytes[i] >> 4], DIGIT[bytes[i] & 15] };
+    json_put(j, two, sizeof two);
+  }
+  json_char(j, '"');
 }
 
 static int believed(int reported, int usual, problems_t *p, const char *what) {
@@ -106,7 +105,7 @@ static void memories(chg_charger_t *c, const uint8_t *list, int list_length, int
   uint16_t selected = 0xffff; // stays out of range when it cannot be read, so that nothing is selected
   if (!chg_read(c, IC_FN_HOLDING, IC_SELECT_MEMORY_ADDRESS, 1, &selected)) {
     NOTE(p, "Memories: %s", c->error);
-    null_value(j, "selected");
+    json_null(j, "selected");
   } else if (selected >= IC_MAX_MEMORIES) {
     NOTE(p, "Memories: skipped, the selected memory reads as %u", selected);
     json_int(j, "selected", selected);
@@ -152,7 +151,7 @@ static void memories(chg_charger_t *c, const uint8_t *list, int list_length, int
   if (why) NOTE(p, "Selecting the earlier memory again: %s, so the charger may now have another memory selected (before, it was slot %u)", why, selected);
 }
 
-void chg_capture(chg_charger_t *c, const char *app_version, const char *created, json_t *j) {
+int chg_capture(chg_charger_t *c, const char *app_version, const char *created, json_t *j) {
   static problems_t problems;
   problems_t *p = &problems;
   p->count = 0;
@@ -176,14 +175,14 @@ void chg_capture(chg_charger_t *c, const char *app_version, const char *created,
     have_id = have_rest = true;
   }
   if (!have_rest) NOTE(p, "Model: %s", c->error);
-  if (!have_id) null_value(j, "info");
+  if (!have_id) json_null(j, "info");
   else {
     json_open(j, "info", '{');
     json_int(j, "deviceId", id);
     const char *const names[4] = { "firmware", "hardware", "systemBytes", "memoryBytes" };
     for (int i = 0; i < 4; i++) {
       if (have_rest) json_int(j, names[i], rest[i]);
-      else null_value(j, names[i]);
+      else json_null(j, names[i]);
     }
     json_close(j, '}');
   }
@@ -194,7 +193,7 @@ void chg_capture(chg_charger_t *c, const char *app_version, const char *created,
     uint16_t regs[CHANNEL_REGISTERS];
     int got = c->failed ? 0 : read_channel(c, n, regs, p);
     ready = ready && idle(regs, got);
-    if (!got) { null_value(j, NULL); continue; }
+    if (!got) { json_null(j, NULL); continue; }
     json_open(j, NULL, '[');
     for (int i = 0; i < got; i++) json_int(j, NULL, regs[i]);
     json_close(j, ']');
@@ -215,7 +214,7 @@ void chg_capture(chg_charger_t *c, const char *app_version, const char *created,
       }
       got += count;
     }
-    if (!got) { null_value(j, NULL); continue; }
+    if (!got) { json_null(j, NULL); continue; }
     json_open(j, NULL, '[');
     for (int i = 0; i < got; i++) json_int(j, NULL, block[i]);
     json_close(j, ']');
@@ -239,7 +238,7 @@ void chg_capture(chg_charger_t *c, const char *app_version, const char *created,
     if (!c->failed) NOTE(p, "Memories: skipped, because a channel did not read as ready. Stop both channels, go to the main screen and try again");
     hex(j, "setup", setup_length ? setup : NULL, setup_length);
     hex(j, "list", list_length ? list : NULL, list_length);
-    null_value(j, "selected");
+    json_null(j, "selected");
     json_open(j, "memories", '[');
     json_close(j, ']');
   }
@@ -248,4 +247,5 @@ void chg_capture(chg_charger_t *c, const char *app_version, const char *created,
   for (int i = 0; i < p->count; i++) json_str(j, NULL, p->text[i]);
   json_close(j, ']');
   json_close(j, '}');
+  return have_id ? id : 0;
 }

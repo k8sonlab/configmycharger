@@ -103,17 +103,20 @@ static bool link_send(void *ctx, const uint8_t *report) {
   return xSemaphoreTake(sent, pdMS_TO_TICKS(SEND_TIMEOUT_MS)) == pdTRUE && out->status == USB_TRANSFER_STATUS_COMPLETED;
 }
 
+/** Ticks that last at least `ms`: pdMS_TO_TICKS() rounds down, and a wait of no ticks does not wait. */
+static TickType_t at_least(int ms) { return (TickType_t)((ms + portTICK_PERIOD_MS - 1) / portTICK_PERIOD_MS); }
+
 static bool link_receive(void *ctx, uint8_t *report, int timeout_ms) {
   // In short waits, so that an unplugged charger is not waited for.
   for (int left = timeout_ms; left > 0 && !gone; left -= 100) {
-    if (xQueueReceive(reports, report, pdMS_TO_TICKS(left < 100 ? left : 100)) == pdTRUE) return true;
+    if (xQueueReceive(reports, report, at_least(left < 100 ? left : 100)) == pdTRUE) return true;
   }
   return false;
 }
 
 static void link_drain(void *ctx) { xQueueReset(reports); }
 static uint32_t link_now(void *ctx) { return (uint32_t)(esp_timer_get_time() / 1000); }
-static void link_sleep(void *ctx, int ms) { vTaskDelay(pdMS_TO_TICKS(gone ? 10 : ms)); }
+static void link_sleep(void *ctx, int ms) { vTaskDelay(at_least(gone ? 10 : ms)); }
 
 /** The HID interface and its interrupt endpoints. */
 static bool find_endpoints(const usb_config_desc_t *config) {
