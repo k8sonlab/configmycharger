@@ -161,7 +161,7 @@ ${s6Setup()}
 
 const duoSeries = (): string => `<section id="duo">
 <h2>406 Duo and 4010 Duo</h2>
-<p>Under testing here: no edited Duo file has been restored on a charger yet. These are the settings that differ from one charger to another or are not known for the Duos. &ldquo;${UNKNOWN}&rdquo; means the setting has not been worked out for the Duos, not that the charger lacks it.</p>
+<p>Under testing here: no edited Duo file has been restored on a charger yet. The Duos have no LTO type, and the editor has no Power type for them. These are the settings that differ from one charger to another or are not known for the Duos. &ldquo;${UNKNOWN}&rdquo; means the setting has not been worked out for the Duos, not that the charger lacks it.</p>
 ${memoryLimits(DUOS)}
 </section>`;
 
