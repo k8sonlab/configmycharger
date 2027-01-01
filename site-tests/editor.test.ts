@@ -101,7 +101,7 @@ describe('backup editor', () => {
 
   test('the DX8 defaults can be tried, but not saved as a .bak', async () => {
     const v = await editor();
-    await v.page.getByRole('button', { name: 'Try it with DX8 defaults' }).click();
+    await v.page.getByRole('button', { name: 'Demo with a DX8 file' }).click();
     assert.match(await v.page.textContent('#notice') ?? '', /cannot be saved/);
     assert.equal((await names(v)).length, 10);
     await v.page.getByRole('button', { name: 'New memory' }).click();

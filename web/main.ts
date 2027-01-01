@@ -942,7 +942,7 @@ const hasDraft = () => {
 };
 const hasUnsaved = () => session !== null && (hasDraft() || session.invalid.size > 0 || !sameBytes(session.bak.bytes, session.saved));
 
-const DEFAULTS_NOTICE = 'This is a try-out with DX8 defaults, so it cannot be saved as a .bak. To make a file for your charger, open a backup from it.';
+const DEFAULTS_NOTICE = 'This is a demo with a DX8 file of default settings, so it cannot be saved as a .bak. To make a file for your charger, open a backup from it.';
 
 /** Opens the bundled DX8 defaults, to try the editor without a backup at hand. */
 function openDefaults(): void {
@@ -1082,7 +1082,7 @@ function startScreen(): HTMLElement {
         input,
         el('label', { for: 'file', class: 'button primary' }, 'Choose a .bak file'),
         el('p', { class: 'hint' }, 'or drop it anywhere on this page'),
-        el('button', { type: 'button', onclick: openDefaults }, 'Try it with DX8 defaults')),
+        el('button', { type: 'button', onclick: openDefaults }, 'Demo with a DX8 file')),
       liveWay()),
     el('h2', { id: 'chargers-title' }, 'Chargers'),
     chargerTable(),

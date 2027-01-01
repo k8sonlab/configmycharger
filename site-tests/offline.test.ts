@@ -90,7 +90,7 @@ describe('install and offline', () => {
       assert.equal(response?.status(), 200, path);
     }
     await page.goto(`${site}/manage.html?trial`);
-    await page.getByRole('button', { name: 'Try it with DX8 defaults' }).click();
+    await page.getByRole('button', { name: 'Demo with a DX8 file' }).click();
     await page.locator('#app .editor').waitFor();
     await page.goto(`${site}/help.html`);
     assert.ok(await page.locator('img').first().evaluate(async (img: HTMLImageElement) => { img.loading = 'eager'; await img.decode(); return img.naturalWidth > 0; }));
@@ -124,7 +124,7 @@ describe('install and offline', () => {
     const { page } = await installed('/manage.html');
     network = 'stalled';
     await page.reload({ timeout: 30_000 });
-    await page.getByRole('button', { name: 'Try it with DX8 defaults' }).waitFor();
+    await page.getByRole('button', { name: 'Demo with a DX8 file' }).waitFor();
     await page.context().close();
   });
 
@@ -133,7 +133,7 @@ describe('install and offline', () => {
       const { page } = await installed('/manage.html');
       network = how;
       await page.reload({ timeout: 30_000 });
-      await page.getByRole('button', { name: 'Try it with DX8 defaults' }).waitFor();
+      await page.getByRole('button', { name: 'Demo with a DX8 file' }).waitFor();
       await page.context().close();
     });
   }
@@ -154,7 +154,7 @@ describe('install and offline', () => {
     for (const [, path] of readFileSync(`${DIST}/manage.html`, 'utf8').matchAll(/(?:src|href)="\.\/(assets\/[^"]+)"/g)) gone.add(path!);
     assert.ok(gone.size > 0);
     await page.reload();
-    await page.getByRole('button', { name: 'Try it with DX8 defaults' }).click();
+    await page.getByRole('button', { name: 'Demo with a DX8 file' }).click();
     await page.locator('#app .editor').waitFor();
     assert.deepEqual(problems, []);
     await page.context().close();
