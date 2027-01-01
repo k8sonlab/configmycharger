@@ -73,3 +73,11 @@ test('Start: what stops a running channel', () => {
   assert.match(beyond(limits, live(0, { run: 41, error: 1280 }))!, /no battery/);
   assert.equal(beyond(limits, live(4.0, { run: 7, currentA: 0.5, error: 1280 })), null); // left from an earlier run
 });
+
+test('Storage: a battery already at the voltage is not said to be discharged', () => {
+  const bak = memory({ cells: 2 });
+  const at = (outputV: number) => planStart(bak, 0, 'storage', live(outputV)).notes.join(' ');
+  assert.match(at(7.702), /at this voltage already/);
+  assert.match(at(7.9), /will be discharged/);
+  assert.match(at(7.4), /will be charged/);
+});

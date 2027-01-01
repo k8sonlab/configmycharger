@@ -46,7 +46,7 @@ npm run build    # static site in dist/, can be served from any web host
 | Model | Over USB |
 |---|---|
 | DX8 and DX12, firmware 1.19 or newer | read and write |
-| S6, firmware 2.13 or newer | read, write and stop (only reading tried on a real one) |
+| S6, firmware 2.13 or newer | read, write and stop (reading and stop tried on a real one) |
 | DX6, firmware 1.19 or newer | read, write and stop (under testing, none connected yet) |
 | S6 2.13 and DX6 1.19 only | start (untried) |
 | DX8, DX12, S6 and DX6, older firmware | read only |
