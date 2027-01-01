@@ -20,7 +20,8 @@
       <li><a href="#memories">Memories</a></li>
       <li><a href="#types">Battery types</a></li>
       <li><a href="#programs">Programs</a></li>
-      <li><a href="#settings">Settings and limits</a></li>
+      <li><a href="#settings">Memory settings and limits</a></li>
+      <li><a href="#setup">Charger setup</a></li>
     </ul>
   </section>
 
@@ -52,13 +53,22 @@
   </section>
 
   <section id="settings">
-    <h2>Settings and limits</h2>
+    <h2>Memory settings and limits</h2>
     <p>Pick your charger and a battery type to see the settings it has and the range the editor accepts for each.</p>
     <div class="picks">
       <label>Charger <select id="charger"></select></label>
       <label>Battery type <select id="battery"></select></label>
     </div>
-    <div id="reference" aria-live="polite"><noscript>The lists need JavaScript.</noscript></div>
+    <div id="reference" class="lists" aria-live="polite"><noscript>The lists need JavaScript.</noscript></div>
+  </section>
+
+  <section id="setup">
+    <h2>Charger setup</h2>
+    <p>Settings for the whole charger, the same for every battery type.</p>
+    <div class="picks">
+      <label>Charger <select id="setup-charger"></select></label>
+    </div>
+    <div id="setup-reference" class="lists" aria-live="polite"><noscript>The lists need JavaScript.</noscript></div>
   </section>
 </main>
 %FOOTER%

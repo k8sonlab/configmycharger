@@ -1,4 +1,4 @@
-// What web/manual.html shows for one charger and battery type, made from the field tables and the charger
+// What web/manual.html shows for a chosen charger and battery type, made from the field tables and the charger
 // profiles, so that the manual lists what the editor knows and nothing else.
 
 import { FIELDS, TABS, VOLTAGES, appliesTo, fieldFor, formatValue, type BatteryType, type FieldDef } from '../src/core/fields.ts';
@@ -11,8 +11,6 @@ const table = (head: string[], rows: string[][]) => `<div class="wide"><table>
 <thead><tr>${head.map((h) => `<th scope="col">${esc(h)}</th>`).join('')}</tr></thead>
 <tbody>${rows.map(([first, ...rest]) => `<tr><th scope="row">${esc(first!)}</th>${rest.map((c) => `<td>${esc(c)}</td>`).join('')}</tr>`).join('\n')}</tbody>
 </table></div>`;
-
-const isDuo = (charger: Charger) => charger.id.endsWith('DUO');
 
 // What is worth knowing about a charger before its limits.
 const NOTES: Record<string, string> = {
@@ -76,16 +74,21 @@ function chargerSetup(charger: Charger): string {
     table(['Setting', 'Values'], system.filter((f) => f.section === section).map((f) => [f.label, systemValues(f) + (f.writable ? '' : ' (shown only)')]))}`).join('\n');
 }
 
+/** A battery type's memory settings on one charger. */
 export function reference(charger: Charger, type: BatteryType): string {
+  return `<p>${esc(NOTES[charger.id] ?? '')}</p>
+<h3 class="part">${esc(`${type} on the ${charger.name}`)}</h3>
+${memorySettings(charger, type)}`;
+}
+
+/** What is set once for the whole charger, whatever the battery. */
+export function setupReference(charger: Charger): string {
   const facts = charger.id === 'S6'
     ? `<h3>The charger</h3>
 <p>From the <a href="https://www.mttec.de/download/Junsi/S6/S6_User_Manual_en.pdf">S6 user manual</a> (V1.0.4).</p>
 ${table(['What', 'S6'], S6_FACTS)}`
     : '';
   return `<p>${esc(NOTES[charger.id] ?? '')}</p>
-<h3 class="part">${esc(`${type} on the ${charger.name}`)}</h3>
-${memorySettings(charger, type)}
-<h3 class="part">${esc(`${charger.name} charger setup, the same for every battery type`)}</h3>
 ${chargerSetup(charger)}
-${isDuo(charger) ? '' : facts}`;
+${facts}`;
 }

@@ -107,6 +107,10 @@ describe('every page', () => {
     await v.page.selectOption('#charger', '406DUO');
     assert.equal(await v.page.locator('#battery option', { hasText: 'LTO' }).count(), 0);
     assert.match(await shown(), /LiPo on the 406 Duo/);
+    const setup = () => v.page.locator('#setup-reference').innerText();
+    assert.match(await setup(), /Fan on temperature/);
+    await v.page.selectOption('#setup-charger', 'S6');
+    assert.match(await setup(), /The charger[\s\S]*Balance current|Balance current/);
     await end(v);
   });
 
