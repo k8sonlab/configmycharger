@@ -89,10 +89,11 @@ function memoryLimits(shown: readonly Charger[]): string {
     for (const type of BATTERY_TYPES) {
       if (!appliesTo(f, type, DX8)) continue;
       const known = CHARGERS.map((c) => memoryLimit(f, type, c)).filter((v) => v !== UNKNOWN && v !== 'No such type');
-      if (new Set(known).size < 2) continue;
-      const own = fieldFor(f, type, DX8);
       const cells = shown.map((c) => memoryLimit(f, type, c));
-      if (cells.every((v) => v === UNKNOWN || v === 'No such type')) continue; // nothing to say about these chargers
+      if (cells.every((v) => v === 'No such type')) continue;
+      // What is not worked out for a charger shown here is listed even where the others agree.
+      if (new Set(known).size < 2 && !cells.includes(UNKNOWN)) continue;
+      const own = fieldFor(f, type, DX8);
       const row = [own.section ? `${own.section}: ${own.label}` : own.label, ...cells];
       const key = JSON.stringify(row);
       const group = groups.get(key) ?? { row, types: [] };
@@ -160,7 +161,7 @@ ${s6Setup()}
 
 const duoSeries = (): string => `<section id="duo">
 <h2>406 Duo and 4010 Duo</h2>
-<p>Under testing here: no edited Duo file has been restored on a charger yet. &ldquo;${UNKNOWN}&rdquo; means the setting has not been worked out for the Duos, not that the charger lacks it.</p>
+<p>Under testing here: no edited Duo file has been restored on a charger yet. These are the settings that differ from one charger to another or are not known for the Duos. &ldquo;${UNKNOWN}&rdquo; means the setting has not been worked out for the Duos, not that the charger lacks it.</p>
 ${memoryLimits(DUOS)}
 </section>`;
 

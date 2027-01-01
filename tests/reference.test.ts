@@ -18,4 +18,6 @@ test('the manual gives the limits of each series', () => {
   assert.match(s!, /Channel mode<\/th><td>Not offered/);
   assert.match(s!, /Regenerative mode<\/th><td>Off, To input<\/td>/);
   assert.match(duo!, /Charge current<\/th><td>0.05 A to 40.00 A<\/td><td>0.05 A to 40.00 A/);
+  assert.match(duo!, /Extra discharge<\/th><td>Not in the editor<\/td><td>Not in the editor/);
+  assert.match(duo!, /Auto save before the program runs<\/th><td>Not in the editor/);
 });
