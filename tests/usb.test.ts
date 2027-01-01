@@ -1259,7 +1259,7 @@ test('USB amps: a regen output that turns round or passes its voltage is stopped
   }
 });
 
-test('an S6 has one channel, 6 cells and no memories to read over USB', async () => {
+test('an S6 has one channel and 6 cells', async () => {
   const f = new FakeCharger();
   f.input.set(0, 162);
   f.input.set(9, 156);
@@ -1271,12 +1271,45 @@ test('an S6 has one channel, 6 cells and no memories to read over USB', async ()
   const info = await usb.info();
   assert.equal(info.model, 'S6');
   assert.equal(channelsOf(info.deviceId), 1);
-  assert.equal(knownLayout(info), false);
+  assert.equal(knownLayout(info), true);
   assert.ok(!canWrite(info) && !canStop(info) && !canStart(info));
   assert.deepEqual((await new UsbCharger(f, 20).channel(1)).cellsMV, [3800]); // also when nothing was asked before
   const c = await usb.channel(1);
   assert.deepEqual(c.cellsMV, [3800]);
   assert.equal(c.balancing, false);
-  await assert.rejects(usb.pull(), /another layout/);
   assert.equal(f.writes.length, 0);
+});
+
+/** A fake that answers like an S6, holding an S6-sized copy of the synthetic backup, and refuses what an S6 refuses. */
+function s6(): FakeCharger {
+  const f = new FakeCharger();
+  for (const [r, v] of [[0, 162], [7, 2103], [9, 156]] as const) f.input.set(r, v);
+  const send = f.send.bind(f);
+  f.send = async (q) => {
+    const address = (q[3]! << 8) | q[4]!, end = address + q[6]!;
+    const none = (q[2] === 4 && address >= 0x200 && address < 0x300) || (q[2] === 3 && ((address >= 0x8400 && address < 0x8800 && end > 0x844e) || (address >= 0x8800 && address < 0x8c00 && end > 0x8811)));
+    if (none) f.replies.push(Uint8Array.of(4, 0x30, q[2]! | 0x80, 2));
+    else await send(q);
+  };
+  return f;
+}
+
+test('USB: an S6 is read with its shorter setup and list, as an S6 backup lays them out', async () => {
+  const f = s6();
+  const snapshot = await new UsbCharger(f, 20).pull();
+  assert.deepEqual([snapshot.system.length, snapshot.order.length], [156, 34]);
+  const bak = snapshotToBak(snapshot);
+  assert.deepEqual([bak.charger.id, bak.bytes.length, bak.order], ['S6', 0x3a00, [1, 0, 2]]);
+  assert.deepEqual(importSnapshot(exportSnapshot(snapshot, 'test', '2026-01-01T00:00:00.000Z')), snapshot);
+  assert.equal(canWrite(snapshot), false);
+  assert.ok(f.writes.every(([address]) => address === 0x8001));
+});
+
+test('USB: a backup of an S6 that lists a slot the S6 does not have is refused', async () => {
+  const s = await new UsbCharger(s6(), 20).pull();
+  const order = Uint8Array.from(s.order);
+  order[2] = 32;
+  const memories = Array.from({ length: 33 }, (_, i) => (i === 32 ? s.memories[1]! : i === 1 ? null : s.memories[i] ?? null));
+  const text = exportSnapshot({ ...s, order, memories }, 'test', '2026-01-01T00:00:00.000Z');
+  assert.throws(() => importSnapshot(text), /list is damaged/);
 });

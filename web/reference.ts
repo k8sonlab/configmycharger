@@ -17,7 +17,7 @@ const NOTES: Record<string, string> = {
   DX6: 'Under testing: no DX6 backup has been seen, so its layout is assumed to be the DX8’s.',
   DX8: 'Two channels.',
   DX12: 'Two channels.',
-  S6: 'One channel. Under testing: its layout was worked out from one backup, no edited file has been restored on an S6 yet, and it cannot be connected over USB.',
+  S6: 'One channel. Under testing: its layout was worked out from one backup, no edited file has been restored on an S6 yet. Over USB its live values and memories can be read.',
   '406DUO': 'Under testing: no edited Duo file has been restored on a charger yet. Settings not yet worked out for the Duos are greyed out in the editor, not listed here.',
   '4010DUO': 'Under testing: no edited Duo file has been restored on a charger yet. Settings not yet worked out for the Duos are greyed out in the editor, not listed here.',
 };
