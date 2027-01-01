@@ -11,7 +11,7 @@ import { maxMemories, NAME_END, NAME_MAX, NAME_OFFSET, addMemory, deleteMemory, 
 import { applyJson, exportJson } from '../src/core/json.ts';
 import { convert, planConversion } from '../src/core/convert.ts';
 import { formatSystem, getSystem, systemProblem, systemSize, type SystemField } from '../src/core/system.ts';
-import { CHARGERS, type Charger, detectCharger, headerMatches } from '../src/core/chargers.ts';
+import { CHARGERS, type Charger, type Gap, detectCharger, headerMatches } from '../src/core/chargers.ts';
 import { dx8Defaults } from './defaults/dx8.ts';
 import { reordering, startReorder } from './reorder.ts';
 import { setUpTheme } from './theme.ts';
@@ -1429,16 +1429,36 @@ function outputPower(s: Session, fields: readonly SystemField[]): HTMLElement {
     ...fields.filter((d) => !/^ch\d_/.test(d.key)).map((d) => setupRow(s, d)));
 }
 
+/** Settings the charger has and this tool cannot find in a backup yet: greyed out, with no value, and how to help. */
+function gapRows(gaps: readonly Gap[]): HTMLElement[] {
+  return gaps.map((g) => el('div', { class: 'row locked gap' },
+    el('span', { class: 'what' }, g.label),
+    el('div', { class: 'control' }, el('input', { type: 'text', value: 'Not known yet', disabled: true, 'aria-label': `${g.label}: not known yet` }))));
+}
+
+function gapNote(s: Session, change: string): HTMLElement {
+  const name = s.bak.charger.name;
+  return el('p', { class: 'hint gap-note' },
+    `Greyed settings are on the charger, but where a ${name} backup keeps them is not known yet. Own a ${name}? You can help: ${change}, save a backup to the SD card, and `,
+    el('a', { href: 'https://github.com/k8sonlab/configmycharger/issues', target: '_blank', rel: 'noreferrer' }, 'open a report'),
+    '. Do not attach the backup there: reports are public, and a backup holds your memory names and may hold the charger\u2019s serial number. Ask in the report how to send it privately.');
+}
+
 function setupEditor(s: Session): HTMLElement {
   const fields = s.bak.charger.system!;
   const isInput = (d: SystemField) => d.key.startsWith('input');
   const sections = [...new Set(fields.map((d) => (isInput(d) ? 'Input limit' : d.section)))];
+  const gaps = s.bak.charger.setupGaps ?? [];
   return el('section', { class: 'editor', 'aria-label': 'Charger setup' },
     el('div', { class: 'title' }, el('h1', {}, 'Charger setup')),
     el('p', { class: 'hint' }, 'Settings from the System Menu, for the whole charger. Temperatures are shown in Celsius here, whichever unit the charger uses.'),
     el('div', { id: 'panel' }, ...sections.map((sec) => sec === 'Input limit' ? inputSources(s) : sec === 'Output power' ? outputPower(s, fields.filter((d) => d.section === sec)) : el('fieldset', { class: 'group' },
       el('legend', {}, sec),
-      ...fields.filter((d) => d.section === sec).map((d) => setupRow(s, d))))));
+      ...fields.filter((d) => d.section === sec).map((d) => setupRow(s, d)))),
+    ...[...new Set(gaps.map((g) => g.where))].map((where) => el('fieldset', { class: 'group' },
+      el('legend', {}, fields.some((d) => d.section === where) ? `${where}, more` : where),
+      ...gapRows(gaps.filter((g) => g.where === where))))),
+    gaps.length > 0 && gapNote(s, 'on the charger, set the greyed settings to something other than what they are now'));
 }
 
 function editor(s: Session): HTMLElement {
@@ -1446,12 +1466,12 @@ function editor(s: Session): HTMLElement {
   const type = batteryType(s.bak, slot);
   const shown = FIELDS.filter((f) => appliesTo(f, type, s.bak.charger) && !FIELDS.some((o) => o.extraChoice?.key === f.key));
   const tabOf = (f: FieldDef) => fieldFor(f, type, s.bak.charger).tab;
-  const tabs = TABS.filter((t) => shown.some((f) => tabOf(f) === t));
+  const tabs = TABS.filter((t) => shown.some((f) => tabOf(f) === t)
+    || s.bak.charger.gaps?.some((g) => g.where === t && (!g.types || g.types.includes(type as BatteryType))));
   if (!tabs.includes(s.tab)) s.tab = 'Setup'; // the memory picked has no such menu
   const tabFields = shown.filter((f) => tabOf(f) === s.tab);
   const sections = [...new Set(tabFields.map((f) => f.section ?? ''))];
-  // Their charger menus have settings whose place in the file is still unknown.
-  const unmapped = type === 'Pb' || (s.bak.charger.match.model !== undefined && ['NiMH', 'NiCd'].includes(type));
+  const gaps = (s.bak.charger.gaps ?? []).filter((g) => g.where === s.tab && (!g.types || g.types.includes(type as BatteryType)));
   const warn = cautions(s.bak, slot);
   const dirty = RECORD_CHANGED(s, slot) || slotInvalid(s, slot);
   const selectTab = (t: Tab) => { s.tab = t; render(); byId(`tab-${t}`).focus(); };
@@ -1478,11 +1498,14 @@ function editor(s: Session): HTMLElement {
       },
     }, t))),
     el('div', { id: 'panel', role: 'tabpanel', 'aria-labelledby': `tab-${s.tab}` },
-      unmapped && el('p', { class: 'hint' }, `Some ${type} settings on the charger are not shown, because their place in the file is not known yet.`),
       ...sections.map((sec) => el('fieldset', {},
         el('legend', { class: sec ? undefined : 'visually-hidden' }, sec || s.tab),
         s.tab === 'Setup' && !sec && nameRow(s),
-        ...tabFields.filter((f) => (f.section ?? '') === sec).map((f) => fieldRow(s, f))))));
+        ...tabFields.filter((f) => (f.section ?? '') === sec).map((f) => fieldRow(s, f)))),
+      gaps.length > 0 && el('fieldset', {},
+        el('legend', {}, 'Not known yet'),
+        ...gapRows(gaps),
+        gapNote(s, 'on the charger, change the greyed settings in one memory'))));
 }
 
 // ---------- moving, adding and removing memories ----------

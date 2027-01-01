@@ -227,7 +227,10 @@ table.cells { width: calc(100% - 1.2rem); margin: .3rem .6rem; font-variant-nume
 .row + .row { margin-top: .1rem; }
 .row > label { padding-top: .45rem; }
 .row.changed { background: var(--changed-bg); }
-.row.locked > label { color: var(--soft); }
+.row.locked > label, .row.gap > .what { color: var(--soft); }
+.row.gap > .what { padding-top: .45rem; }
+.gap input { opacity: .55; width: 11rem; max-width: 100%; }
+.gap-note { margin: .4rem .6rem; }
 .control { min-width: 0; }
 .control input, .control select { padding: .42rem .6rem; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); max-width: 100%; }
 .control input { width: 8rem; font-variant-numeric: tabular-nums; }
@@ -285,7 +288,7 @@ a.button { text-decoration: none; }
   .channels { grid-template-columns: minmax(0, 1fr); }
   .memories { max-height: 32dvh; }
   .row { grid-template-columns: minmax(0, 1fr); }
-  .row > label { padding-top: 0; }
+  .row > label, .row.gap > .what { padding-top: 0; }
   .control input.wide { width: 100%; }
 }
 

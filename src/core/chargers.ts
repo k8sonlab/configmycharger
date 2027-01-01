@@ -4,6 +4,13 @@
 import { DUO_SYSTEM, DX12_SYSTEM, DX6_SYSTEM, DX8_SYSTEM, S6_SYSTEM, type SystemField } from './system.ts';
 import { BATTERY_TYPES, CYCLE_MODES, FIELD_BY_KEY, type BatteryType, type ChargerFields, type FieldOption } from './fields.ts';
 
+/** A setting the charger has whose place in a backup is not known: the editor shows it greyed out, with no value. */
+export interface Gap {
+  where: string; // the memory's tab, or the charger setup screen
+  label: string;
+  types?: readonly BatteryType[]; // every type where absent
+}
+
 export interface Charger {
   id: string; // as written in exports
   name: string; // as shown to people
@@ -18,6 +25,8 @@ export interface Charger {
   maxMemories?: number; // built-in ones included, where the charger holds fewer than the DX8
   syncCurrentA?: number; // most charge and discharge current of a memory that uses both channels together
   system?: readonly SystemField[]; // charger-wide settings; absent where their place is not known
+  gaps?: readonly Gap[]; // memory settings not worked out
+  setupGaps?: readonly Gap[]; // charger setup settings not worked out
   // Over USB: the device ID in register 0, and the firmware (1109 = 1.19) that writing was tried with on a real
   // charger; any other is view only. Absent until a real one was read.
   // `stop` and `start` are the same for stopping and starting a channel. `startBy` says what the number of a memory
@@ -27,6 +36,9 @@ export interface Charger {
   fields: ChargerFields; // limits and choices that differ from the table in fields.ts
 }
 
+// The Pb menu's Normal or Reflex has not been found in any model's backup.
+const PB_MODE: Gap = { where: 'Charge', label: 'Charge mode (Normal or Reflex)', types: ['Pb'] };
+
 export const DX8: Charger = {
   id: 'DX8', name: 'DX8',
   // The first 6 header bytes (one DX8, firmware 1.19; 0x02 reads as the version, as on the Duos). The bytes
@@ -35,6 +47,7 @@ export const DX8: Charger = {
   types: BATTERY_TYPES,
   viewOnly: false,
   system: DX8_SYSTEM,
+  gaps: [PB_MODE],
   // Not Power: its memories hold settings this tool does not know.
   retype: BATTERY_TYPES.filter((t) => t !== 'Power'),
   usb: { id: 0xa6, write: [1109], stop: [1109], start: [1109], startBy: 'slot', readRunning: [1109] },
@@ -107,6 +120,8 @@ export const S6: Charger = {
   maxMemories: 32, // 10 built-in + 22 custom
   system: S6_SYSTEM,
   usb: undefined, // no S6 has been connected
+  gaps: [], // its Pb menu has not been checked
+  setupGaps: ['Charge power limit', 'Discharge power limit', 'Anti-sparking of output port'].map((label) => ({ where: 'Output power', label })),
   fields: {
     cells: { ...cells(6), types: { Pb: { min: 0, max: 12, options: DX12_PB_CELLS.slice(0, 13) } } },
     charge_current_A: { max: 40 },
@@ -145,7 +160,29 @@ const DUO_FIELDS: ChargerFields = {
 
 // The Duo models have no LTO and number the types differently. Worked out from the names of the built-in
 // memories in one backup of each.
+/** A Duo's gap, named and placed as fields.ts has it on the DX8. */
+function gap(key: string, label?: string): Gap {
+  const d = FIELD_BY_KEY.get(key)!;
+  return { where: d.tab, label: label ?? d.label, ...(d.types && { types: d.types as readonly BatteryType[] }) };
+}
+
+// The settings DUO_FIELDS leaves absent, and the rest of the charger setup as the Duo manuals have it.
+const DUO_GAPS: readonly Gap[] = [
+  gap('show_charge', 'Programs shown on the charger'), gap('allow_0V'), PB_MODE,
+  gap('extra_discharge'), gap('discharge_balance'),
+  gap('channel_mode'), gap('auto_save'), gap('log_to_sd'), gap('log_after_done'),
+];
+const DUO_SETUP_GAPS: readonly Gap[] = Object.entries({
+  'Temp. & fans': ['Temperature unit'],
+  'Beep tone': ['Tones and their volume', 'Done beeps'],
+  'LCD screen': ['Brightness', 'Contrast'],
+  'Output power': ['Charge power limit', 'Discharge power limit', 'Channel partiality'],
+  'Input limit, DC and battery': ['Low voltage limit', 'Current limit', 'Regen. voltage limit', 'Regen. current limit', 'Regen. capacity limit'],
+}).flatMap(([where, labels]) => labels.map((label) => ({ where, label })));
+
 const DUO = {
+  gaps: DUO_GAPS,
+  setupGaps: DUO_SETUP_GAPS,
   system: DUO_SYSTEM,
   types: ['LiPo', 'LiIo', 'LiFe', 'NiMH', 'NiCd', 'Pb', 'NiZn', 'LiHV'] as const,
   viewOnly: false,
