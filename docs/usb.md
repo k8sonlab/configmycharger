@@ -8,8 +8,8 @@ DX12, both on firmware 1.19 (2026-12-23). The code is `src/core/usb.ts` (protoco
 |---|---|---|---|
 | DX8 | 0xA6 | 1.19 | read and write |
 | DX12 | 0xA7 | 1.19 | read and write |
-| DX6 | 0xA5 (guess) | none (1109 allowed) | read and write, untried |
-| S6 | 0xA2 | 2103 | read and write; reading tried, writing untried |
+| DX6 | 0xA5 (guess) | none (1109 allowed) | read, write, stop, start; untried |
+| S6 | 0xA2 | 2103 | read, write, stop, start; only reading tried |
 
 The DX6 entry was added at the owner's request before any DX6 was connected: the ID is guessed from the other two. A DX6 with another ID is not read, and the page shows its number. Confirm the ID before adding a firmware under `stop` or `start`.
 
@@ -20,7 +20,14 @@ and a change of current stay limited to the tried firmware.
 
 Writing memories, the list and the setup is switched on for the DX6 (firmware 1.19) and the S6 (2.13) by the owner's call,
 before either was written to. It is refused unless the device ID, firmware (or newer), setup size and memory size are the expected
-ones, and every write is read back as on the DX8. Starting and stopping stay off.
+ones, and every write is read back as on the DX8.
+
+Stop, start, answering a question and changing the current are on for both as well, by the owner's call and untried
+(`usb.startUntried`, which makes the page say so). Everything about them is assumed from the DX8: the registers and orders,
+the program numbers, the channel selection, the run status and control status numbers, register 57 for a question, the
+current's scale and sign, and what registers 0x8005 and 0x8006 hold. The checks are the DX8's, with the model's own limits,
+and an S6 refuses channel 2. `usb.startBy` is not set for either, so only a memory whose slot is its place in the list is
+started.
 
 This is the `usb` entry of each profile in `src/core/chargers.ts`. The start page takes its list from there. The DX12 answers
 at the same addresses with the same block sizes, its built-in memories read like the DX8's, and every setup value was within
@@ -164,7 +171,7 @@ The owner used both buttons on the page with the same DX12, and on one DX8 (firm
 The current's scale fits: 9 mAh in 63 s at a reading of 0.49 to 0.50 A.
 
 ## Starting a channel
-Listed under `usb.start`: the DX8 and DX12 with firmware 1.19.
+Listed under `usb.start`: the DX8 and DX12 with firmware 1.19, and untried the DX6 (1.19) and S6 (2.13).
 
 0x8000 selects the program (0 charge, 1 storage, 2 discharge; 3 cycle and 4 balance are not used), 0x8001 the memory,
 0x8002 the channel; order 1 starts. `startChannel()` first makes sure that the channel is ready and that the list and the memory

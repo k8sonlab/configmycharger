@@ -543,3 +543,20 @@ test('an S6 setup edit is written with its 156 bytes after it was confirmed, and
   assert.deepEqual(whole(), before);
   await end(v);
 });
+
+test('an S6 says before a start that starting was not tried on it', async () => {
+  const fake = s6();
+  fake.input.set(0x106, 3900);
+  const v = await connect(fake);
+  await v.page.click('#read-memories');
+  await v.page.click('#live-tab');
+  await v.page.getByText('Stop, Start and answering questions have not been tried on a real S6').waitFor();
+  await v.page.click('#start-1');
+  await v.page.selectOption('#start-memory-1', '2');
+  await v.page.click('#start-next-1');
+  await v.page.getByText('Starting from here has not been tried on a real S6').waitFor();
+  assert.equal(await v.page.locator('#start-2').count(), 0);
+  assert.equal(fake.started.length, 0);
+  if (process.env.SHOT) await v.page.screenshot({ path: process.env.SHOT, fullPage: true });
+  await end(v);
+});

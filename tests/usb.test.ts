@@ -6,7 +6,7 @@ import { canClear, controlText, errorText, follow, isKnownStatus, stateText, typ
 import { FIELD_BY_KEY, fieldFor } from '../src/core/fields.ts';
 import { isKnownCharger } from '../src/core/review.ts';
 import { getSystem } from '../src/core/system.ts';
-import { channelsOf, knownLayout, ChannelInUseError, MEMORY_BYTES, UsbCharger, WriteError, canWrite, exportSnapshot, firmwareText, importSnapshot, listWith, snapshotToBak, startNumberProblem, StartError, type ChannelStatus, type HidLink, type ModifyRequest, type StartRequest, canStop, canStart, untriedFirmware } from '../src/core/usb.ts';
+import { channelsOf, knownLayout, ChannelInUseError, MEMORY_BYTES, UsbCharger, WriteError, canWrite, exportSnapshot, firmwareText, importSnapshot, listWith, snapshotToBak, startNumberProblem, StartError, type ChannelStatus, type HidLink, type ModifyRequest, type StartRequest, canStop, canStart, startUntried, untriedFirmware } from '../src/core/usb.ts';
 import { FakeCharger, s6 } from './fake-charger.ts';
 import { syntheticSetupBak } from './helpers.ts';
 
@@ -58,7 +58,7 @@ test('USB: a DX6 is read, and written only with firmware 1.19', async () => {
   assert.deepEqual(dx6.writes, [[0x8001, 0], [0x8001, 1], [0x8001, 2], [0x8001, 2]]);
   assert.equal(dx6.selected, 2);
   const id = { deviceId: 0xa5, firmware: 1109 };
-  assert.deepEqual([canWrite(id), canStop(id), canStart(id)], [true, false, false]);
+  assert.deepEqual([canWrite(id), canStop(id), canStart(id), startUntried(id.deviceId), startUntried(0xa6)], [true, true, true, true, false]);
   assert.equal(canWrite({ deviceId: 0xa5, firmware: 1108 }), false);
 });
 
@@ -713,7 +713,7 @@ test('USB stop: refused for a running channel to clear, another model or firmwar
     assert.deepEqual(fake.writes, []);
   };
   await refused(() => {}, (u) => u.clearChannel(1), /is running/);
-  await refused((f) => f.input.set(0, 0xa5), (u) => u.stopChannel(1), /not supported/);
+  await refused((f) => f.input.set(0, 0x40), (u) => u.stopChannel(1), /not supported/);
   await refused((f) => f.input.set(7, 1108), (u) => u.stopChannel(1), /not supported/);
   await refused(() => {}, (u) => u.stopChannel(3), /no channel 3/);
 });
@@ -830,7 +830,7 @@ test('USB: a question of the charger is answered, only the one that was shown, a
   fake.ask(1, 0x0100, 12); // seen on channel 1 without a question
   assert.equal((await usb.channel(1)).question, 0);
   fake.ask(1);
-  fake.input.set(0, 0xa5);
+  fake.input.set(0, 0x40);
   usb.trial = false;
   await assert.rejects(usb.answerQuestion(1, 18, true), /not supported/);
 });
@@ -861,7 +861,7 @@ test('USB start: a run counter that went up does not matter, any other differenc
   await refused((f) => { f.ignoreSelect = true; f.selected = 0; }, /did not select/);
   assert.match(startNumberProblem(0xa5, 0, 1)!, /slot 0 but at position 1/); // a model where it is not known
   assert.equal(startNumberProblem(0xa5, 2, 2), null);
-  await refused((f) => f.input.set(0, 0xa5), /not supported/, {}, false);
+  await refused((f) => f.input.set(0, 0x40), /not supported/, {}, false);
   await refused((f) => f.input.set(7, 1108), /not supported/);
 });
 
@@ -1307,7 +1307,7 @@ test('USB write: an S6 takes a memory, its shorter setup and list, and nothing w
   const f = s6();
   const usb = new UsbCharger(f, 20);
   const s = await usb.pull();
-  assert.deepEqual([canWrite(s), canStop(s), canStart(s)], [true, false, false]);
+  assert.deepEqual([canWrite(s), canStop(s), canStart(s)], [true, true, true]);
 
   const { old, next, stored } = edit(f);
   await usb.writeMemory(1, old, next);
@@ -1339,4 +1339,21 @@ test('USB: a backup of an S6 that lists a slot the S6 does not have is refused',
   const memories = Array.from({ length: 33 }, (_, i) => (i === 32 ? s.memories[1]! : i === 1 ? null : s.memories[i] ?? null));
   const text = exportSnapshot({ ...s, order, memories }, 'test', '2026-01-01T00:00:00.000Z');
   assert.throws(() => importSnapshot(text), /list is damaged/);
+});
+
+test('USB start and stop: an S6 has one channel, and starts only a memory in the same slot as its place', async () => {
+  const f = s6();
+  f.input.set(0x106, 3900);
+  const usb = new UsbCharger(f, 200, 10);
+  const s = await usb.pull();
+  const request = (over: Partial<StartRequest>): StartRequest => ({ channel: 1, slot: 2, program: 'charge', list: s.order, memory: s.memories[2]!, limits: { chargeA: 0.5, dischargeA: 0, maxV: 4.4 }, ...over });
+  f.writes.length = 0;
+  await assert.rejects(usb.startChannel(request({ channel: 2 })), /no channel 2/);
+  await assert.rejects(usb.stopChannel(2), /no channel 2/);
+  await assert.rejects(usb.answerQuestion(2, 18, true), /no channel 2/);
+  await assert.rejects(usb.startChannel(request({ slot: 1, memory: s.memories[1]! })), /slot 1 but at position 0/);
+  assert.deepEqual(f.writes, []);
+  assert.equal((await usb.startChannel(request({}))).run, 7);
+  assert.deepEqual(f.started, ['0,2,0']);
+  assert.equal((await usb.stopChannel(1)).currentA, 0);
 });
