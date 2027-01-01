@@ -4,7 +4,7 @@
 > capacity, currents and the two discharge switches. No restored file has been confirmed on a DX12, DX6 or Duo. The
 > tool is worked out from backups of the DX8 (1.19), DX12 (1.19), 406 Duo (2.18 and 2.19) and 4010 Duo (2.19). Keep
 > your original backup, check every value on the charger before you connect a battery, and
-> [report back](https://github.com/k8sonlab/icharger-dx-editor/issues) what worked and what did not.
+> [report back](https://github.com/k8sonlab/configmycharger/issues) what worked and what did not.
 
 Unofficial web editor and command line tool for the Junsi iCharger: it edits the battery memories in a `.bak`
 backup, and talks to a DX8 or DX12 over USB. Not affiliated with Junsi. The file formats and much of the USB
@@ -12,7 +12,7 @@ interface were reverse-engineered, so treat this as beta software.
 
 **Supported:** DX8 and DX12.
 
-**Experimental:** DX6, 406 Duo and 4010 Duo. They can be edited, but no edited DX6 or Duo file has been restored on a charger yet. No DX6 backup has been seen at all: its file is assumed to be laid out like the DX8's. Memories can also be copied between all of these chargers, in any direction ("Convert to" in the editor, or `node src/cli.ts convert from.bak into.bak out.bak`).
+**Under testing:** DX6, 406 Duo and 4010 Duo. They can be edited, but no edited DX6 or Duo file has been restored on a charger yet. No DX6 backup has been seen at all: its file is assumed to be laid out like the DX8's. Over USB a DX6 is read only, and none has been connected: its device ID is a guess. Memories can also be copied between all of these chargers, in any direction ("Convert to" in the editor, or `node src/cli.ts convert from.bak into.bak out.bak`).
 
 **Planned:** S6, S8, 456 Duo, 458 Duo, 4512 Duo and X6. Each needs a backup from that charger to work from.
 
