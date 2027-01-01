@@ -8,7 +8,7 @@ A browser editor in `web/` uses the same core and also talks to a DX8 or DX12 ov
 - `src/core/` must stay free of Node-only APIs (no `fs`, no `process`) so the GUI can reuse it unchanged. File access belongs in `src/cli.ts`.
 - The field map is data: `src/core/fields.ts`. New findings go there first; the CLI, JSON, CSV and web forms are generated from it. Run `npm run docs:fields` afterwards (CI checks that `docs/fields.csv` matches).
 - USB writes go only through `mayWrite()` in `src/core/usb.ts`, and a model or firmware is added under `usb` only after trying it on a real one (`docs/usb.md`).
-- `web/help.html` is the Help page, with the user guide and the manual as its two tabs. Update it, and the Beta notice in `web/manage.html`, when behaviour or what was tried changes.
+- `web/help.html` is the Help page, with tabs for the manual, using the Manage page, the bridge and the web app. Update it, and the Beta notice in `web/manage.html`, when behaviour or what was tried changes.
 - The web editor must never send files, memories, settings or serial numbers anywhere, except over a connection the person makes to their own ESP32 bridge, on their network (`web/net.ts`) or over Bluetooth (`web/ble.ts`). The only other thing sent is the visit count (`web/count.ts`: view, charger model, referring site). It must refuse to save if bytes outside known settings changed (`src/core/review.ts`).
 - Charger models are data too: `src/core/chargers.ts`. A new model or firmware is a new profile, not new code.
 - Byte-identical round trip is the invariant. Never rewrite bytes the tool does not understand.

@@ -176,21 +176,32 @@ describe('the Help page', () => {
   test('shows one tab at a time, the one with the section in the address', async () => {
     const v = await visit({ viewport: { width: 360, height: 700 } });
     const { page } = v;
+    // The tab is marked when the page hears of the new address, a moment after a click or a step back.
+    const marked = (name: string) => page.locator('.tabs a[aria-current]', { hasText: name }).waitFor();
     const shown = async () => ({
       guide: await page.locator('#guide').isVisible(),
       manual: await page.locator('#manual').isVisible(),
       tab: await page.locator('.tabs a[aria-current]').innerText(),
     });
-    const guide = { guide: true, manual: false, tab: 'Guide' };
+    const guide = { guide: true, manual: false, tab: 'Using Manage charger' };
     const manual = { guide: false, manual: true, tab: 'Manual' };
 
     await page.goto(`${SITE}/help.html`);
-    assert.deepEqual(await shown(), guide);
-    await page.click('.tabs >> text=Manual');
     assert.deepEqual(await shown(), manual);
+    await page.click('.tabs >> text=Using Manage charger');
+    await marked(guide.tab);
+    assert.deepEqual(await shown(), guide);
     assert.ok(await page.locator('.tabs').evaluate((t) => t.getBoundingClientRect().top >= 0), 'the tabs stay in view');
     await page.goBack();
-    assert.deepEqual(await shown(), guide);
+    await marked(manual.tab);
+    assert.deepEqual(await shown(), manual);
+
+    for (const [name, id] of [['Bridge', '#bridge'], ['Web app', '#webapp']] as const) {
+      await page.click(`.tabs >> text=${name}`);
+      await marked(name);
+      assert.equal(await page.locator(id).isVisible(), true, name);
+      assert.equal(await page.locator('.help-tab:visible').count(), 1, name);
+    }
 
     for (const [address, expected, section] of [['help.html#usb', guide, '#usb'], ['help.html#setup', manual, '#setup']] as const) {
       await page.goto('about:blank');
@@ -223,7 +234,7 @@ describe('visit counter', () => {
     assert.equal(v.counted[0]!.get('r'), 'https://forum.example');
 
     v.counted.length = 0;
-    for (const name of ['', 'help.html#manual', 'bridge.html', 'downloads.html']) {
+    for (const name of ['', 'help.html', 'bridge.html', 'downloads.html']) {
       await v.page.goto(`${SITE}/${name}`);
       await v.page.waitForLoadState('networkidle');
     }
