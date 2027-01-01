@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { batteryType, parseBak, setField, type Bak } from '../src/core/bak.ts';
+import { CHARGERS } from '../src/core/chargers.ts';
 import { modifyPlan, type ModifyPlan } from '../src/core/modify.ts';
 import type { ChannelStatus } from '../src/core/usb.ts';
 import { syntheticSetupBak } from './helpers.ts';
@@ -60,4 +61,11 @@ test('Modify: refused without the memory, the direction or the regenerative mode
   setField(bak, slot, 'cells', 0);
   assert.match(modifyPlan(bak, slot, 'charge', { ...at(1), cellsMV: [] }) as string, /number of cells/);
   assert.equal(plan(modifyPlan(bak, slot, 'charge', { ...at(1), cellsMV: [] }, 3)).cells, 3);
+});
+
+test('Modify: a setting the model does not have is ignored, whatever its bytes hold', () => {
+  const { bak, slot } = lipo([['channel_mode', 1]]);
+  assert.match(modifyPlan(bak, slot, 'charge', at(1.5)) as string, /synchronous/);
+  const s6 = { ...bak, charger: CHARGERS.find((c) => c.id === 'S6')! };
+  assert.equal(plan(modifyPlan(s6, slot, 'charge', at(1.5))).max, 2);
 });

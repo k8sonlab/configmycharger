@@ -26,8 +26,8 @@ import { alertPerson, alertSwitches, alertsOn, keepScreen, primeAlerts } from '.
 import { QUESTION, canClear, controlText, endedBy, errorText, follow, hasFailed, isAsking, isKnownStatus, stateText, timeText, type Seen } from '../src/core/live.ts';
 import { addSample, recordingCsv, type Recording } from '../src/core/record.ts';
 import { drawCells, drawCharts } from './chart.ts';
-import { PROGRAM_NAME, canBeStarted, planStart, type Program } from '../src/core/start.ts';
-import { channelsOf, knownLayout, canReadRunning, MEMORY_BYTES, SYSTEM_OFFSET, UsbCharger, WriteError, StartError, canStart, canStop, canWrite, startNumberProblem, startUntried, untriedFirmware, exportSnapshot, firmwareText, importSnapshot, listWith, modelOf, snapshotToBak, type ChannelStatus, type UsbInfo, type UsbSnapshot } from '../src/core/usb.ts';
+import { PROGRAM_NAME, canBeStarted, numberingPair, planStart, type Program } from '../src/core/start.ts';
+import { channelsOf, knownLayout, canReadRunning, MEMORY_BYTES, SYSTEM_OFFSET, UsbCharger, WriteError, StartError, canStart, canStop, canWrite, startNumberProblem, startUntried, stopTried, untriedFirmware, exportSnapshot, firmwareText, importSnapshot, listWith, modelOf, snapshotToBak, type ChannelStatus, type UsbInfo, type UsbSnapshot } from '../src/core/usb.ts';
 import { cautions, isKnownCharger, layoutProblems, listChanges, unexpectedChanges } from '../src/core/review.ts';
 
 declare const __APP_VERSION__: string;
@@ -81,7 +81,7 @@ let recordings: Recording[] = [[], []];
 let recordedFrom = 0; // the device ID of the charger they came from
 let links = 0; // counts the connections, so that a graph shows where one was lost
 const hovered: (number | null)[] = [null, null];
-const graphShown = [true, true]; // the checkbox of each channel; a hidden graph is still recorded
+const graphShown = [false, false]; // the checkbox of each channel; a hidden graph is still recorded
 
 /** The run whose limits can be changed: started from here, or named by the person. */
 interface Picked { slot: number; kind: RunKind; cells: number /* counted at a start from here, else 0 */; named: boolean /* by the person */ }
@@ -254,11 +254,12 @@ function watchView(info: UsbInfo): HTMLElement {
     el('p', {}, `${info.model}, firmware ${firmwareText(info.firmware)}. Connected. Only live values are read, and nothing on the charger is changed until you use a button here.`),
     !!CHARGERS.find((c) => c.name === info.model)?.untried && el('p', { class: 'hint' }, `USB with the ${info.model} is under testing, so check what you see against the charger\u2019s screen.`),
     untriedFirmware(info) && el('p', { class: 'hint' }, `Firmware ${firmwareText(info.firmware)} is newer than the editor was tried with, so check what you see against the charger\u2019s screen.${canStop(info) ? ' Starting a channel from this page is off.' : ''}`),
-    knownLayout(info) && el('p', { class: 'hint' }, `Read the memories to ${canStart(info) ? 'edit them or to start one' : canWrite(info) ? 'edit them' : 'look at them'}. This selects each memory on the charger for a moment, so leave the charger's screen and buttons alone until it is done. ${readsRunning(info) ? 'If a channel is running, it is stopped when reading disturbs it.' : channelsOf(info.deviceId) === 1 ? 'The channel must be ready.' : 'Both channels must be ready.'}`),
+    knownLayout(info) && el('p', { class: 'hint' }, `Read the memories to ${canStart(info) ? 'edit them or to start one' : canWrite(info) ? 'edit them' : 'look at them'}. This selects each memory on the charger for a moment, so leave the charger's screen and buttons alone until it is done. ${readsRunning(info) ? `If a channel is running, it is stopped when reading disturbs it.${startUntried(info.deviceId) ? ` Reading during a run${stopTried(info.deviceId) ? ' has' : ', and that stop, have'} not been tried on a real ${info.model}.` : ''}` : channelsOf(info.deviceId) === 1 ? 'The channel must be ready.' : 'Both channels must be ready.'}`),
     liveView(),
     el('div', { class: 'buttons' },
       knownLayout(info) && el('button', { type: 'button', id: 'read-memories', class: 'primary', disabled: true, onclick: () => void readWatched() }, 'Read the memories'),
       el('button', { type: 'button', id: 'disconnect', onclick: () => { disconnect(); notice(null); render(); } }, 'Disconnect')),
+    el('p', { id: 'read-why', class: 'hint' }),
     el('p', { id: 'read-status', class: 'hint', role: 'status' }));
 }
 
@@ -702,7 +703,12 @@ function showChannel(mine: Connection, index: number, c: ChannelStatus): void {
     ...(cells.length ? [cellTable(c, ran)] : []));
   showQuestion(mine, index, c);
   const read = document.getElementById('read-memories') as HTMLButtonElement | null;
-  if (read) read.disabled = !!mine.reading || !(mine.watching && readsRunning(mine.watching)) && !mine.channels.every((other) => other.seen?.state === 'ready');
+  if (read) {
+    read.disabled = !!mine.reading || !(mine.watching && readsRunning(mine.watching)) && !mine.channels.every((other) => other.seen?.state === 'ready');
+    const why = read.disabled && !mine.reading ? whyNotRead(mine, now) : '';
+    const line = byId('read-why');
+    if (line.textContent !== why) line.textContent = why;
+  }
   byId(`no-cells-${n}`).hidden = cells.length > 0;
   showGraph(index);
   byId(`problem-${n}`).textContent = own.problem;
@@ -743,6 +749,16 @@ function saveCsv(index: number): void {
   if (rec.length) saveFile(recordingCsv(rec), 'text/csv', `icharger-CH${index + 1}-${new Date(rec[0]!.at).toISOString().slice(0, 16).replace(':', '')}.csv`);
 }
 
+/** What to do about each channel that keeps the memories from being read. */
+function whyNotRead(mine: Connection, now: number): string {
+  const clears = !!mine.watching && stops(mine.watching); // the page has a Clear results button
+  return mine.channels.flatMap((c, i) => {
+    if (!c.seen || !c.now || c.seen.state === 'ready') return [];
+    const advice = !canClear(c.seen, now) ? 'Wait until it is ready, or stop it' : clears ? 'Press Clear results' : 'Clear it on the charger';
+    return [`The memories can be read when CH-${i + 1} is ready. It shows \u201c${stateText(c.seen, c.now)}\u201d. ${advice}.`];
+  }).join(' ');
+}
+
 /** The question on the charger's screen, with its answers. Drawn once for each question, so that its buttons stay in place. */
 function showQuestion(mine: Connection, index: number, c: ChannelStatus): void {
   const n = index + 1;
@@ -763,9 +779,14 @@ function showQuestion(mine: Connection, index: number, c: ChannelStatus): void {
   own.reply = '';
   box.hidden = false;
   const usb = session?.usb ?? mine.watching;
+  // The numbers were read on a DX8. On a model where answering was not tried, the person reads the charger's own text first.
+  const untried = !!usb && startUntried(usb.deviceId);
   const text = QUESTION[c.question];
+  const known = !!text && !untried;
   const problem = el('p', { class: 'hint bad', role: 'alert' });
   const reply = async (yes: boolean) => {
+    const read = () => known || wasRead.checked; // may be unticked while an answer is on its way
+    if (!read()) return;
     for (const b of buttons) b.disabled = true;
     problem.textContent = '';
     own.reply = yes ? 'Yes' : 'No';
@@ -773,7 +794,7 @@ function showQuestion(mine: Connection, index: number, c: ChannelStatus): void {
       own.reply = '';
       problem.textContent = `${(e as Error).message}.`;
       logUsb(`CH-${n} answer: ${(e as Error).message}`);
-      for (const b of buttons) b.disabled = false;
+      for (const b of buttons) b.disabled = !read();
       if (!mine.usb.usable && connection === mine) {
         disconnect();
         alertLost();
@@ -783,16 +804,17 @@ function showQuestion(mine: Connection, index: number, c: ChannelStatus): void {
       }
     }
   };
-  // An unknown question is answered only after it was read on the charger.
+  // An unknown question, or one on an untried model, is answered only after it was read on the charger.
   const buttons = !usb || !(canStart(usb) || (TRIAL && canWrite(usb))) ? [] : [
-    el('button', { type: 'button', disabled: !text, onclick: () => void reply(false) }, 'No'),
-    el('button', { type: 'button', disabled: !text, onclick: () => void reply(true) }, c.question === 1 ? 'Yes, discharge normally' : c.question === 18 && own.cells ? `Yes, run as ${own.cells}` : 'Yes')];
+    el('button', { type: 'button', disabled: !known, onclick: () => void reply(false) }, 'No'),
+    el('button', { type: 'button', disabled: !known, onclick: () => void reply(true) }, untried ? 'Yes' : c.question === 1 ? 'Yes, discharge normally' : c.question === 18 && own.cells ? `Yes, run as ${own.cells}` : 'Yes')];
   const wasRead = el('input', { type: 'checkbox', id: `question-read-${n}` });
   wasRead.addEventListener('change', () => { for (const b of buttons) b.disabled = !wasRead.checked; });
   box.replaceChildren(el('h3', {}, 'The charger is asking ', el('small', {}, `No. ${c.question}`)),
-    el('p', { class: 'hint', role: 'alert' }, text ?? 'This question is not known here yet. Read it on the charger\u2019s screen, and note its exact text before you answer.'),
+    el('p', { class: 'hint', role: 'alert' }, !text ? 'This question is not known here yet. Read it on the charger\u2019s screen, and note its exact text before you answer.'
+      : untried ? `Read the question on the charger\u2019s screen before you answer. On a DX8 this number means: ${text}` : text),
     ...(c.question === 18 ? [el('p', { class: 'hint' }, `${own.cells ? `Set: ${own.cells}. ` : 'The charger shows the number that is set. '}Measured: ${c.outputV.toFixed(2)} V. A wrong number of cells can cause a fire.`)] : []),
-    ...(!text && buttons.length ? [el('label', { class: 'ack', for: wasRead.id }, wasRead, el('span', {}, 'I have read the question on the charger, and know what Yes and No do.'))] : []),
+    ...(!known && buttons.length ? [el('label', { class: 'ack', for: wasRead.id }, wasRead, el('span', {}, 'I have read the question on the charger, and know what Yes and No do.'))] : []),
     ...(buttons.length ? [el('div', { class: 'orders' }, ...buttons)] : [el('p', { class: 'hint' }, 'Answer it on the charger.')]), problem);
 }
 
@@ -872,7 +894,7 @@ function checkPanel(index: number, slot: number, program: Program): void {
   if (!s?.usb || !now) return;
   const n = index + 1;
   const plan = planStart(s.original, slot, program, now);
-  const number = startNumberProblem(s.usb.deviceId, slot, s.original.order.indexOf(slot));
+  const number = startNumberProblem(s.usb.deviceId, slot, s.original.order.indexOf(slot), connection?.usb.numbering);
   const problems = [...plan.problems, ...(number ? [number] : []),
     ...(RECORD_CHANGED(s, slot) || slotInvalid(s, slot) ? ['This memory has changes that are not written to the charger yet. Write or undo them first'] : [])];
   const fits = el('input', { type: 'checkbox', id: `start-fits-${n}` });
@@ -885,8 +907,45 @@ function checkPanel(index: number, slot: number, program: Program): void {
     ...plan.notes.map((x) => el('p', { class: 'hint' }, x)),
     ...problems.map((x) => el('p', { class: 'hint bad', role: 'alert' }, `Cannot start: ${x}.`)),
     ...(problems.length ? [] : [el('label', { class: 'ack', for: fits.id }, fits, el('span', {}, plan.counted ? `The battery on CH-${n} has ${plan.cells} cell${plan.cells > 1 ? 's' : ''} and matches this type and capacity.` : `The battery on CH-${n} matches this type, number of cells and capacity.`))]),
+    ...(number && startUntried(s.usb.deviceId) ? numberingTest(index, slot, program, now) : []),
     el('div', { class: 'orders' }, el('button', { type: 'button', onclick: () => choosePanel(index, slot, program) }, 'Back'), problems.length === 0 && go));
   title.focus();
+}
+
+/** The offer to find out how this charger numbers memories, with nothing connected. */
+function numberingTest(index: number, slot: number, program: Program, now: ChannelStatus): Node[] {
+  const s = session!;
+  const pair = numberingPair(s.original);
+  if (index !== 0 || !pair || channelsOf(s.usb!.deviceId) !== 1) return [el('p', { class: 'hint' }, 'Only a memory in the same slot as its place in the list can be started until that is known.')];
+  const button = el('button', { type: 'button', id: 'test-numbering', onclick: async () => {
+    const mine = connection;
+    const own = mine?.channels[index];
+    if (!mine || !own || own.busy) return;
+    button.disabled = true;
+    own.busy = 'start';
+    own.errorTold = true; // the error is the expected end
+    const stop = byId(`stop-${index + 1}`) as HTMLButtonElement;
+    stop.disabled = false; // from the first moment, as for a start
+    stop.focus();
+    const say = (text: string) => { own.problem = text; const line = document.getElementById(`problem-${index + 1}`); if (line) line.textContent = text; };
+    say('Testing\u2026');
+    try {
+      const found = await mine.usb.testNumbering({ list: s.usb!.order, ...pair, memories: [memoryBytes(s.original, pair.slot), memoryBytes(s.original, pair.other)] });
+      logUsb(`Numbering test: slot ${pair.slot} against slot ${pair.other}: ${found ?? 'no answer'}`);
+      say(found
+        ? `This charger goes by ${found === 'slot' ? 'slot' : 'place in the list'}. Start now works for every lithium memory until you disconnect. Please report this answer, so that the page keeps it.`
+        : 'The test gave no answer. Save the USB debug log and report it.');
+    } catch (e) {
+      logUsb(`Numbering test: ${(e as Error).message}`);
+      if (own.busy === 'start') say(`${(e as Error).message}. Check the charger.`); // else Stop says how it went
+    } finally {
+      if (own.busy === 'start') own.busy = null; // a stop that was asked for meanwhile ends by itself
+      closePanel(index + 1);
+    }
+  } }, 'Test the numbering');
+  const connected = now.outputV > 0.5 || now.cellsMV.length > 0;
+  return [el('p', { class: 'hint' }, `To find out which it is, disconnect the battery, both leads, and open this again. The page then orders one charge with nothing connected, which the charger ends with an error. The memory that counted the run (${memoryName(s.original, pair.slot)} or ${memoryName(s.original, pair.other)}) gives the answer.`),
+    ...(connected ? [] : [el('div', { class: 'orders' }, button)])];
 }
 
 async function startNow(index: number, slot: number, program: Program, cells: number): Promise<void> {
@@ -949,7 +1008,7 @@ function liveView(): HTMLElement {
     el('p', { class: 'hint' }, usb && stops(usb)
       ? `Read about once a second. ${starts(usb) ? '' : 'Start on the charger. '}Stop works here only while this page is connected, so stay near the charger\u2019s own button and never leave a battery unattended.${connection?.bridge ? ` If the ${connection.bridge === 'network' ? 'network' : 'Bluetooth link'} drops, this page cannot stop a channel: the charger goes on by its own settings.` : ''}`
       : 'Read about once a second. Use the charger itself to start and stop, and never leave a battery unattended.'),
-    usb && stops(usb) && startUntried(usb.deviceId) && el('p', { class: 'hint bad' }, `Stop, Start and answering questions have not been tried on a real ${CHARGERS.find((c) => c.usb?.id === usb.deviceId)?.name}. Stay at the charger.`),
+    usb && stops(usb) && startUntried(usb.deviceId) && el('p', { class: 'hint bad' }, `${stopTried(usb.deviceId) ? 'Start' : 'Stop, Start'} and answering questions have not been tried on a real ${CHARGERS.find((c) => c.usb?.id === usb.deviceId)?.name}. Stay at the charger.`),
     el('p', { class: 'hint' }, 'The graphs hold what this page has read of a run. They are lost when you close or reload it, so save what you want to keep.'),
     alertSwitches(el),
     el('p', { id: 'link-state', class: 'hint' }, 'Reading\u2026'),
@@ -2158,7 +2217,6 @@ byId('review').addEventListener('click', () => {
 });
 // Typing makes the button clickable at once; the click itself stores the value first.
 byId('app').addEventListener('input', () => { if (session) updateReviewButton(session); });
-byId('version').textContent = `Version ${__APP_VERSION__}`;
 document.addEventListener('dragover', (e) => { if (e.dataTransfer?.types.includes('Files')) { e.preventDefault(); document.body.classList.add('dropping'); } });
 document.addEventListener('dragleave', (e) => { if (!e.relatedTarget) document.body.classList.remove('dropping'); });
 document.addEventListener('drop', (e) => {

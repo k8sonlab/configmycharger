@@ -13,7 +13,6 @@ const connect = byId<HTMLButtonElement>('connect');
 const status = byId('status');
 let capture: Capture | null = null;
 
-byId('version').textContent = `Version ${__APP_VERSION__}`;
 connect.disabled = !usbSupported;
 if (!usbSupported) status.textContent = 'This browser cannot read USB chargers. Use Chrome or Edge on a computer.';
 

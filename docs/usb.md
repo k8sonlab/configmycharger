@@ -9,7 +9,7 @@ DX12, both on firmware 1.19 (2026-12-23). The code is `src/core/usb.ts` (protoco
 | DX8 | 0xA6 | 1.19 | read and write |
 | DX12 | 0xA7 | 1.19 | read and write |
 | DX6 | 0xA5 (guess) | none (1109 allowed) | read, write, stop, start; untried |
-| S6 | 0xA2 | 2103 | read, write, stop, start; only reading tried |
+| S6 | 0xA2 | 2103 | read, write, stop, start; reading, stop and clear tried |
 
 The DX6 entry was added at the owner's request before any DX6 was connected: the ID is guessed from the other two. A DX6 with another ID is not read, and the page shows its number. Confirm the ID before adding a firmware under `stop` or `start`.
 
@@ -27,7 +27,8 @@ Stop, start, answering a question and changing the current are on for both as we
 the program numbers, the channel selection, the run status and control status numbers, register 57 for a question, the
 current's scale and sign, and what registers 0x8005 and 0x8006 hold. The checks are the DX8's, with the model's own limits,
 and an S6 refuses channel 2. `usb.startBy` is not set for either, so only a memory whose slot is its place in the list is
-started.
+started, until `testNumbering()` has told which it is on the connected charger (one-channel chargers only, so not the DX6): one charge ordered with no battery, as was
+done on the DX8 and DX12 to settle theirs.
 
 This is the `usb` entry of each profile in `src/core/chargers.ts`. The start page takes its list from there. The DX12 answers
 at the same addresses with the same block sizes, its built-in memories read like the DX8's, and every setup value was within
@@ -82,7 +83,7 @@ charger alone, and checks that both channels are still ready before each selecti
   Order 1 is refused outside `startChannel()`, order 2 outside `changeLimits()`, and order 8 outside `answerQuestion()`.
 - Writing needs a firmware listed under `usb.write` in the charger's profile, or a newer one.
 - A pull is refused unless both channels are ready and without current. After connecting to a charger that is in use, the person can
-  have them read all the same (`usb.readRunning`). Tried by the owner on one DX8 (firmware 1.19, 2026-12-24) during a charge, after which the other
+  have them read all the same (`usb.readRunning`). It is on for the DX6 and S6 too, at the owner's request and untried there, as is the stop that protects the run. Tried by the owner on one DX8 (firmware 1.19, 2026-12-24) during a charge, after which the other
   channel was started; switched on for the DX12 as well, but not tried there. It compares the running channel after each memory and stops it when its current jumps or turns. After connecting, the page reads only the
   info and live registers. Nothing is written, not even a memory selection, until the person asks for the memories or gives an order.
 - An answer is waited for 3 seconds. After a missing one nothing more is sent, so that a late reply is never taken for another one. Only reading tries again:

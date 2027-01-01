@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseBak, setField } from '../src/core/bak.ts';
-import { beyond, canBeStarted, planStart, type Program } from '../src/core/start.ts';
+import { beyond, canBeStarted, numberingPair, planStart, type Program } from '../src/core/start.ts';
 import type { ChannelStatus } from '../src/core/usb.ts';
-import { syntheticBak } from './helpers.ts';
+import { syntheticBak, syntheticSetupBak } from './helpers.ts';
 
 const live = (outputV: number, over: Partial<ChannelStatus> = {}): ChannelStatus => ({ run: 0, error: 0, inputV: 12, outputV, currentA: 0, capacityMAh: 0, internalC: 25, externalC: 25, cellsMV: [], question: 0, timeS: 0, powerW: 0, cellsMOhm: [], packMOhm: 0, lineMOhm: 0, balancing: false, cellsBalancing: [], cycles: 0, control: 0, ...over });
 
@@ -72,4 +72,21 @@ test('Start: what stops a running channel', () => {
   assert.match(beyond(limits, live(4.0, { run: 41, error: 4 }))!, /error 4$/);
   assert.match(beyond(limits, live(0, { run: 41, error: 1280 }))!, /no battery/);
   assert.equal(beyond(limits, live(4.0, { run: 7, currentA: 0.5, error: 1280 })), null); // left from an earlier run
+});
+
+test('Storage: a battery already at the voltage is not said to be discharged', () => {
+  const bak = memory({ cells: 2 });
+  const at = (outputV: number) => planStart(bak, 0, 'storage', live(outputV)).notes.join(' ');
+  assert.match(at(7.702), /at this voltage already/);
+  assert.match(at(7.9), /will be discharged/);
+  assert.match(at(7.4), /will be charged/);
+});
+
+test('Numbering: a synchronous memory is not used for the test', () => {
+  const bak = parseBak(syntheticSetupBak());
+  for (const n of bak.order) setField(bak, n, 'channel_mode', 0);
+  const pair = numberingPair(bak);
+  assert.ok(pair);
+  setField(bak, pair.slot, 'channel_mode', 1);
+  assert.notDeepEqual(numberingPair(bak), pair);
 });
