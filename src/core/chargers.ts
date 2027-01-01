@@ -33,10 +33,7 @@ export interface Charger {
   // `stop` and `start` are the same for stopping and starting a channel. `startBy` says what the number of a memory
   // means in a start: its slot or its place in the list. While that is not known, only a memory where both are the same is started.
   // `startUntried`: stop and start are switched on, but were not tried on this model: say so before a start.
-<<<<<<< HEAD
   // `stopTried`: of those, stop and clearing the results have been since.
-=======
->>>>>>> origin/main
   // `readRunning`: the firmware that memories are read with while a channel runs. Tried on the DX8; the others took it over from there.
   // `channels` and `cells`: for a model with one channel, and for one that reports something else than 0x8000 in the
   // cell registers beyond its last cell. `systemBytes`: where the setup block is not the DX8's size.
@@ -133,11 +130,7 @@ export const S6: Charger = {
   // The owner read the memories of a real one with the editor. Writing was switched on, and the S6 listed as
   // supported, by the owner's call before writing or restoring was tried on it. Stop and start followed the same way,
   // as the DX8 does them. `startBy` is not known, so only a memory in the same slot as its place is started.
-<<<<<<< HEAD
   usb: { id: 0xa2, write: [2103], stop: [2103], start: [2103], startUntried: true, stopTried: true, readRunning: [2103], channels: 1, cells: 6, systemBytes: 156 },
-=======
-  usb: { id: 0xa2, write: [2103], stop: [2103], start: [2103], startUntried: true, readRunning: [2103], channels: 1, cells: 6, systemBytes: 156 },
->>>>>>> origin/main
   gaps: [], // its Pb menu has not been checked
   setupGaps: ['Charge power limit', 'Discharge power limit', 'Anti-sparking of output port'].map((label) => ({ where: 'Output power', label })),
   fields: {
