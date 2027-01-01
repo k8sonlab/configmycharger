@@ -245,6 +245,24 @@ describe('backup editor', () => {
     await end(v);
   });
 
+  test('the menu leads to the help for this page, in a new tab while a file is open', async () => {
+    const v = await editor(synthetic());
+    const link = v.page.locator('#help-link');
+    assert.equal(await link.getAttribute('target'), '_blank');
+    await v.page.click('#menu-button');
+    const [help] = await Promise.all([v.context.waitForEvent('page'), link.click()]);
+    await help.locator('#guide').waitFor();
+    await help.close();
+    assert.equal(await v.page.textContent('#filename'), 'mine.bak', 'the file stays open');
+    await v.page.click('#menu-button');
+    await v.page.click('#close');
+    assert.equal(await link.getAttribute('target'), '');
+    await v.page.click('#menu-button');
+    await link.click();
+    await v.page.waitForURL(/help\.html#guide$/);
+    await end(v);
+  });
+
   test('memories are copied into a backup of another charger', async () => {
     const v = await editor(synthetic());
     await v.page.click('#menu-button');
