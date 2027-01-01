@@ -9,7 +9,8 @@ start a charge or change a setting. The web editor can, once you switch on [webs
 
 **Experimental.** Tried on an ESP32-S3 board with an idle DX12 (firmware 1.19): Wi-Fi, MQTT, live values, the charger
 setup and the memories worked. Not tried: a running charge or discharge, a DX8, a balance lead and a server with TLS.
-DX8 and DX12 are read in full; another model only gives its live values.
+DX8, DX12, DX6 and S6 are read in full; another model only gives its live values. An S6 has one channel, so nothing is
+published under `ch/2/` (from firmware 0.7; not tried with an S6 on a board).
 
 ## Wiring (ESP32-S3 Super Mini)
 The S3 is needed: the C3 Super Mini has no USB host.
@@ -142,13 +143,13 @@ The protocol is at the top of `main/ble.c`.
 
 ## Reading the memories
 Reading selects each memory on the charger in turn. That most likely froze one DX8 whose screen was in use, so it happens
-only when you ask: a short press of **BOOT**, or the button on the page. Both channels must be ready, and reading stops
-when one is started. The memory that was selected is then not selected again, so check which one the charger shows.
+only when you ask: a short press of **BOOT**, or the button on the page. Both channels must be ready (an S6 has one), and
+reading stops when one is started. The memory that was selected is then not selected again, so check which one the charger shows.
 `setup`, `memories` and `memory/SLOT` are sent only when they differ from what the bridge sent before, so the first read
 after a restart sends them all, and a later one only what changed. Each read ends with `memories_read` on `events`.
 "Also read the memories when a charger is plugged in" on the page makes it automatic.
 
-When a channel cannot be read five times in a row, both are told as `offline`.
+When a channel cannot be read five times in a row, every channel is told as `offline`.
 
 ## Capture for a new charger model
 To add a model the editor does not know, such as a 406 Duo or 4010 Duo, someone who has one can use the bridge to record

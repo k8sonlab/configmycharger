@@ -8,7 +8,8 @@ By itself the only thing it writes is which memory is selected, which is needed 
 the same [MQTT commands](../esp32/README.md#commands) as the ESP32 bridge: stop and clear a channel, read the memories,
 change the interval and restart. It cannot start a charge or change a setting.
 
-**Not tried on a charger yet.** DX8 and DX12 are read in full; another model only gives its live values.
+**Not tried on a charger yet.** DX8, DX12, DX6 and S6 are read in full; another model only gives its live values.
+An S6 has one channel, so nothing is published under `ch/2/`.
 
 ## What you need
 - Linux with Docker. Docker on macOS or Windows cannot pass the charger's USB into a container.
@@ -48,7 +49,7 @@ happens only when you ask:
 
     docker compose kill -s USR1
 
-Both channels must be ready, and reading stops when one is started, or when the container is stopped. The result is on
+Both channels must be ready (an S6 has one), and reading stops when one is started, or when the container is stopped. The result is on
 the `events` topic.
 
 ## Differences from the ESP32 bridge

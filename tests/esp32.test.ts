@@ -10,11 +10,11 @@ import { fileURLToPath } from 'node:url';
 import { OUTPUT, generate } from '../scripts/esp32-fields.ts';
 import { UsbCharger, listWith } from '../src/core/usb.ts';
 import { batteryType, getDisplayName, getField, parseBak, recordOffset } from '../src/core/bak.ts';
-import { DX8 } from '../src/core/chargers.ts';
+import { DX8, S6 } from '../src/core/chargers.ts';
 import { FIELDS, appliesTo, fieldFor, findOption } from '../src/core/fields.ts';
 import { DX8_SYSTEM, getSystem } from '../src/core/system.ts';
 import { firmwareText } from '../src/core/usb.ts';
-import { FakeCharger } from './fake-charger.ts';
+import { FakeCharger, s6 } from './fake-charger.ts';
 import { captureCharger, type Capture } from '../src/core/capture.ts';
 
 test('the generated tables of the ESP32 bridge match src/core', () => {
@@ -26,13 +26,12 @@ const skip = spawnSync('gcc', ['--version']).status !== 0 && 'no gcc';
 
 interface Message { topic: string; payload: string; retain: boolean }
 
-async function withBridge(work: (charger: FakeCharger, run: (command: string) => Promise<{ ok: boolean; messages: Message[]; answer: string }>) => Promise<void>) {
+async function withBridge(work: (charger: FakeCharger, run: (command: string) => Promise<{ ok: boolean; messages: Message[]; answer: string }>) => Promise<void>, charger = new FakeCharger()) {
   const dir = mkdtempSync(join(tmpdir(), 'bridge-'));
   const binary = join(dir, 'host');
   const core = join(esp32, 'main/core');
   execFileSync('gcc', ['-std=gnu11', '-Wall', '-Wextra', '-I', core, join(core, 'charger.c'), join(core, 'bridge.c'), join(core, 'capture.c'), join(esp32, 'test/host.c'), '-lm', '-o', binary]);
   const child = spawn(binary, { stdio: ['pipe', 'pipe', 'inherit'] });
-  const charger = new FakeCharger();
   let messages: Message[] = [];
   let ok = true;
   let answer = '';
@@ -174,6 +173,47 @@ test('the bridge reads the memories as the web editor does, and only selects the
   assert.ok(charger.writes.every(([address]) => address === 0x8001), 'only the memory selection is written');
   assert.equal(charger.selected, 2, 'the selection is put back');
 }));
+
+test('the bridge reads an S6 with its one channel, its six cells and its shorter setup and list', { skip }, () => withBridge(async (charger, run) => {
+  await run('announce');
+  await run('attach');
+  charger.input.set(0x100 + 55, 7);
+  charger.input.set(0x100 + 4, 250);
+  charger.input.set(0x100 + 11, 3912);
+  for (let r = 17; r < 27; r++) charger.input.set(0x100 + r, 3904); // what an S6 holds past its 6th cell
+  let { messages, ok } = await run('poll');
+  assert.ok(ok);
+  assert.equal(json(messages, 'charger').model, 'S6');
+  assert.equal(json(messages, 'charger').memoriesSupported, true);
+  assert.equal(last(messages, 'ch/1/state'), 'charging');
+  assert.deepEqual(json(messages, 'ch/1/live').cells_V, [3.912]);
+  // What an earlier charger, or the start of the bridge, left of a channel 2 is removed, and no more is said of one.
+  assert.deepEqual(messages.filter((m) => m.topic.startsWith('ch/2/')).map((m) => [m.topic, m.payload, m.retain]), [['ch/2/state', '', true], ['ch/2/alert', '', true]]);
+
+  charger.input.set(0x100 + 55, 0);
+  charger.input.set(0x100 + 4, 0);
+  ({ messages } = await run('poll'));
+  assert.equal(last(messages, 'ch/1/state'), 'ready');
+  assert.ok(messages.every((m) => !m.topic.startsWith('ch/2/')));
+
+  ({ ok, messages } = await run('memories'));
+  assert.ok(ok, last(messages, 'events'));
+  const order = [...charger.bak.subarray(0x0a02, 0x0a02 + charger.bak[0x0a00]!)];
+  assert.deepEqual(json(messages, 'memories').map((m: { slot: number }) => m.slot), order);
+  const setup = json(messages, 'setup').settings;
+  assert.deepEqual(Object.keys(setup), S6.system!.map((d) => d.key));
+  assert.equal(charger.selected, 2, 'the selection is put back');
+  assert.ok(charger.writes.every(([address]) => address === 0x8001), 'only the memory selection is written');
+
+  ({ messages } = await run('cmd stop 2'));
+  assert.match(json(messages, 'events').message, /one channel/);
+  ({ messages } = await run('cmd stop 1'));
+  assert.match(json(messages, 'events').message, /not supported/);
+
+  ({ messages } = await run('detach'));
+  assert.equal(last(messages, 'ch/1/state'), 'offline');
+  assert.ok(messages.every((m) => !m.topic.startsWith('ch/2/')));
+}, s6()));
 
 test('a second read of the memories sends only what changed', { skip }, () => withBridge(async (charger, run) => {
   const kept = (messages: Message[]) => messages.map((m) => m.topic).filter((t) => t === 'setup' || t.startsWith('memor'));

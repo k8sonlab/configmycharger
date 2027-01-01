@@ -45,6 +45,7 @@ typedef struct {
   int timeout_ms;
   bool failed;      // an answer was missed: a late one could be taken for the next one, until chg_recover()
   uint16_t id;      // the device ID of the first answer
+  int cells;        // the cell registers to read; fewer once a model with fewer cells is known
   char error[64];   // why the last call returned false
 } chg_charger_t;
 

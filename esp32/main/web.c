@@ -239,7 +239,7 @@ static esp_err_t page(httpd_req_t *req) {
   }
   if (!timed) time_warning(req);
   chunk(req, "<form method=post action=/read><button>Read memories now</button></form>"
-    "<p class=note>Both channels must be ready. Leave the charger's screen alone while it reads.</p></section>");
+    "<p class=note>Every channel must be ready. Leave the charger's screen alone while it reads.</p></section>");
   group(req, "New charger model", !strcmp(app_charger_text(), "unknown model"));
   chunk(req, "<p>Saves what the charger answers into one file, to send to whoever adds your model to the editor. It holds the "
     "model, versions, charger settings, live values and your memories with their names, but not the serial number.</p>"
