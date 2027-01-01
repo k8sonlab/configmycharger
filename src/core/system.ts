@@ -107,17 +107,16 @@ export const DX12_SYSTEM = dxSystem([11, 48], [12, 48], 1700, 1200, 50);
 // DX6 manual V1.0.2. No DX6 file has been seen, so the positions are assumed to be the DX8's.
 export const DX6_SYSTEM = dxSystem([9, 33], [9, 33], 1500, 900, 40);
 
-// The S6 has no USB PD at 0x208, so what the DX8 keeps after it sits two bytes lower. One S6 backup, whose values
-// are the defaults of the S6 manual V1.0.4. Where a setting reads 0 there, its place rests on the others and it is
-// only shown. The output power limits and anti-sparking have not been located.
-const S6_SHOWN = new Set(['temp_unit', 'done_beep_length', 'language']);
+// The S6 has no USB PD at 0x208, so what the DX8 keeps after it sits two bytes lower. S6 backups, whose values are
+// the defaults of the S6 manual V1.0.4. Where a setting reads 0 there (temperature unit, done beep length, language),
+// its place rests on the others; the owner's call is to trust it. The output power limits and anti-sparking have not
+// been located.
 export const S6_SYSTEM: readonly SystemField[] = dxSystem([9, 31], [9, 31], 1100, 1100, 40)
   .filter((d) => !/^ch[12]_|^partiality$|^anti_spark$|^usb_pd$/.test(d.key))
   .map((d) => ({
     ...d,
     offset: d.offset > 0x208 ? d.offset - 2 : d.offset,
     ...(/^input[1-4]_(regen_)?current_A$/.test(d.key) ? { max: 45 } : {}),
-    writable: d.writable && !S6_SHOWN.has(d.key),
   }));
 
 // The Duos keep these four where the DX8 does: one 4010 Duo and two 406 Duo backups hold the defaults of their
