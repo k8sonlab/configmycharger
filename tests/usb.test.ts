@@ -795,6 +795,15 @@ test('USB: memories are read while a channel runs, only where that is allowed, a
   assert.equal((await stops[0]!).currentA, 0);
 });
 
+test('USB: with newer firmware memories are read while a channel runs, without the trial switch, and it is stopped if disturbed', async () => {
+  const newer = () => { const f = charging(); f.input.set(0x237, 0); f.input.set(0x204, 0); f.input.set(7, 1200); return f; };
+  assert.equal((await new UsbCharger(newer()).pull(() => {}, true)).memories.length, 3);
+  const upset = newer();
+  const usb = new UsbCharger(upset);
+  await assert.rejects(usb.pull((done) => { if (done === 1) upset.input.set(0x104, 200); }, true), /CH-1 changed .* CH-1 was stopped/);
+  assert.equal((await usb.channel(1)).currentA, 0);
+});
+
 test('USB: a question of the charger is answered, only the one that was shown, and Yes never unasked', async () => {
   const { fake, usb, start } = await startable((f) => { f.onStart = 'ask'; f.input.set(0x139, 28672); });
   const running = start(); // waits for the answer longer than it would wait for a start

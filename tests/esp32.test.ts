@@ -327,6 +327,26 @@ test('a stop is refused on firmware older than it was tried with', { skip }, () 
   assert.equal(charger.writes.length, 0);
 }));
 
+test('a stop on newer firmware stops only the channel asked for', { skip }, () => withBridge(async (charger, run) => {
+  charger.input.set(7, 1200);
+  await run('attach');
+  run7(charger, 1);
+  run7(charger, 2);
+  await run('poll');
+  const { messages } = await run('cmd stop 2');
+  assert.equal(result(messages).ok, true, result(messages).message);
+  assert.equal(charger.input.get(0x200 + 4), 0);
+  assert.equal(charger.input.get(0x100 + 4), 100);
+}));
+
+test('a stop is refused when the charger reports no firmware version', { skip }, () => withBridge(async (charger, run) => {
+  charger.input.set(7, 0x8000);
+  await run('attach');
+  run7(charger, 1);
+  assert.equal(result((await run('cmd stop 1')).messages).ok, false);
+  assert.equal(charger.writes.length, 0);
+}));
+
 test('a command with a payload that is not right does nothing', { skip }, () => withBridge(async (charger, run) => {
   await run('attach');
   run7(charger, 1);
