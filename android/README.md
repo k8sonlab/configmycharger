@@ -16,8 +16,29 @@ later one does not install over it: remove the app first.
 
 ## Releases and the signing key
 
-Android installs an update only if it is signed with the same key as the installed app. The key is never committed.
-A release is signed when `ANDROID_KEYSTORE` (the file's path), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and
-`ANDROID_KEY_PASSWORD` are set. No release is published yet.
+Android installs an update only if it is signed with the same key as the installed app. Whoever has the key can make
+an update that phones accept, and without it no update is possible (people would have to remove the app first). It is
+never committed and never sent to anyone.
 
-The app asks `https://configmycharger.app/app/version.json` for a newer version (see `Updates.java`).
+### Once: make the key and give it to GitHub
+
+1. On your own computer (`keytool` comes with any JDK, and with Android Studio):
+
+       keytool -genkeypair -keystore configmycharger.jks -alias app -keyalg RSA -keysize 4096 -validity 10000
+
+   Choose a long password. The alias has to be `app`.
+2. Copy the file as text. Windows PowerShell:
+   `[Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD\configmycharger.jks")) | Set-Clipboard`.
+   Linux: `base64 -w0 configmycharger.jks`. macOS: `base64 -i configmycharger.jks | pbcopy`.
+3. In the repository: **Settings > Environments > New environment**, named `android-release`. Under **Deployment
+   branches and tags**, allow only `main`. Add two **environment secrets**: `ANDROID_KEYSTORE_BASE64` (the text from
+   step 2) and `ANDROID_KEYSTORE_PASSWORD`.
+4. Keep `configmycharger.jks` and the password somewhere safe of your own, offline.
+
+### Release
+
+**Actions > Android release > Run workflow** on `main`, with a version such as `0.1.0`, higher than the last. It builds
+and signs the app, publishes the GitHub release `android-v0.1.0` and publishes the site again, which then offers the
+download at `https://configmycharger.app/bridge.html?app` (no page links there) and tells installed apps about it
+(`app/version.json`, see `Updates.java`). That is unlisted, not private: anyone who has the address, or looks at the
+repository's releases, can download it.

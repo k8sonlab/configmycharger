@@ -21,7 +21,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v5
         with:
           gradle-version: '8.14.3'
-      - run: gradle -p android assembleDebug lintDebug
+      # The release build stays unsigned here; it only has to build.
+      - run: gradle -p android assembleDebug lintDebug assembleRelease
       - uses: actions/upload-artifact@v5
         with:
           name: config-my-charger-debug-apk
