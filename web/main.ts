@@ -22,6 +22,7 @@ import { openBridge } from './net.ts';
 import { bluetoothSupported, openBluetooth } from './ble.ts';
 import { RUN_NAME, modifyPlan, type ModifyPlan, type RunKind } from '../src/core/modify.ts';
 import { logUsb, setUpUsbLog } from './usblog.ts';
+import { native, toBase64 } from './app.ts';
 import { alertPerson, alertSwitches, alertsOn, keepScreen, primeAlerts } from './alerts.ts';
 import { QUESTION, canClear, controlText, endedBy, errorText, follow, hasFailed, isAsking, isKnownStatus, stateText, timeText, type Seen } from '../src/core/live.ts';
 import { addSample, recordingCsv, type Recording } from '../src/core/record.ts';
@@ -1127,7 +1128,7 @@ function bluetoothWay(): HTMLElement {
     bluetoothSupported ? el('div', { class: 'fields' }, field(password, 'Password of the bridge')) : '',
     button,
     el('p', { class: 'hint' }, 'Experimental. Needs bridge firmware 0.6.1 or newer.'),
-    el('p', { id: 'ble-status', class: 'hint', role: 'status' }, bluetoothSupported ? 'Chrome or Edge, near the bridge.' : 'Needs Chrome or Edge on Android, Windows, macOS or ChromeOS.'));
+    el('p', { id: 'ble-status', class: 'hint', role: 'status' }, bluetoothSupported ? 'Chrome or Edge, near the bridge.' : 'Needs Chrome or Edge on Android, Windows, macOS or ChromeOS, or the Android app.'));
 }
 
 const ICONS = {
@@ -2066,6 +2067,10 @@ function undoWriteDialog(s: Session): void {
 const baseName = (s: Session) => s.fileName.replace(/\.bak$/i, '');
 
 function saveFile(data: BlobPart, type: string, name: string): void {
+  if (native) { // the app's web view saves no downloads
+    void new Blob([data]).arrayBuffer().then((bytes) => native!.save(name, type, toBase64(new Uint8Array(bytes))));
+    return;
+  }
   const url = URL.createObjectURL(new Blob([data], { type }));
   const a = el('a', { href: url, download: name });
   document.body.append(a);

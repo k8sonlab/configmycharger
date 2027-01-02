@@ -2,10 +2,12 @@
 // (esp32/main/ble.c). It needs no network. The password and the reports go to the bridge the person picks, over a link
 // that was paired with its PIN, and nowhere else.
 //
-// Web Bluetooth: Chrome and Edge on Android, Windows, macOS and ChromeOS. Not on an iPhone or iPad.
+// Web Bluetooth: Chrome and Edge on Android, Windows, macOS and ChromeOS. Not on an iPhone or iPad. The Android app
+// (android/) gives its web view the same through web/app.ts.
 
 import { REPORT_SIZE } from '../src/core/usb.ts';
 import type { OpenLink } from './hid.ts';
+import { appBluetooth, native } from './app.ts';
 
 export const SERVICE = '6b1c0001-6f0a-4b5e-9a3d-1c2e7f8a9b10';
 export const SIGN_IN = '6b1c0002-6f0a-4b5e-9a3d-1c2e7f8a9b10';
@@ -24,7 +26,7 @@ interface Device extends EventTarget {
   gatt: { connected: boolean; connect(): Promise<{ getPrimaryService(uuid: string): Promise<Service> }>; disconnect(): void };
 }
 interface Bluetooth { requestDevice(options: { filters: { services: string[] }[] }): Promise<Device> }
-const bluetooth = (navigator as unknown as { bluetooth?: Bluetooth }).bluetooth;
+const bluetooth: Bluetooth | undefined = native ? appBluetooth(native) : (navigator as unknown as { bluetooth?: Bluetooth }).bluetooth;
 
 export const bluetoothSupported = bluetooth !== undefined;
 
