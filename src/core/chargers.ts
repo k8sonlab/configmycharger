@@ -97,11 +97,11 @@ export const DX6: Charger = {
   ...DX8,
   id: 'DX6', name: 'DX6',
   match: { header: [0xd2, 0x75, 0x55, 0x04, 0xe8, 0x03], versions: [1109] },
-  untried: true,
   system: DX6_SYSTEM,
   // No DX6 has been connected. Its device ID is a guess (the DX8 is 0xA6, the DX12 0xA7), so it is read only: a
   // wrong guess shows the real number on the page, to be reported.
-  // Writing: the owner's call, before any DX6 was connected, for the firmware it was tried with on the DX8 and DX12.
+  // Writing, and listing the DX6 as supported: the owner's calls, before any DX6 file or charger was seen. Writing is
+  // for the firmware it was tried with on the DX8 and DX12.
   // Another firmware, ID or block size is not written to.
   usb: { id: 0xa5, write: [1109], stop: [1109], start: [1109], startUntried: true, readRunning: [1109] },
   fields: {
