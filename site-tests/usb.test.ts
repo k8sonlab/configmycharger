@@ -73,6 +73,21 @@ describe('USB in the browser', () => {
     await end(v);
   });
 
+  test('the memories can be read again next to the Live tab, and unwritten changes are asked about first', async () => {
+    const v = await read();
+    await v.page.fill('#f-capacity_mAh', '2200');
+    await v.page.press('#f-capacity_mAh', 'Tab');
+    v.page.once('dialog', (d) => void d.dismiss());
+    await v.page.click('#read-memories');
+    assert.equal(await v.page.inputValue('#f-capacity_mAh'), '2200');
+    v.page.once('dialog', (d) => void d.accept());
+    await v.page.click('#read-memories');
+    await v.page.locator('#memories-tab[aria-current]').waitFor();
+    assert.notEqual(await v.page.inputValue('#f-capacity_mAh'), '2200');
+    assert.ok(v.fake.writes.every(([address]) => address === 0x8001));
+    await end(v);
+  });
+
   test('an edit is written after it was confirmed, and can be undone', async () => {
     const v = await read();
     const before = record(v.fake);
