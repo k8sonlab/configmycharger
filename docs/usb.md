@@ -8,10 +8,10 @@ DX12, both on firmware 1.19 (2026-12-23). The code is `src/core/usb.ts` (protoco
 |---|---|---|---|
 | DX8 | 0xA6 | 1.19 | read and write |
 | DX12 | 0xA7 | 1.19 | read and write |
-| DX6 | 0xA5 (guess) | none (1109 allowed) | read, write, stop, start; untried |
+| DX6 | 0xA5 | 1.19 (reported by the owner, 2027-01-02) | read, write, stop, start |
 | S6 | 0xA2 | 2103 | read, write, stop, start; reading, stop and clear tried |
 
-The DX6 entry was added at the owner's request before any DX6 was connected: the ID is guessed from the other two. A DX6 with another ID is not read, and the page shows its number. Confirm the ID before adding a firmware under `stop` or `start`.
+The DX6 entry was added at the owner's request before any DX6 was connected, with an ID guessed from the other two. On 2027-01-02 the owner reported reading, writing, stopping and starting a DX6 as working. A DX6 with another ID is not read, and the page shows its number.
 
 Junsi's newer firmware only fixes things (the owner's call, 2027-01-01), so the firmware under `write`, `stop` and
 `readRunning` also stands for every newer one (`supportedVersion()`), with the same device ID and block sizes. The page
@@ -22,8 +22,8 @@ Writing memories, the list and the setup is switched on for the DX6 (firmware 1.
 before either was written to. It is refused unless the device ID, firmware (or newer), setup size and memory size are the expected
 ones, and every write is read back as on the DX8.
 
-Stop, start, answering a question and changing the current are on for both as well, by the owner's call and untried
-(`usb.startUntried`, which makes the page say so). Everything about them is assumed from the DX8: the registers and orders,
+Stop, start, answering a question and changing the current are on for both as well, by the owner's call. They were reported as working on a DX6 (2027-01-02) and are untried
+on an S6, except stopping and clearing (`usb.startUntried`, which makes the page say so). Everything about them is assumed from the DX8: the registers and orders,
 the program numbers, the channel selection, the run status and control status numbers, register 57 for a question, the
 current's scale and sign, and what registers 0x8005 and 0x8006 hold. The checks are the DX8's, with the model's own limits,
 and an S6 refuses channel 2. `usb.startBy` is not set for either, so only a memory whose slot is its place in the list is
@@ -83,8 +83,8 @@ charger alone, and checks that both channels are still ready before each selecti
   Order 1 is refused outside `startChannel()`, order 2 outside `changeLimits()`, and order 8 outside `answerQuestion()`.
 - Writing needs a firmware listed under `usb.write` in the charger's profile, or a newer one.
 - A pull is refused unless both channels are ready and without current. After connecting to a charger that is in use, the person can
-  have them read all the same (`usb.readRunning`). It is on for the DX6 and S6 too, at the owner's request and untried there, as is the stop that protects the run. Tried by the owner on one DX8 (firmware 1.19, 2026-12-24) during a charge, after which the other
-  channel was started; switched on for the DX12 as well, but not tried there. It compares the running channel after each memory and stops it when its current jumps or turns. After connecting, the page reads only the
+  have them read all the same (`usb.readRunning`). It is on for the DX6 and S6 too, at the owner's request; on 2027-01-02 the owner reported it working on the DX12, DX6 and S6. Tried by the owner on one DX8 (firmware 1.19, 2026-12-24) during a charge, after which the other
+  channel was started; switched on for the DX12 as well. It compares the running channel after each memory and stops it when its current jumps or turns. After connecting, the page reads only the
   info and live registers. Nothing is written, not even a memory selection, until the person asks for the memories or gives an order.
 - An answer is waited for 3 seconds. After a missing one nothing more is sent, so that a late reply is never taken for another one. Only reading tries again:
   `recover()` waits until a late reply must have come, then checks that the same model answers. Reading the memories sends an unanswered read, or memory
@@ -172,7 +172,7 @@ The owner used both buttons on the page with the same DX12, and on one DX8 (firm
 The current's scale fits: 9 mAh in 63 s at a reading of 0.49 to 0.50 A.
 
 ## Starting a channel
-Listed under `usb.start`: the DX8 and DX12 with firmware 1.19, and untried the DX6 (1.19) and S6 (2.13).
+Listed under `usb.start`: the DX8 and DX12 with firmware 1.19, the DX6 (1.19), and the S6 (2.13), where starting is untried.
 
 0x8000 selects the program (0 charge, 1 storage, 2 discharge; 3 cycle and 4 balance are not used), 0x8001 the memory,
 0x8002 the channel; order 1 starts. `startChannel()` first makes sure that the channel is ready and that the list and the memory
@@ -185,7 +185,7 @@ the number is counted from the balance lead, whose cells must each fit the type 
 (not tried on a charger); without a balance lead, Auto is refused.
 
 The owner tried it from the page on one DX12 and one DX8 (firmware 1.19, 2026-12-24) with 1S LiPos: charge, storage and discharge, stopping them,
-and a charge on both channels with only one of them stopped. Not tried: packs of more cells, a balance lead, and other lithium types.
+and a charge on both channels with only one of them stopped. Packs of more cells and other lithium types were reported as working on 2027-01-02.
 
 In a start, 0x8001 is the slot, not the place in the list: with number 1 a DX12 (firmware 1.19, 2026-12-24, twice, no battery) ran slot 1,
 which was at position 2, as its run counter shows. A DX8 (firmware 1.19, same day, once, no battery) did the same: slot 1
