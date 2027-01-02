@@ -58,6 +58,10 @@ const themeSwitch = `<div id="theme" class="theme" role="radiogroup" aria-label=
 ${THEMES.map(([value, name, icon]) => `    <label title="${name}"><input type="radio" name="theme" value="${value}" aria-label="${name}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icon}</svg></label>`).join('\n')}
   </div>`;
 
+/** The Android app's release on the site, set when one was published (pages.yml). Without it, nothing offers the app. */
+const ANDROID = process.env['ANDROID_VERSION'] ?? '';
+const android = (html: string) => html.replace(/<!--ANDROID-->([\s\S]*?)<!--\/ANDROID-->\n?/g, ANDROID ? '$1' : '').replaceAll('%ANDROID%', ANDROID);
+
 /** The header that the plain pages share and the footer of every page. They write them as %HEADER% and %FOOTER%. */
 function shared(html: string, path: string): string {
   const here = path.endsWith('/index.html') ? './' : `./${path.split('/').pop()}`;
@@ -79,7 +83,7 @@ function shared(html: string, path: string): string {
   <p><strong>%SITE%</strong> by K8sOnLab &copy; 2026 &middot; Independent, free and open-source project. <strong>Not affiliated with or endorsed by Junsi or iCharger.</strong> Use at your own risk.</p>
   <p><a href="https://github.com/k8sonlab/configmycharger" rel="noreferrer">Source code</a> &middot; AGPL-3.0 &middot; Version ${VERSION}</p>
 </footer>`;
-  return html.replace('%TELEGRAM%', () => telegram).replace('%HEADER%', header).replace('%NAV%', `${nav}\n  <div class="end">${manage}</div>`).replace('%THEME%', themeSwitch).replace('%FOOTER%', footer).replaceAll('%MANAGE%', MANAGE).replaceAll('%BRIDGE%', BRIDGE).replaceAll('%SITE%', SITE).replaceAll('%ESP32%', esp32Version());
+  return android(html).replace('%TELEGRAM%', () => telegram).replace('%HEADER%', header).replace('%NAV%', `${nav}\n  <div class="end">${manage}</div>`).replace('%THEME%', themeSwitch).replace('%FOOTER%', footer).replaceAll('%MANAGE%', MANAGE).replaceAll('%BRIDGE%', BRIDGE).replaceAll('%SITE%', SITE).replaceAll('%ESP32%', esp32Version());
 }
 
 export default defineConfig({
