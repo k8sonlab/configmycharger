@@ -91,6 +91,8 @@ give `192.168.4.1`.
 - While anyone is on this network the bridge does not look for your Wi-Fi. Once they leave, it looks again every 30
   seconds and closes its own network when it has joined.
 - The bridge takes two devices at a time on it.
+- **Two short presses of BOOT** (within half a second) open it at any time, also while your Wi-Fi is there, which stays
+  connected. Two more, or a restart, close it again; without your Wi-Fi it stays open, as it is needed then.
 
 **A phone's hotspot.** Give the hotspot's name and password as the bridge's Wi-Fi (2.4 GHz). A hotspot with the same
 name and password as your home Wi-Fi is joined without changing anything. The phone then reaches the bridge at the

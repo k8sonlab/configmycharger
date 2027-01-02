@@ -12,9 +12,9 @@
 
 static const char *TAG = "wifi";
 #define FALL_BACK_S 30 // without the configured network, until the bridge opens its own
-static volatile bool connected, own_network;
+static volatile bool connected, own_network, kept; // kept: the own network was asked for with the button
 static char address[16];
-static esp_timer_handle_t retry, give_up;
+static esp_timer_handle_t retry, give_up, asked;
 
 static char opened_with[64]; // the password the own network was last opened with
 
@@ -45,15 +45,23 @@ static bool joined(void) {
 
 /**
  * Looks for the configured network, and closes the bridge's own once it is back. Neither happens while someone is on
- * the own network: the radio is shared, so searching would disturb them, and closing it would cut them off.
+ * the own network: the radio is shared, so searching would disturb them, and closing it would cut them off. One asked
+ * for with the button stays open.
  */
 static void connect(void *unused) {
   if (joined()) esp_timer_start_once(retry, 10 * 1000000ULL);
   else if (!connected) esp_wifi_connect();
-  else if (own_network) set_mode(false);
+  else if (own_network && !kept) set_mode(false);
 }
 
 static void fall_back(void *unused) { if (!connected && !own_network) set_mode(true); }
+
+// Switched off, it closes at once when the configured network is there. Otherwise it is still needed.
+static void toggle(void *unused) {
+  kept = !kept;
+  if (kept && !own_network) set_mode(true);
+  else if (!kept && own_network && connected) set_mode(false);
+}
 
 static void on_event(void *unused, esp_event_base_t base, int32_t id, void *data) {
   if (base == WIFI_EVENT && id == WIFI_EVENT_STA_START) {
@@ -85,9 +93,11 @@ void wifi_start(void) {
   ESP_ERROR_CHECK(esp_wifi_set_storage(WIFI_STORAGE_RAM));
   ESP_ERROR_CHECK(esp_event_handler_register(WIFI_EVENT, ESP_EVENT_ANY_ID, on_event, NULL));
   ESP_ERROR_CHECK(esp_event_handler_register(IP_EVENT, IP_EVENT_STA_GOT_IP, on_event, NULL));
-  const esp_timer_create_args_t a = { .callback = connect, .name = "retry" }, b = { .callback = fall_back, .name = "give_up" };
+  const esp_timer_create_args_t a = { .callback = connect, .name = "retry" }, b = { .callback = fall_back, .name = "give_up" },
+    c = { .callback = toggle, .name = "asked" };
   ESP_ERROR_CHECK(esp_timer_create(&a, &retry));
   ESP_ERROR_CHECK(esp_timer_create(&b, &give_up));
+  ESP_ERROR_CHECK(esp_timer_create(&c, &asked));
 
   set_mode(!config.wifi_ssid[0]);
   if (config.wifi_ssid[0]) {
@@ -107,6 +117,9 @@ void wifi_start(void) {
 void wifi_power_save(void) {
   ESP_ERROR_CHECK(esp_wifi_set_ps(config.remote && !ble_running() ? WIFI_PS_NONE : WIFI_PS_MIN_MODEM));
 }
+
+// On the timers' task, like the rest that switches the own network.
+void wifi_own_toggle(void) { esp_timer_start_once(asked, 1000); }
 
 bool wifi_connected(void) { return connected; }
 

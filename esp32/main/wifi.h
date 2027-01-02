@@ -9,6 +9,8 @@
 void wifi_start(void);
 /** No power saving while website control is on. */
 void wifi_power_save(void);
+/** Opens the own network beside the configured one and keeps it open, or ends that again. A restart ends it too. */
+void wifi_own_toggle(void);
 bool wifi_connected(void);
 /** The own network is open with an earlier password: the new one needs a restart. */
 bool wifi_password_waits(void);
