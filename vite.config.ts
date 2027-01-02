@@ -111,6 +111,6 @@ export default defineConfig({
   define: { __APP_VERSION__: JSON.stringify(VERSION) },
   build: {
     outDir: '../dist', emptyOutDir: true, target: 'es2022', modulePreload: { polyfill: false },
-    rolldownOptions: { input: ['index', 'manage', 'editor', 'manual', 'bridge', 'icharger2mqtt', 'downloads', 'help', 'send', 'capture'].map((page) => fileURLToPath(new URL(`./web/${page}.html`, import.meta.url))) },
+    rolldownOptions: { input: ['index', 'manage', 'editor', 'manual', 'bridge', 'icharger2mqtt', 'downloads', 'help', 'send', 'capture', 'push-test'].map((page) => fileURLToPath(new URL(`./web/${page}.html`, import.meta.url))) },
   },
 });
