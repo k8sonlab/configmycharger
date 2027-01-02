@@ -1222,7 +1222,7 @@ function startScreen(): HTMLElement {
     el('h2', { id: 'chargers-title' }, 'Chargers'),
     chargerTable(),
     planned.length ? el('p', { class: 'hint' }, `Planned: ${planned.join(', ')}`) : '',
-    el('p', { class: 'private' }, 'Your file stays on this device. It is read and changed in your browser and never uploaded.'),
+    el('p', { class: 'private' }, 'Your backup file is private. It opens only in your browser and is never sent to us or anyone else.'),
     el('h2', {}, 'Before you use an edited file'),
     el('ul', {},
       el('li', {}, 'Keep the original backup. This page never changes it.'),
