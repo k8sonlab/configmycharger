@@ -98,6 +98,7 @@ describe('USB in the browser', () => {
     await v.page.evaluate(() => {
       new MutationObserver((_, seen) => {
         if (!document.getElementById('read-status')?.textContent?.startsWith('Reading memory')) return;
+        document.getElementById('live-tab')!.click(); // draws the page again in the middle of the read
         (window as unknown as { stopReady: boolean }).stopReady = !(document.getElementById('stop-1') as HTMLButtonElement).disabled;
         seen.disconnect();
       }).observe(document.getElementById('app')!, { subtree: true, childList: true, characterData: true });

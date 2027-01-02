@@ -2231,6 +2231,9 @@ function render(): void {
   }
   updateReviewButton(s);
   showAddress();
+  // The channels are not read while the memories are, so a page drawn again then shows what was read last, Stop included.
+  const mine = connection;
+  if (mine?.reading) for (const i of mine.channels.keys()) drawChannel(mine, i);
 }
 
 function updateReviewButton(s: Session): void {
