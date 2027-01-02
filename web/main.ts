@@ -70,7 +70,7 @@ const stops = (usb: UsbInfo | UsbSnapshot) => canStop(usb) || (TRIAL && canWrite
 // A start needs the memories, which are not read yet while a charger is only watched.
 const starts = (usb: UsbInfo | UsbSnapshot) => usb === session?.usb && (canStart(usb) || (TRIAL && canWrite(usb)));
 
-const readsRunning = (usb: UsbInfo) => canReadRunning(usb) || (TRIAL && canWrite(usb));
+const readsRunning = (usb: Pick<UsbInfo, 'deviceId' | 'firmware'>) => canReadRunning(usb) || (TRIAL && canWrite(usb));
 
 // Changing the limits of a running channel was not tried on a charger yet, so it shows only with ?amps in the address.
 const TRY_AMPS = new URLSearchParams(location.search).has('amps');
@@ -219,36 +219,57 @@ function showUsb(snapshot: UsbSnapshot): void {
     : `Connected ${over}. View only: writing has not been tried on a ${modelOf(snapshot)} with firmware ${firmwareText(snapshot.firmware)} yet. You can look at everything, watch the live values and save a USB backup.`, !editable);
 }
 
-/** Reads the memories of a charger that was connected while a channel was in use. */
-async function readWatched(): Promise<void> {
+/** Reads the memories of the connected charger, for the first time or again. */
+async function readMemories(): Promise<void> {
   const mine = connection;
-  if (!mine?.watching || mine.reading) return;
+  if (!mine || mine.reading || !(mine.watching || session?.usb)) return;
+  const again = !mine.watching;
+  if (again && hasUnsaved() && !window.confirm('Reading the memories again drops your changes that were not written to the charger. Read them?')) return;
   mine.reading = true;
+  // Read again from the Live tab, so that Stop stays within reach while the other tabs wait.
+  if (again) { session!.live = true; render(); }
   (byId('read-memories') as HTMLButtonElement).disabled = true;
+  const lastWrite = session?.lastWrite; // reading again does not take back what can be undone
+  let failed = '';
   try {
+    // The live values are not read while the memories are, so the channels are shown as they are now before that.
+    if (again) {
+      for (const i of mine.channels.keys()) {
+        const c = await mine.usb.channel(i + 1);
+        if (connection !== mine) return;
+        showChannel(mine, i, c);
+      }
+    }
     const snapshot = await mine.usb.pull((done, total) => {
       if (connection === mine) byId('read-status').textContent = `Reading memory ${done} of ${total}\u2026`;
     }, true);
     if (connection !== mine) return;
+    mine.reading = false; // before the tabs are drawn again
     mine.watching = undefined;
     const runs = !mine.channels.every((c) => c.seen?.state === 'ready');
     showUsb(snapshot);
+    if (again && session) { session.lastWrite = lastWrite; updateReviewButton(session); }
     if (runs && session) { session.live = true; render(); }
   } catch (e) {
     if (connection !== mine) return;
     const text = `Could not read the memories. ${(e as Error).message}.`;
     logUsb(text);
-    if (mine.usb.usable) byId('read-status').textContent = text;
+    if (mine.usb.usable) { failed = text; byId('read-status').textContent = text; }
     else {
       disconnect();
       alertLost();
+      if (session) lostCharger(session);
       notice(text);
       render();
     }
   } finally {
     mine.reading = false;
+    if (again && failed && connection === mine) { render(); byId('read-status').textContent = failed; }
   }
 }
+
+/** Why the memories cannot be read now, and how far a read has come. */
+const readNotes = () => [el('p', { id: 'read-why', class: 'hint' }), el('p', { id: 'read-status', class: 'hint', role: 'status' })];
 
 /** The whole page while a charger is watched: the live values, and the way on. */
 function watchView(info: UsbInfo): HTMLElement {
@@ -256,13 +277,13 @@ function watchView(info: UsbInfo): HTMLElement {
     el('p', {}, `${info.model}, firmware ${firmwareText(info.firmware)}. Connected. Only live values are read, and nothing on the charger is changed until you use a button here.`),
     !!CHARGERS.find((c) => c.name === info.model)?.untried && el('p', { class: 'hint' }, `USB with the ${info.model} is under testing, so check what you see against the charger\u2019s screen.`),
     untriedFirmware(info) && el('p', { class: 'hint' }, `Firmware ${firmwareText(info.firmware)} is newer than the editor was tried with, so check what you see against the charger\u2019s screen.${canStop(info) ? ' Starting a channel from this page is off.' : ''}`),
+    // The same place as the tabs of a charger whose memories were read.
+    knownLayout(info) && el('nav', { class: 'views', 'aria-label': 'Sections' },
+      el('button', { type: 'button', 'aria-current': 'page' }, 'Live'),
+      el('button', { type: 'button', id: 'read-memories', disabled: true, onclick: () => void readMemories() }, 'Read the memories')),
     knownLayout(info) && el('p', { class: 'hint' }, `Read the memories to ${canStart(info) ? 'edit them or to start one' : canWrite(info) ? 'edit them' : 'look at them'}. This selects each memory on the charger for a moment, so leave the charger's screen and buttons alone until it is done. ${readsRunning(info) ? `If a channel is running, it is stopped when reading disturbs it.${startUntried(info.deviceId) ? ` Reading during a run${stopTried(info.deviceId) ? ' has' : ', and that stop, have'} not been tried on a real ${info.model}.` : ''}` : channelsOf(info.deviceId) === 1 ? 'The channel must be ready.' : 'Both channels must be ready.'}`),
-    liveView(),
-    el('div', { class: 'buttons' },
-      knownLayout(info) && el('button', { type: 'button', id: 'read-memories', class: 'primary', disabled: true, onclick: () => void readWatched() }, 'Read the memories'),
-      el('button', { type: 'button', id: 'disconnect', onclick: () => { disconnect(); notice(null); render(); } }, 'Disconnect')),
-    el('p', { id: 'read-why', class: 'hint' }),
-    el('p', { id: 'read-status', class: 'hint', role: 'status' }));
+    ...readNotes(),
+    liveView());
 }
 
 type Bridge = 'network' | 'bluetooth';
@@ -685,7 +706,16 @@ function showChannel(mine: Connection, index: number, c: ChannelStatus): void {
   // Also while the Live tab is not shown, as the next run may be one that was started on the charger.
   if (state === 'ready' && !own.busy) { own.job = null; own.cells = ''; }
   if (!own.busy && (own.problem.includes(' may ') ? state === 'ready' || (state === 'stopped' && before !== 'stopped') : state === 'running')) own.problem = '';
-  if (!document.getElementById(`values-${n}`)) return;
+  drawChannel(mine, index);
+}
+
+/** Puts what was last read of a channel on the Live tab, where that is shown. */
+function drawChannel(mine: Connection, index: number): void {
+  const n = index + 1;
+  const own = mine.channels[index]!;
+  const c = own.now;
+  if (!c || !own.seen || !document.getElementById(`values-${n}`)) return;
+  const now = Date.now();
   const item = (label: string, value: string, set = '') => el('div', {}, el('dt', {}, label), el('dd', {}, value, set && el('small', {}, set)));
   const cells = c.cellsMV;
   const ran = own.seen.state !== 'ready'; // before that, these are left from the last run
@@ -728,7 +758,8 @@ function showChannel(mine: Connection, index: number, c: ChannelStatus): void {
   showQuestion(mine, index, c);
   const read = document.getElementById('read-memories') as HTMLButtonElement | null;
   if (read) {
-    read.disabled = !!mine.reading || !(mine.watching && readsRunning(mine.watching)) && !mine.channels.every((other) => other.seen?.state === 'ready');
+    const usb = mine.watching ?? session?.usb;
+    read.disabled = !!mine.reading || !(usb && readsRunning(usb)) && !mine.channels.every((other) => other.seen?.state === 'ready');
     const why = read.disabled && !mine.reading ? whyNotRead(mine, now) : '';
     const line = byId('read-why');
     if (line.textContent !== why) line.textContent = why;
@@ -741,7 +772,7 @@ function showChannel(mine: Connection, index: number, c: ChannelStatus): void {
   const start = document.getElementById(`start-${n}`) as HTMLButtonElement | null;
   const panel = document.getElementById(`start-panel-${n}`);
   if (panel && !panel.hidden && (own.busy || own.seen.state !== 'ready')) closePanel(n);
-  if (start) start.disabled = own.busy !== null || own.seen.state !== 'ready' || !panel?.hidden;
+  if (start) start.disabled = !!mine.reading || own.busy !== null || own.seen.state !== 'ready' || !panel?.hidden;
   if (own.busy === 'start' || own.busy === 'amps') { stop.disabled = false; return; } // Stop must work from the first moment
   stop.disabled = own.busy !== null || (own.seen.state !== 'running' && own.seen.state !== 'starting');
   (byId(`clear-${n}`) as HTMLButtonElement).disabled = own.busy !== null || !canClear(own.seen, now);
@@ -1411,13 +1442,17 @@ const listSetupChanges = (s: Session) => (s.bak.charger.system ?? []).some((d) =
 
 /** The two halves of a backup, for chargers whose setup is known. */
 function viewSwitch(s: Session): HTMLElement {
+  const reading = !!connection?.reading;
   const tab = (setup: boolean, id: string, label: string, flag?: Child) =>
-    el('button', { type: 'button', id, 'aria-current': !s.live && !!s.setup === setup ? 'page' : undefined, onclick: () => { s.setup = setup; s.live = false; render(); byId(id).focus(); } }, label, flag);
+    el('button', { type: 'button', id, disabled: reading, 'aria-current': !s.live && !!s.setup === setup ? 'page' : undefined, onclick: () => { s.setup = setup; s.live = false; render(); byId(id).focus(); } }, label, flag);
   return el('nav', { class: 'views', 'aria-label': 'Sections' },
-    tab(false, 'memories-tab', 'Battery memories'),
-    tab(true, 'setup', 'Charger setup',
-      [...s.invalid.keys()].some((k) => k.startsWith('setup:')) ? el('b', { class: 'bad' }, 'needs fixing') : listSetupChanges(s) && el('b', { class: 'edited' }, 'edited')),
-    s.usb && connection && el('button', { type: 'button', id: 'live-tab', 'aria-current': s.live ? 'page' : undefined, onclick: () => { s.live = true; render(); byId('live-tab').focus(); } }, 'Live'));
+    s.usb && connection && el('button', { type: 'button', id: 'live-tab', 'aria-current': s.live ? 'page' : undefined, onclick: () => { s.live = true; render(); byId('live-tab').focus(); } }, 'Live'),
+    // A narrow screen shows only the first word, so that the tabs stay on one line.
+    s.usb && connection && el('button', { type: 'button', id: 'read-memories', disabled: reading, title: 'Read the memories again', 'aria-label': 'Read the memories again', onclick: () => void readMemories() },
+      '\u21BB Read', el('span', { class: 'long' }, ' the memories')),
+    tab(false, 'memories-tab', 'Memories'),
+    tab(true, 'setup', 'Setup',
+      [...s.invalid.keys()].some((k) => k.startsWith('setup:')) ? el('b', { class: 'bad' }, 'needs fixing') : listSetupChanges(s) && el('b', { class: 'edited' }, 'edited')));
 }
 
 function setupRow(s: Session, d: SystemField, unused = false, label: Child | Child[] = d.label): HTMLElement {
@@ -2131,6 +2166,8 @@ function showAddress(): void {
 
 /** An address typed or picked in the browser. One that cannot be shown now is put back by render(). */
 function openAddress(): void {
+  // While the memories are read the page stays on Live: an edit made elsewhere would be replaced by what is read.
+  if (connection?.reading) return showAddress();
   const s = session;
   // The view is the last part. A model in front that is not the open one is put right by render().
   const want = location.hash.slice(1).split('/').pop();
@@ -2156,6 +2193,7 @@ function render(): void {
     link.rel = busy ? 'noopener' : '';
   }
   byId('close').textContent = connection ? 'Disconnect' : 'Close file';
+  byId('disconnect').hidden = !connection;
   if (!s) byId('review').hidden = true;
   byId('filename').textContent = s ? s.fileName : '';
   const device = byId('device');
@@ -2185,7 +2223,7 @@ function render(): void {
   app.className = 'workspace';
   const setup = !!s.setup && !!s.bak.charger.system;
   const runs = savedRuns();
-  app.replaceChildren(...(runs ? [runs] : []), ...(s.bak.charger.system ? [viewSwitch(s)] : []), ...(s.live ? [liveView()] : setup ? [setupEditor(s)] : [memoryList(s), editor(s)]));
+  app.replaceChildren(...(runs ? [runs] : []), ...(s.bak.charger.system ? [viewSwitch(s)] : []), ...(s.live ? [...(s.usb && connection ? [el('div', { class: 'reading' }, ...readNotes())] : []), liveView()] : setup ? [setupEditor(s)] : [memoryList(s), editor(s)]));
   const list = document.querySelector('.memories');
   if (list) list.scrollTop = scroll;
   const tabs = document.querySelector<HTMLElement>('.tabs');
@@ -2195,6 +2233,9 @@ function render(): void {
   }
   updateReviewButton(s);
   showAddress();
+  // The channels are not read while the memories are, so a page drawn again then shows what was read last, Stop included.
+  const mine = connection;
+  if (mine?.reading) for (const i of mine.channels.keys()) drawChannel(mine, i);
 }
 
 function updateReviewButton(s: Session): void {
@@ -2203,10 +2244,10 @@ function updateReviewButton(s: Session): void {
   const button = byId('review') as HTMLButtonElement;
   // A USB snapshot is not a .bak: it is written to the charger, or saved in its own format.
   button.hidden = !!s.usb && s.readOnly;
-  byId('undo-write').hidden = !s.lastWrite?.length || !connection;
+  byId('undo-write').hidden = !s.lastWrite?.length || !connection || !!connection.reading;
   byId('convert').hidden = !!s.usb;
   byId('save-usb').hidden = !s.usb;
-  button.disabled = s.readOnly || s.fromDefaults === true || (n === 0 && s.invalid.size === 0 && !hasDraft());
+  button.disabled = !!connection?.reading || s.readOnly || s.fromDefaults === true || (n === 0 && s.invalid.size === 0 && !hasDraft());
   const action = s.usb ? 'Review and write' : 'Review and save';
   button.textContent = n ? `${action} (${n})` : action;
 }
@@ -2216,6 +2257,7 @@ setUpTheme(byId('theme'));
 setUpMenu(byId('menu'), byId('menu-button'));
 setUpUsbLog((text) => saveFile(text, 'text/plain', `usb-log-${new Date().toISOString().slice(0, 19).replace(/:/g, '-')}.txt`));
 byId('close').addEventListener('click', closeFile);
+byId('disconnect').addEventListener('click', closeFile);
 byId('convert').addEventListener('change', (e) => {
   const select = e.target as HTMLSelectElement;
   const to = CHARGERS.find((c) => c.id === select.value);
