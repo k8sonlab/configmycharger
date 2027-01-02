@@ -129,10 +129,16 @@ document.addEventListener('visibilitychange', () => void screen());
 // ---------- the switches ----------
 type Make = <K extends keyof HTMLElementTagNameMap>(tag: K, props?: Record<string, unknown>, ...children: (Node | string | false)[]) => HTMLElementTagNameMap[K];
 
+let sayAgain = () => {};
+/** The app calls this when what it may show has changed. */
+Object.assign(globalThis, { chargerAlertsChanged: () => sayAgain() });
+
 export function alertSwitches(el: Make): HTMLElement {
   const blocked = el('p', { class: 'hint bad', role: 'status', id: 'alerts-blocked' });
   const say = () => {
-    blocked.textContent = !on || native ? '' : !('Notification' in window) ? 'This browser shows no notifications, so an alert only sounds and vibrates where it can.'
+    blocked.textContent = !on ? ''
+      : native ? (native.notifies() ? '' : 'Notifications are off for this app, so no alert reaches you. Allow them in Android\u2019s settings for the app.')
+      : !('Notification' in window) ? 'This browser shows no notifications, so an alert only sounds and vibrates where it can.'
       : Notification.permission === 'denied' ? 'Notifications are blocked for this site, so an alert only sounds and vibrates. Allow them in the browser\u2019s settings for this site.' : '';
     blocked.hidden = !blocked.textContent;
   };
@@ -151,6 +157,8 @@ export function alertSwitches(el: Make): HTMLElement {
   const stay = el('input', { type: 'checkbox', id: 'awake-on', checked: awake });
   stay.addEventListener('change', () => { store(AWAKE, awake = stay.checked); void screen(); });
   say();
+  // The app asks about notifications in a window of its own, and they can be changed in Android's settings.
+  if (native) sayAgain = say;
   return el('div', { class: 'alerts' },
     el('label', { class: 'graph-on', for: alerts.id }, alerts, 'Alert me on this device'),
     !!wakeLock && el('label', { class: 'graph-on', for: stay.id }, stay, 'Keep the screen on'),

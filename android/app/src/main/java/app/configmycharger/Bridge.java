@@ -1,5 +1,6 @@
 package app.configmycharger;
 
+import android.app.NotificationManager;
 import android.util.Base64;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
@@ -32,6 +33,11 @@ final class Bridge {
     @JavascriptInterface
     public void watch(boolean on) {
         web.post(() -> activity.watch(on));
+    }
+
+    @JavascriptInterface
+    public boolean notifies() {
+        return activity.getSystemService(NotificationManager.class).areNotificationsEnabled();
     }
 
     @JavascriptInterface

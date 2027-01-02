@@ -7,6 +7,8 @@ export interface Native {
   ble(message: string): void;
   /** True while there is something to watch: the app then keeps running with the screen off. */
   watch(on: boolean): void;
+  /** False while Android shows no notifications of the app. */
+  notifies(): boolean;
   alert(kind: string, title: string, body: string, tag: string): void;
   /** Saves to Downloads. False if that failed; the app says why. */
   save(name: string, type: string, base64: string): boolean;

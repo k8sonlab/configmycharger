@@ -37,6 +37,7 @@ test('in the app, Bluetooth, watching and saving go through the app', async () =
         });
       },
       watch(on: boolean) { log.push(`watch ${on}`); },
+      notifies: () => false,
       alert(kind: string) { log.push(`alert ${kind}`); },
       save(name: string) {
         log.push(`save ${name.replace(/.*\./, '')}`);
@@ -53,6 +54,7 @@ test('in the app, Bluetooth, watching and saving go through the app', async () =
   await v.page.locator('#link-state').filter({ hasText: 'Last answer' }).waitFor();
   assert.deepEqual((await log()).slice(0, 2), ['choose', 'connect']);
   assert.ok((await log()).includes('watch true'), 'alerts are on in the app unless switched off');
+  assert.match(await v.page.locator('#alerts-blocked').innerText(), /Notifications are off for this app/);
   await v.page.uncheck('#alerts-on');
   assert.equal((await log()).filter((l) => l.startsWith('watch')).at(-1), 'watch false');
   await v.page.check('#alerts-on');

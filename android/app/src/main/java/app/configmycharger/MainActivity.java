@@ -100,6 +100,7 @@ public final class MainActivity extends Activity {
         Runnable then = afterPermissions;
         afterPermissions = null;
         if (code == PERMISSIONS && then != null) then.run();
+        sayAlerts();
     }
 
     /** While true the page keeps running as if it were on screen, and the service keeps the phone awake for it. */
@@ -131,6 +132,11 @@ public final class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         if (watching() && !serviceStarted) startWatching();
+        sayAlerts();
+    }
+
+    private void sayAlerts() {
+        web.evaluateJavascript("window.chargerAlertsChanged?.()", null);
     }
 
     /** True while an update would cut something off. */
