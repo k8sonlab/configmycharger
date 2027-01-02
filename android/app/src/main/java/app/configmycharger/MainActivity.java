@@ -185,13 +185,20 @@ public final class MainActivity extends Activity {
         }
     }
 
+    /** Leaves an open file, as its button does (and asks first about unsaved changes). A connection is not ended. */
+    private static final String CLOSE_FILE = "(() => { const b = document.getElementById('close');"
+            + " if (b && b.textContent === 'Close file') b.click(); })()";
+
     /**
      * A link that asks for a new window: the page does that while it holds a file or a connection, so as not to be
      * left. The site's other pages are shown over it, the Manage page is it, and everything else goes to the browser.
      */
     private void openWindow(Uri uri) {
         if (!ours(uri)) browse(uri);
-        else if (manage(uri)) closeSide();
+        else if (manage(uri)) {
+            if (side != null) closeSide();
+            else web.evaluateJavascript(CLOSE_FILE, null);
+        }
         else {
             if (side == null) {
                 side = new WebView(this);
