@@ -229,8 +229,17 @@ async function readMemories(): Promise<void> {
   // Read again from the Live tab, so that Stop stays within reach while the other tabs wait.
   if (again) { session!.live = true; render(); }
   (byId('read-memories') as HTMLButtonElement).disabled = true;
+  const lastWrite = session?.lastWrite; // reading again does not take back what can be undone
   let failed = '';
   try {
+    // The live values are not read while the memories are, so the channels are shown as they are now before that.
+    if (again) {
+      for (const i of mine.channels.keys()) {
+        const c = await mine.usb.channel(i + 1);
+        if (connection !== mine) return;
+        showChannel(mine, i, c);
+      }
+    }
     const snapshot = await mine.usb.pull((done, total) => {
       if (connection === mine) byId('read-status').textContent = `Reading memory ${done} of ${total}\u2026`;
     }, true);
@@ -239,6 +248,7 @@ async function readMemories(): Promise<void> {
     mine.watching = undefined;
     const runs = !mine.channels.every((c) => c.seen?.state === 'ready');
     showUsb(snapshot);
+    if (again && session) { session.lastWrite = lastWrite; updateReviewButton(session); }
     if (runs && session) { session.live = true; render(); }
   } catch (e) {
     if (connection !== mine) return;
@@ -248,6 +258,7 @@ async function readMemories(): Promise<void> {
     else {
       disconnect();
       alertLost();
+      if (session) lostCharger(session);
       notice(text);
       render();
     }
@@ -695,7 +706,16 @@ function showChannel(mine: Connection, index: number, c: ChannelStatus): void {
   // Also while the Live tab is not shown, as the next run may be one that was started on the charger.
   if (state === 'ready' && !own.busy) { own.job = null; own.cells = ''; }
   if (!own.busy && (own.problem.includes(' may ') ? state === 'ready' || (state === 'stopped' && before !== 'stopped') : state === 'running')) own.problem = '';
-  if (!document.getElementById(`values-${n}`)) return;
+  drawChannel(mine, index);
+}
+
+/** Puts what was last read of a channel on the Live tab, where that is shown. */
+function drawChannel(mine: Connection, index: number): void {
+  const n = index + 1;
+  const own = mine.channels[index]!;
+  const c = own.now;
+  if (!c || !own.seen || !document.getElementById(`values-${n}`)) return;
+  const now = Date.now();
   const item = (label: string, value: string, set = '') => el('div', {}, el('dt', {}, label), el('dd', {}, value, set && el('small', {}, set)));
   const cells = c.cellsMV;
   const ran = own.seen.state !== 'ready'; // before that, these are left from the last run
@@ -752,7 +772,7 @@ function showChannel(mine: Connection, index: number, c: ChannelStatus): void {
   const start = document.getElementById(`start-${n}`) as HTMLButtonElement | null;
   const panel = document.getElementById(`start-panel-${n}`);
   if (panel && !panel.hidden && (own.busy || own.seen.state !== 'ready')) closePanel(n);
-  if (start) start.disabled = own.busy !== null || own.seen.state !== 'ready' || !panel?.hidden;
+  if (start) start.disabled = !!mine.reading || own.busy !== null || own.seen.state !== 'ready' || !panel?.hidden;
   if (own.busy === 'start' || own.busy === 'amps') { stop.disabled = false; return; } // Stop must work from the first moment
   stop.disabled = own.busy !== null || (own.seen.state !== 'running' && own.seen.state !== 'starting');
   (byId(`clear-${n}`) as HTMLButtonElement).disabled = own.busy !== null || !canClear(own.seen, now);

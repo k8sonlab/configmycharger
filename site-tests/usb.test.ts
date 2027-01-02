@@ -88,6 +88,29 @@ describe('USB in the browser', () => {
     await end(v);
   });
 
+  test('reading again keeps Stop within reach of a running channel, and what can be undone', async () => {
+    const v = await read();
+    await changeAndReview(v);
+    await v.page.check('#ack');
+    await downloaded(v.page, () => v.page.click('#write'));
+    await v.page.getByRole('button', { name: 'Done' }).click();
+    v.fake.input.set(0x104, 100).set(0x106, 3900).set(0x137, 7);
+    await v.page.evaluate(() => {
+      new MutationObserver((_, seen) => {
+        if (!document.getElementById('read-status')?.textContent?.startsWith('Reading memory')) return;
+        (window as unknown as { stopReady: boolean }).stopReady = !(document.getElementById('stop-1') as HTMLButtonElement).disabled;
+        seen.disconnect();
+      }).observe(document.getElementById('app')!, { subtree: true, childList: true, characterData: true });
+    });
+    await v.page.click('#read-memories');
+    await v.page.waitForFunction(() => (window as unknown as { stopReady?: boolean }).stopReady !== undefined);
+    assert.equal(await v.page.evaluate(() => (window as unknown as { stopReady: boolean }).stopReady), true);
+    await v.page.locator('#memories-tab:not([disabled])').waitFor();
+    await v.page.click('#menu-button');
+    assert.equal(await v.page.locator('#undo-write').isVisible(), true);
+    await end(v);
+  });
+
   test('an edit is written after it was confirmed, and can be undone', async () => {
     const v = await read();
     const before = record(v.fake);
