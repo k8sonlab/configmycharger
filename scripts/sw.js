@@ -89,3 +89,13 @@ self.addEventListener('notificationclick', (event) => {
     return page ? page.focus() : self.clients.openWindow('./manage.html');
   }));
 });
+
+// A message pushed from the person's own bridge (web/push-test.ts), which arrives also while the app is closed. Every
+// push has to show a notification.
+self.addEventListener('push', (event) => {
+  let alert = {};
+  try { alert = event.data.json(); } catch { /* shown with the words below */ }
+  event.waitUntil(self.registration.showNotification(alert.title || 'Charger', {
+    body: alert.body || '', tag: 'push', renotify: true, icon: './icons/icon-192.png',
+  }));
+});

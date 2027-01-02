@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phone alert test - %SITE%</title>
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+%HEADER%
+<main class="page">
+  <section>
+    <h1>Phone alert test</h1>
+    <p class="lead">A trial of alerts that arrive while the app is closed, sent by a bridge with the test firmware.</p>
+    <ol>
+      <li>Press <strong>Get the alert code</strong> on this phone and allow notifications.</li>
+      <li>Copy the code into <strong>Phone alerts (test)</strong> on the bridge&rsquo;s setup page and press <strong>Send in 30 seconds</strong>.</li>
+      <li>Close this app and the browser. The alert should arrive within a minute.</li>
+    </ol>
+    <p><button class="primary" id="get">Get the alert code</button> <button id="copy" hidden>Copy the code</button></p>
+    <p class="hint" role="status" id="say"></p>
+    <label for="code" hidden id="label">Alert code</label>
+    <textarea id="code" rows="8" readonly hidden></textarea>
+    <p class="care">Whoever has the code can send alerts to this phone. It goes nowhere from this page. Your browser
+      gets the address in it from its maker&rsquo;s push service (Google, for Chrome on Android).</p>
+  </section>
+</main>
+%FOOTER%
+<script type="module" src="./site.ts"></script>
+<script type="module" src="./push-test.ts"></script>
+</body>
+</html>
