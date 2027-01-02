@@ -200,24 +200,24 @@ function lostCharger(s: Session): void {
   s.lastWrite = undefined;
 }
 
-function showSnapshot(usb: UsbSnapshot, fileName: string, text: string, readOnly = true): void {
+function showSnapshot(usb: UsbSnapshot, fileName: string, text: string, readOnly = true, live = false): void {
   const bak = snapshotToBak(usb);
   session = {
     fileName, usb, original: snapshotToBak(usb), bak, baseline: snapshotToBak(usb), readOnly,
-    slot: bak.order[0]!, tab: 'Setup', invalid: new Map(), saved: Uint8Array.from(bak.bytes),
+    slot: bak.order[0]!, tab: 'Setup', live, invalid: new Map(), saved: Uint8Array.from(bak.bytes),
   };
   notice(text);
   render();
 }
 
-/** Shows what was read from the connected charger. */
+/** Shows what was read from the connected charger. The page stays on the Live tab. */
 function showUsb(snapshot: UsbSnapshot): void {
   const editable = canWrite(snapshot);
   const over = connection?.bridge ? 'through your bridge' : 'over USB';
   const newer = untriedFirmware(snapshot) ? ` Firmware ${firmwareText(snapshot.firmware)} is newer than the editor was tried with: first save a backup to the SD card on the charger, and check what you wrote on its screen.${canStop(snapshot) ? ' Starting a channel from this page is off.' : ''}` : '';
   showSnapshot(snapshot, `Firmware ${firmwareText(snapshot.firmware)}`, editable
     ? `Connected ${over}. You can add memories, edit your own and the charger setup, and write them to the charger. You can also move memories in the list. Built-in memories cannot be edited.${CHARGERS.find((c) => c.name === modelOf(snapshot))?.untried ? ' Writing to this model is under testing: first save a backup to the SD card on the charger, and check what you wrote on its screen.' : ''}${newer}`
-    : `Connected ${over}. View only: writing has not been tried on a ${modelOf(snapshot)} with firmware ${firmwareText(snapshot.firmware)} yet. You can look at everything, watch the live values and save a USB backup.`, !editable);
+    : `Connected ${over}. View only: writing has not been tried on a ${modelOf(snapshot)} with firmware ${firmwareText(snapshot.firmware)} yet. You can look at everything, watch the live values and save a USB backup.`, !editable, true);
 }
 
 /** Reads the memories of the connected charger, for the first time or again. */
@@ -247,10 +247,9 @@ async function readMemories(): Promise<void> {
     if (connection !== mine) return;
     mine.reading = false; // before the tabs are drawn again
     mine.watching = undefined;
-    const runs = !mine.channels.every((c) => c.seen?.state === 'ready');
     showUsb(snapshot);
     if (again && session) { session.lastWrite = lastWrite; updateReviewButton(session); }
-    if (runs && session) { session.live = true; render(); }
+    for (const i of mine.channels.keys()) drawChannel(mine, i); // without waiting for the next read
   } catch (e) {
     if (connection !== mine) return;
     const text = `Could not read the memories. ${(e as Error).message}.`;

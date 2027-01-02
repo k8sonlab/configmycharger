@@ -58,7 +58,9 @@ test('in the app, Bluetooth, watching and saving go through the app', async () =
   await v.page.uncheck('#alerts-on');
   assert.equal((await log()).filter((l) => l.startsWith('watch')).at(-1), 'watch false');
   await v.page.check('#alerts-on');
+  assert.ok(!(await log()).includes('alert finished'), 'switching alerts on sends no test alert in the app');
   await v.page.getByRole('button', { name: 'Read the memories' }).click();
+  await v.page.click('#memories-tab'); // the read ends on Live
   await v.page.locator('.memories').waitFor();
   await v.page.dispatchEvent('#save-usb', 'click'); // in the menu
   assert.ok((await log()).includes('save json'));

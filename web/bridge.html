@@ -25,6 +25,19 @@
     <div class="card"><h3>Printed case</h3><p>STL files for the ESP32 board, on <a href="./downloads.html">Downloads</a>.</p><p><span class="state none">Coming soon</span></p></div>
   </div>
 
+<!--ANDROID-->
+  <section id="android">
+    <h2>Android app</h2>
+    <p>Version %ANDROID%, experimental: the editor with alerts that also come with the screen off, over the bridge on Bluetooth or your network. Not over a USB cable. Android 10 or newer.</p>
+    <p><a class="button" href="./app/config-my-charger-%ANDROID%.apk" download>Download the app</a></p>
+    <ol>
+      <li>Open the downloaded file on the phone.</li>
+      <li>Android asks to allow installs from your browser. Allow it, go back and press <strong>Install</strong>.</li>
+      <li>Open the app, connect to the bridge, and allow <strong>Nearby devices</strong> and notifications.</li>
+    </ol>
+    <p>The app offers newer versions by itself. Remove a test build first. Do not rely on an alert to keep a charge safe.</p>
+  </section>
+<!--/ANDROID-->
   <section id="esp32">
     <h2>The ESP32 bridge</h2>
     <p>An ESP32-S3 reads the charger over USB and publishes live values, states, alerts, the charger setup and the memories. From firmware 0.4 the editor can also use the charger through it, <a href="./help.html#network">over your network</a>, and from 0.6.1 <a href="./help.html#bluetooth">over Bluetooth</a>.</p>

@@ -38,6 +38,8 @@ jobs:
           [ -n "$site" ] || { echo "::error::No site release to publish"; exit 1; }
           echo "site=$site" >> "$GITHUB_OUTPUT"
           echo "esp32=$esp32" >> "$GITHUB_OUTPUT"
+          android=$(sed -n 's/^false android-v\([0-9][0-9.]*\)$/\1/p' <<< "$tags" | sort -V | tail -n 1)
+          echo "android=$android" >> "$GITHUB_OUTPUT"
           echo "Publishing $site with ESP32 ${esp32:-none yet}" >> "$GITHUB_STEP_SUMMARY"
           # A release published since the checkout has a tag that is not here yet.
           git fetch --quiet origin "refs/tags/$site:refs/tags/$site"
@@ -50,10 +52,25 @@ jobs:
         env:
           VERSION: ${{ steps.newest.outputs.site }}
           ESP32_VERSION: ${{ steps.newest.outputs.esp32 }}
+          ANDROID_VERSION: ${{ steps.newest.outputs.android }}
         run: |
           npm ci
           APP_VERSION="${VERSION#v}" npm run build
           cp LICENSE dist/
+      # The app and the file it reads to find a newer version of itself (android/.../Updates.java), once one is released.
+      # That file names the release's own copy, which stays when the site moves on to a newer version.
+      - name: Add the Android app
+        if: steps.newest.outputs.android != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.newest.outputs.android }}
+        run: |
+          apk="config-my-charger-$VERSION.apk"
+          gh release download "android-v$VERSION" --repo "$GITHUB_REPOSITORY" --pattern "$apk" --dir dist/app
+          IFS=. read -r major minor fix <<< "$VERSION"
+          jq -n --argjson code $((major * 10000 + minor * 100 + fix)) --arg name "$VERSION" \
+            --arg apk "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/android-v$VERSION/$apk" --arg sha "$(sha256sum "dist/app/$apk" | cut -d' ' -f1)" \
+            '{versionCode: $code, versionName: $name, apk: $apk, sha256: $sha}' > dist/app/version.json
       # One name per attempt: a re-run keeps the artifacts of the attempt before, and two of one name stop the deploy.
       - uses: actions/upload-pages-artifact@v5
         with:
