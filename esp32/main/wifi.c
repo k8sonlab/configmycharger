@@ -14,6 +14,7 @@ static const char *TAG = "wifi";
 #define FALL_BACK_S 30 // without the configured network, until the bridge opens its own
 static volatile bool connected, own_network, kept; // kept: the own network was asked for with the button
 static char address[16];
+static bool station; // a network was configured at the start: a change of it waits for a restart
 static esp_timer_handle_t retry, give_up, asked;
 
 static char opened_with[64]; // the password the own network was last opened with
@@ -26,7 +27,7 @@ static const char *own_password(void) {
 
 static void set_mode(bool setup_network) {
   own_network = setup_network;
-  ESP_ERROR_CHECK(esp_wifi_set_mode(setup_network ? (config.wifi_ssid[0] ? WIFI_MODE_APSTA : WIFI_MODE_AP) : WIFI_MODE_STA));
+  ESP_ERROR_CHECK(esp_wifi_set_mode(setup_network ? (station ? WIFI_MODE_APSTA : WIFI_MODE_AP) : WIFI_MODE_STA));
   if (!setup_network) return;
   wifi_config_t ap = { .ap = { .max_connection = 2, .authmode = WIFI_AUTH_WPA2_PSK } };
   snprintf(opened_with, sizeof opened_with, "%s", own_password());
@@ -99,8 +100,9 @@ void wifi_start(void) {
   ESP_ERROR_CHECK(esp_timer_create(&b, &give_up));
   ESP_ERROR_CHECK(esp_timer_create(&c, &asked));
 
-  set_mode(!config.wifi_ssid[0]);
-  if (config.wifi_ssid[0]) {
+  station = config.wifi_ssid[0];
+  set_mode(!station);
+  if (station) {
     wifi_config_t sta = { 0 };
     // A 32-character name fills the field without a zero at its end.
     memcpy(sta.sta.ssid, config.wifi_ssid, strnlen(config.wifi_ssid, sizeof sta.sta.ssid));
