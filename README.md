@@ -17,7 +17,7 @@ interface were reverse-engineered, so treat this as beta software.
 **Planned:** 456 Duo, 458 Duo, 4512 Duo and X6. Each needs a backup from that charger to work from.
 
 **After restoring an edited file, check battery type, cells, voltages and currents on the charger's
-screen before connecting a battery.** Only part of a DX8 file made by this tool has been checked this way, and no file on any other charger.
+screen before connecting a battery.**
 
 ## Web editor
 Online at <https://configmycharger.app>. The **Help** link on the page explains how to make and restore a
