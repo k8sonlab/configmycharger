@@ -77,8 +77,9 @@ static void on_event(void *unused, esp_event_base_t base, int32_t id, void *data
     snprintf(address, sizeof address, IPSTR, IP2STR(&((ip_event_got_ip_t *)data)->ip_info.ip));
     connected = true;
     esp_timer_stop(give_up);
+    // The own network is switched on the timers' task only, so that no two switches run into each other.
     esp_timer_stop(retry);
-    connect(NULL);
+    esp_timer_start_once(retry, 1000);
     ESP_LOGI(TAG, "Connected, setup page at http://%s", address);
   }
 }
