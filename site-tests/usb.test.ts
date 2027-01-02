@@ -92,7 +92,9 @@ describe('USB in the browser', () => {
     assert.equal(await v.page.inputValue('#f-capacity_mAh'), '2200');
     v.page.once('dialog', (d) => void d.accept());
     await v.page.click('#read-memories');
-    await v.page.click('#memories-tab'); // the read ends on Live
+    await v.page.locator('#memories-tab:not([disabled])').waitFor();
+    assert.equal(await v.page.getAttribute('#live-tab', 'aria-current'), 'page'); // the read ends on Live
+    await v.page.click('#memories-tab');
     assert.notEqual(await v.page.inputValue('#f-capacity_mAh'), '2200');
     assert.ok(v.fake.writes.every(([address]) => address === 0x8001));
     await end(v);
