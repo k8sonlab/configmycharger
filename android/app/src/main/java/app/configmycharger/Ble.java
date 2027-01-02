@@ -11,6 +11,7 @@ import android.bluetooth.BluetoothGattDescriptor;
 import android.bluetooth.BluetoothGattService;
 import android.bluetooth.BluetoothManager;
 import android.bluetooth.BluetoothProfile;
+import android.bluetooth.BluetoothStatusCodes;
 import android.bluetooth.le.BluetoothLeScanner;
 import android.bluetooth.le.ScanCallback;
 import android.bluetooth.le.ScanFilter;
@@ -175,7 +176,7 @@ final class Ble {
         }
         boolean started;
         if (Build.VERSION.SDK_INT >= 33) {
-            started = gatt.writeDescriptor(d, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE) == 0;
+            started = gatt.writeDescriptor(d, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE) == BluetoothStatusCodes.SUCCESS;
         } else {
             d.setValue(BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE);
             started = gatt.writeDescriptor(d);
@@ -186,7 +187,7 @@ final class Ble {
     private void write(BluetoothGattCharacteristic c, byte[] data) {
         boolean started;
         if (Build.VERSION.SDK_INT >= 33) {
-            started = gatt.writeCharacteristic(c, data, BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT) == 0;
+            started = gatt.writeCharacteristic(c, data, BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT) == BluetoothStatusCodes.SUCCESS;
         } else {
             c.setWriteType(BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT);
             c.setValue(data);
