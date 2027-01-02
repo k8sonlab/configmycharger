@@ -58,6 +58,7 @@ jobs:
           APP_VERSION="${VERSION#v}" npm run build
           cp LICENSE dist/
       # The app and the file it reads to find a newer version of itself (android/.../Updates.java), once one is released.
+      # That file names the release's own copy, which stays when the site moves on to a newer version.
       - name: Add the Android app
         if: steps.newest.outputs.android != ''
         env:
@@ -68,7 +69,7 @@ jobs:
           gh release download "android-v$VERSION" --repo "$GITHUB_REPOSITORY" --pattern "$apk" --dir dist/app
           IFS=. read -r major minor fix <<< "$VERSION"
           jq -n --argjson code $((major * 10000 + minor * 100 + fix)) --arg name "$VERSION" \
-            --arg apk "https://configmycharger.app/app/$apk" --arg sha "$(sha256sum "dist/app/$apk" | cut -d' ' -f1)" \
+            --arg apk "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/android-v$VERSION/$apk" --arg sha "$(sha256sum "dist/app/$apk" | cut -d' ' -f1)" \
             '{versionCode: $code, versionName: $name, apk: $apk, sha256: $sha}' > dist/app/version.json
       # One name per attempt: a re-run keeps the artifacts of the attempt before, and two of one name stop the deploy.
       - uses: actions/upload-pages-artifact@v5
