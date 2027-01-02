@@ -36,6 +36,8 @@ public final class MainActivity extends Activity {
     private static final int PICK_FILE = 1, PERMISSIONS = 2;
 
     private ChargerWebView web;
+    private FrameLayout frame;
+    private WebView side; // another page of the site, shown over the one that holds the connection
     private Ble ble;
     private ValueCallback<Uri[]> pickedFile;
     private Runnable afterPermissions;
@@ -66,7 +68,7 @@ public final class MainActivity extends Activity {
         web.setWebViewClient(new Client());
         web.setWebChromeClient(new Chrome());
         // The frame keeps the page clear of the status and navigation bars, which a web view does not do by itself.
-        FrameLayout frame = new FrameLayout(this);
+        frame = new FrameLayout(this);
         frame.setFitsSystemWindows(true);
         frame.addView(web);
         setContentView(frame);
@@ -183,6 +185,41 @@ public final class MainActivity extends Activity {
         }
     }
 
+    /**
+     * A link that asks for a new window: the page does that while it holds a file or a connection, so as not to be
+     * left. The site's other pages are shown over it, the Manage page is it, and everything else goes to the browser.
+     */
+    private void openWindow(Uri uri) {
+        if (!ours(uri)) browse(uri);
+        else if (manage(uri)) closeSide();
+        else {
+            if (side == null) {
+                side = new WebView(this);
+                side.getSettings().setJavaScriptEnabled(true);
+                side.getSettings().setDomStorageEnabled(true);
+                side.getSettings().setAllowFileAccess(false);
+                side.getSettings().setAllowContentAccess(false);
+                side.getSettings().setSupportMultipleWindows(true);
+                side.setWebViewClient(new SideClient());
+                side.setWebChromeClient(new Chrome());
+                frame.addView(side); // without the app's interface: only the Manage page has a use for it
+            }
+            side.loadUrl(uri.toString());
+        }
+    }
+
+    private void closeSide() {
+        if (side == null) return;
+        frame.removeView(side);
+        side.destroy();
+        side = null;
+    }
+
+    private static boolean manage(Uri uri) {
+        String path = uri.getPath();
+        return "/manage.html".equals(path) || "/manage".equals(path);
+    }
+
     /** Only the site itself is shown here: the page can use the app, so nothing else may get into it. */
     private static boolean ours(Uri uri) {
         return "https".equals(uri.getScheme()) && SITE_HOST.equals(uri.getHost());
@@ -209,6 +246,7 @@ public final class MainActivity extends Activity {
             if (watching()) Alerts.show(MainActivity.this, "lost", "Stopped watching", "The app\u2019s page stopped. Open it and connect again.", "gone");
             watch(false);
             ble.close();
+            closeSide();
             ((android.view.ViewGroup) view.getParent()).removeView(view);
             view.destroy();
             serviceStarted = false;
@@ -217,16 +255,36 @@ public final class MainActivity extends Activity {
         }
     }
 
+    private final class SideClient extends WebViewClient {
+        @Override
+        public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+            Uri uri = request.getUrl();
+            if (ours(uri) && !manage(uri)) return false;
+            // Not from inside the view's own callback, which closing it would pull away.
+            web.post(() -> openWindow(uri));
+            return true;
+        }
+
+        @Override
+        public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+            if (view == side) closeSide();
+            return true;
+        }
+    }
+
     private final class Chrome extends WebChromeClient {
-        /** Links that open a new window (so that a connected page is not left) go to the browser. */
+        /** Links that open a new window, see openWindow(). */
         @Override
         public boolean onCreateWindow(WebView view, boolean dialog, boolean gesture, Message result) {
             WebView catcher = new WebView(MainActivity.this);
             catcher.setWebViewClient(new WebViewClient() {
                 @Override
                 public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest request) {
-                    browse(request.getUrl());
-                    v.destroy();
+                    Uri uri = request.getUrl();
+                    web.post(() -> {
+                        v.destroy();
+                        openWindow(uri);
+                    });
                     return true;
                 }
             });
@@ -257,6 +315,11 @@ public final class MainActivity extends Activity {
     @Override
     @SuppressWarnings("deprecation")
     public void onBackPressed() {
+        if (side != null) {
+            if (side.canGoBack()) side.goBack();
+            else closeSide();
+            return;
+        }
         WebBackForwardList list = web.copyBackForwardList();
         int at = list.getCurrentIndex();
         if (at > 0) {
@@ -274,6 +337,7 @@ public final class MainActivity extends Activity {
     protected void onDestroy() {
         watch(false);
         ble.close();
+        closeSide();
         web.destroy();
         super.onDestroy();
     }
