@@ -10,7 +10,9 @@ const base64url = (data: ArrayBuffer | Uint8Array) =>
 
 async function alertCode(): Promise<string> {
   if (await Notification.requestPermission() !== 'granted') throw new Error('Notifications are not allowed for this site.');
-  const registration = await navigator.serviceWorker.ready;
+  // "ready" never settles when the worker could not be installed.
+  const registration = await Promise.race([navigator.serviceWorker.ready, new Promise<never>((_, reject) =>
+    setTimeout(reject, 15_000, new Error('The app is not ready yet. Reload the page and try again.')))]);
   const keys = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign']);
   const publicKey = new Uint8Array(await crypto.subtle.exportKey('raw', keys.publicKey));
   const { d } = await crypto.subtle.exportKey('jwk', keys.privateKey);
@@ -23,6 +25,9 @@ async function alertCode(): Promise<string> {
 
 get.addEventListener('click', async () => {
   get.disabled = true;
+  // The earlier code stops working once a new address is asked for.
+  code.value = '';
+  code.hidden = copy.hidden = byId('label').hidden = true;
   say('Asking for an address\u2026');
   try {
     if (!('serviceWorker' in navigator) || !('PushManager' in window)) throw new Error('This browser cannot receive alerts while closed.');
