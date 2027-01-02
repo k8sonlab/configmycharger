@@ -281,7 +281,7 @@ function watchView(info: UsbInfo): HTMLElement {
     knownLayout(info) && el('nav', { class: 'views', 'aria-label': 'Sections' },
       el('button', { type: 'button', 'aria-current': 'page' }, 'Live'),
       el('button', { type: 'button', id: 'read-memories', disabled: true, onclick: () => void readMemories() }, 'Read the memories')),
-    knownLayout(info) && el('p', { class: 'hint' }, `Read the memories to ${canStart(info) ? 'edit them or to start one' : canWrite(info) ? 'edit them' : 'look at them'}. This selects each memory on the charger for a moment, so leave the charger's screen and buttons alone until it is done. ${readsRunning(info) ? `If a channel is running, it is stopped when reading disturbs it.${startUntried(info.deviceId) ? ` Reading during a run${stopTried(info.deviceId) ? ' has' : ', and that stop, have'} not been tried on a real ${info.model}.` : ''}` : channelsOf(info.deviceId) === 1 ? 'The channel must be ready.' : 'Both channels must be ready.'}`),
+    knownLayout(info) && el('p', { class: 'hint' }, `Read the memories to ${canStart(info) ? 'edit them or to start one' : canWrite(info) ? 'edit them' : 'look at them'}. This selects each memory on the charger for a moment, so leave the charger's screen and buttons alone until it is done. ${readsRunning(info) ? `If a channel is running, it is stopped when reading disturbs it.` : channelsOf(info.deviceId) === 1 ? 'The channel must be ready.' : 'Both channels must be ready.'}`),
     ...readNotes(),
     liveView());
 }
@@ -1852,11 +1852,11 @@ function reviewDialog(s: Session): void {
   const warn = slots.flatMap((x) => cautions(s.bak, x).map((w) => `${getDisplayName(s.bak, x).name}: ${w}`));
   if (changes.some((c) => c.memory === 'Charger setup' && c.slot === null)) warn.unshift(s.usb
     ? 'Writing the charger setup over USB has had little testing. Afterwards, check the System Menu before you connect a battery.'
-    : 'Changed charger setup values have not been tried on a charger yet. After restoring, check them in the System Menu before you connect power or a battery.');
+    : 'After restoring, check the changed charger setup values in the System Menu before you connect power or a battery.');
   const order = s.bak.order.filter((x) => hasMemory(s.original, x)); // without the new memories
   const moved = String(order) !== String(s.original.order);
   if (s.usb && moved) warn.unshift('After moving memories, check the whole memory list on the charger.');
-  if (retyped) warn.unshift('A changed battery type has not been tried on a charger yet. Afterwards, check that memory\u2019s type, cells, voltages and currents on the charger.');
+  if (retyped) warn.unshift('A battery type was changed. Afterwards, check that memory\u2019s type, cells, voltages and currents on the charger.');
   const check = el('input', { type: 'checkbox', id: 'ack', onchange: () => { save.disabled = !check.checked; } });
   const backup = backupOffer(s);
   const save = s.usb
