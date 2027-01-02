@@ -39,4 +39,6 @@ never committed and never sent to anyone.
 
 **Actions > Android release > Run workflow** on `main`, with a version such as `0.1.0`, higher than the last. It builds
 and signs the app, publishes the GitHub release `android-v0.1.0` and publishes the site again, which then offers the
-download on its Downloads page and tells installed apps about it (`app/version.json`, see `Updates.java`).
+download at `https://configmycharger.app/bridge.html?app` (no page links there) and tells installed apps about it
+(`app/version.json`, see `Updates.java`). That is unlisted, not private: anyone who has the address, or looks at the
+repository's releases, can download it.

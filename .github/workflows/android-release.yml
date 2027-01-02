@@ -1,5 +1,5 @@
 # Releases the Android app, only by hand on main: a signed APK as the GitHub release android-v<version>, and the site
-# published again so that it offers the download. The key is in the "android-release" environment (android/README.md).
+# published again so that it has the download, at bridge.html?app. The key is in the "android-release" environment (android/README.md).
 name: Android release
 
 on:
@@ -67,7 +67,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release create "android-v$VERSION" out/*.apk --target "$GITHUB_SHA" --latest=false \
-            --title "Android app $VERSION" --notes "The Config My Charger Android app, experimental. Install guide: https://configmycharger.app/downloads.html"
+            --title "Android app $VERSION" --notes "The Config My Charger Android app, experimental. Install guide: android/README.md at this tag."
 
   pages:
     needs: app
