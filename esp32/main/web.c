@@ -16,6 +16,7 @@
 #include "capture.h"
 #include "config.h"
 #include "mqtt_link.h"
+#include "push.h"
 #include "update.h"
 #include "wifi.h"
 
@@ -240,6 +241,17 @@ static esp_err_t page(httpd_req_t *req) {
   if (!timed) time_warning(req);
   chunk(req, "<form method=post action=/read><button>Read memories now</button></form>"
     "<p class=note>Every channel must be ready. Leave the charger's screen alone while it reads.</p></section>");
+  const char *alerted = push_state();
+  group(req, "Phone alerts (test)", alerted != NULL);
+  chunk(req, "<p class=note>Get the code on your phone at configmycharger.app/push-test.html and paste it here.</p>");
+  if (alerted) {
+    chunk(req, "<p class=care role=status>");
+    escaped(req, alerted);
+    chunk(req, ". Reload the page to see the latest.</p>");
+  }
+  chunk(req, "<form method=post action=/push><label>Alert code<textarea name=code rows=5 required></textarea></label>"
+    "<button class=primary>Send in 30 seconds</button></form>");
+  chunk(req, GROUP_END);
   group(req, "New charger model", !strcmp(app_charger_text(), "unknown model"));
   chunk(req, "<p>Saves what the charger answers into one file, to send to whoever adds your model to the editor. It holds the "
     "model, versions, charger settings, live values and your memories with their names, but not the serial number.</p>"
@@ -555,6 +567,25 @@ static esp_err_t read_memories(httpd_req_t *req) {
   return httpd_resp_send(req, NULL, 0);
 }
 
+/** A test alert to the phone whose code is pasted. */
+static esp_err_t push(httpd_req_t *req) {
+  if (!allowed(req) || !same_site(req)) return ESP_OK;
+  if (req->content_len >= 4096) return refuse(req, "Too long");
+  char body[4096], code[1200];
+  for (size_t got = 0; got < req->content_len;) {
+    int n = httpd_req_recv(req, body + got, req->content_len - got);
+    if (n <= 0) return ESP_FAIL;
+    got += (size_t)n;
+  }
+  body[req->content_len] = 0;
+  if (!form_value(body, "code", code, sizeof code)) return refuse(req, "The alert code is missing or too long");
+  const char *problem = push_test(code, 30);
+  if (problem) return refuse(req, problem);
+  httpd_resp_set_status(req, "303 See Other");
+  httpd_resp_set_hdr(req, "Location", "/");
+  return httpd_resp_send(req, NULL, 0);
+}
+
 /** What the charger answers, as a file: see core/capture.h. */
 static esp_err_t capture(httpd_req_t *req) {
   if (!allowed(req) || !same_site(req)) return ESP_OK;
@@ -582,7 +613,8 @@ void web_start(void) {
   strcpy(started_name, config.name);
   started_bluetooth = config.bluetooth;
   httpd_config_t c = HTTPD_DEFAULT_CONFIG();
-  c.stack_size = 8192;
+  c.stack_size = 12288; // /push holds the form on the stack
+  c.max_uri_handlers = 12; // the routes below and the one of api.c are more than the 8 allowed by default
   c.lru_purge_enable = true;
   c.close_fn = api_closed;
   httpd_handle_t server;
@@ -594,6 +626,7 @@ void web_start(void) {
     { .uri = "/capture", .method = HTTP_POST, .handler = capture },
     { .uri = "/backup", .method = HTTP_GET, .handler = backup },
     { .uri = "/update", .method = HTTP_POST, .handler = update },
+    { .uri = "/push", .method = HTTP_POST, .handler = push },
     { .uri = "/restart", .method = HTTP_POST, .handler = restart },
   };
   for (size_t i = 0; i < sizeof routes / sizeof *routes; i++) ESP_ERROR_CHECK(httpd_register_uri_handler(server, &routes[i]));
