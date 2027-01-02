@@ -16,15 +16,21 @@ static volatile bool connected, own_network;
 static char address[16];
 static esp_timer_handle_t retry, give_up;
 
+static char opened_with[64]; // the password the own network was last opened with
+
+/** The page's password, once there is one: the default is the same on every board. 64 characters would be read as a key. */
+static const char *own_password(void) {
+  size_t length = strlen(config.admin_password);
+  return length >= 8 && length <= 63 ? config.admin_password : SETUP_PASSWORD;
+}
+
 static void set_mode(bool setup_network) {
   own_network = setup_network;
   ESP_ERROR_CHECK(esp_wifi_set_mode(setup_network ? (config.wifi_ssid[0] ? WIFI_MODE_APSTA : WIFI_MODE_AP) : WIFI_MODE_STA));
   if (!setup_network) return;
   wifi_config_t ap = { .ap = { .max_connection = 2, .authmode = WIFI_AUTH_WPA2_PSK } };
-  // The page's password, once there is one: the default is the same on every board. 64 characters would be read as a key.
-  size_t length = strlen(config.admin_password);
-  const char *password = length >= 8 && length <= 63 ? config.admin_password : SETUP_PASSWORD;
-  memcpy(ap.ap.password, password, strlen(password));
+  snprintf(opened_with, sizeof opened_with, "%s", own_password());
+  memcpy(ap.ap.password, opened_with, strlen(opened_with));
   uint8_t mac[6];
   esp_read_mac(mac, ESP_MAC_WIFI_SOFTAP);
   ap.ap.ssid_len = (uint8_t)snprintf((char *)ap.ap.ssid, sizeof ap.ap.ssid, "icharger-bridge-%02x%02x", mac[4], mac[5]);
@@ -103,6 +109,8 @@ void wifi_power_save(void) {
 }
 
 bool wifi_connected(void) { return connected; }
+
+bool wifi_password_waits(void) { return own_network && strcmp(opened_with, own_password()); }
 
 void wifi_status(char *ip, size_t size, int *rssi) {
   wifi_ap_record_t ap;

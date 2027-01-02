@@ -10,5 +10,7 @@ void wifi_start(void);
 /** No power saving while website control is on. */
 void wifi_power_save(void);
 bool wifi_connected(void);
+/** The own network is open with an earlier password: the new one needs a restart. */
+bool wifi_password_waits(void);
 /** The address and signal on the configured network; empty and 0 when not connected. */
 void wifi_status(char *ip, size_t size, int *rssi);

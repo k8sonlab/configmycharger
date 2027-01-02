@@ -79,7 +79,8 @@ The page is plain HTTP, and the settings, passwords included, are stored unencry
 ## Away from your Wi-Fi
 **The bridge's own Wi-Fi** (from firmware 0.8; not tried on a board). When your Wi-Fi cannot be joined for 30 seconds,
 the bridge opens `icharger-bridge-xxxx`. Its password is the setup page's password (`icharger-setup` while there is
-none, and for a page password of more than 63 characters). The setup page is at `http://192.168.4.1`, and the editor
+none). The page takes 8 to 63 characters; a longer password from an older version has to be changed at the next save,
+and until then the network keeps `icharger-setup`. A password changed while this network is open is used after a restart. The setup page is at `http://192.168.4.1`, and the editor
 reaches the charger there too, with [website control](#website-control-over-network) switched on: pick **Network** and
 give `192.168.4.1`.
 
