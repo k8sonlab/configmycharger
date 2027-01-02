@@ -67,6 +67,7 @@ public final class MainActivity extends Activity {
         web.addJavascriptInterface(new Bridge(this, web, ble), "ChargerNative");
         web.setWebViewClient(new Client());
         web.setWebChromeClient(new Chrome());
+        web.setDownloadListener((url, agent, disposition, type, length) -> browse(Uri.parse(url)));
         // The frame keeps the page clear of the status and navigation bars, which a web view does not do by itself.
         frame = new FrameLayout(this);
         frame.setFitsSystemWindows(true);
@@ -209,6 +210,10 @@ public final class MainActivity extends Activity {
                 side.getSettings().setSupportMultipleWindows(true);
                 side.setWebViewClient(new SideClient());
                 side.setWebChromeClient(new Chrome());
+                // A file the site offers for download is left to the browser.
+                side.setDownloadListener((url, agent, disposition, type, length) -> browse(Uri.parse(url)));
+                // A screen reader gets only what is on top.
+                web.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
                 frame.addView(side); // without the app's interface: only the Manage page has a use for it
             }
             side.loadUrl(uri.toString());
@@ -220,6 +225,7 @@ public final class MainActivity extends Activity {
         frame.removeView(side);
         side.destroy();
         side = null;
+        web.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
     }
 
     private static boolean manage(Uri uri) {
