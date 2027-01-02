@@ -23,6 +23,7 @@ async function connect(fake = new FakeCharger()): Promise<Visit & { fake: FakeCh
 async function read(fake = new FakeCharger()) {
   const v = await connect(fake);
   await v.page.click('#read-memories');
+  await v.page.click('#memories-tab');
   await v.page.locator('.memories button.pick', { has: v.page.getByText('LiPo_test', { exact: true }) }).click();
   return v;
 }
@@ -64,6 +65,15 @@ describe('USB in the browser', () => {
     await end(v);
   });
 
+  test('the page stays on Live after the memories are read', async () => {
+    const v = await connect();
+    await v.page.click('#read-memories');
+    await v.page.locator('#live-tab[aria-current]').waitFor();
+    assert.equal(await v.page.locator('.memories').count(), 0);
+    assert.equal(new URL(v.page.url()).hash, '#dx8/live');
+    await end(v);
+  });
+
   test('the memories are read on a click, and only the selection is written', async () => {
     const v = await read();
     assert.equal(await v.page.textContent('#device'), 'DX8');
@@ -82,7 +92,7 @@ describe('USB in the browser', () => {
     assert.equal(await v.page.inputValue('#f-capacity_mAh'), '2200');
     v.page.once('dialog', (d) => void d.accept());
     await v.page.click('#read-memories');
-    await v.page.locator('#memories-tab[aria-current]').waitFor();
+    await v.page.click('#memories-tab'); // the read ends on Live
     assert.notEqual(await v.page.inputValue('#f-capacity_mAh'), '2200');
     assert.ok(v.fake.writes.every(([address]) => address === 0x8001));
     await end(v);
@@ -472,6 +482,7 @@ describe('over the network', () => {
     await v.page.locator('#link-state', { hasText: 'Connected' }).waitFor();
     assert.deepEqual(v.fake.writes, []);
     await v.page.click('#read-memories');
+    await v.page.click('#memories-tab');
     await v.page.locator('.memories button.pick', { has: v.page.getByText('LiPo_test', { exact: true }) }).click();
     await v.page.fill('#f-capacity_mAh', '2200');
     await v.page.press('#f-capacity_mAh', 'Tab');
@@ -646,6 +657,7 @@ describe('over Bluetooth', () => {
     assert.deepEqual(v.signIns, ['(pairing)', 'admin:secret-password']);
     assert.deepEqual(v.fake.writes, []);
     await v.page.click('#read-memories');
+    await v.page.click('#memories-tab');
     await v.page.locator('.memories button.pick', { has: v.page.getByText('LiPo_test', { exact: true }) }).click();
     await v.page.fill('#f-capacity_mAh', '2200');
     await v.page.press('#f-capacity_mAh', 'Tab');
