@@ -256,13 +256,16 @@ function watchView(info: UsbInfo): HTMLElement {
     el('p', {}, `${info.model}, firmware ${firmwareText(info.firmware)}. Connected. Only live values are read, and nothing on the charger is changed until you use a button here.`),
     !!CHARGERS.find((c) => c.name === info.model)?.untried && el('p', { class: 'hint' }, `USB with the ${info.model} is under testing, so check what you see against the charger\u2019s screen.`),
     untriedFirmware(info) && el('p', { class: 'hint' }, `Firmware ${firmwareText(info.firmware)} is newer than the editor was tried with, so check what you see against the charger\u2019s screen.${canStop(info) ? ' Starting a channel from this page is off.' : ''}`),
+    // The same place as the tabs of a charger whose memories were read.
+    knownLayout(info) && el('nav', { class: 'views', 'aria-label': 'Sections' },
+      el('button', { type: 'button', 'aria-current': 'page' }, 'Live'),
+      el('button', { type: 'button', id: 'read-memories', disabled: true, onclick: () => void readWatched() }, 'Read the memories')),
     knownLayout(info) && el('p', { class: 'hint' }, `Read the memories to ${canStart(info) ? 'edit them or to start one' : canWrite(info) ? 'edit them' : 'look at them'}. This selects each memory on the charger for a moment, so leave the charger's screen and buttons alone until it is done. ${readsRunning(info) ? `If a channel is running, it is stopped when reading disturbs it.${startUntried(info.deviceId) ? ` Reading during a run${stopTried(info.deviceId) ? ' has' : ', and that stop, have'} not been tried on a real ${info.model}.` : ''}` : channelsOf(info.deviceId) === 1 ? 'The channel must be ready.' : 'Both channels must be ready.'}`),
+    el('p', { id: 'read-why', class: 'hint' }),
+    el('p', { id: 'read-status', class: 'hint', role: 'status' }),
     liveView(),
     el('div', { class: 'buttons' },
-      knownLayout(info) && el('button', { type: 'button', id: 'read-memories', class: 'primary', disabled: true, onclick: () => void readWatched() }, 'Read the memories'),
-      el('button', { type: 'button', id: 'disconnect', onclick: () => { disconnect(); notice(null); render(); } }, 'Disconnect')),
-    el('p', { id: 'read-why', class: 'hint' }),
-    el('p', { id: 'read-status', class: 'hint', role: 'status' }));
+      el('button', { type: 'button', id: 'disconnect', onclick: () => { disconnect(); notice(null); render(); } }, 'Disconnect')));
 }
 
 type Bridge = 'network' | 'bluetooth';
@@ -1414,10 +1417,10 @@ function viewSwitch(s: Session): HTMLElement {
   const tab = (setup: boolean, id: string, label: string, flag?: Child) =>
     el('button', { type: 'button', id, 'aria-current': !s.live && !!s.setup === setup ? 'page' : undefined, onclick: () => { s.setup = setup; s.live = false; render(); byId(id).focus(); } }, label, flag);
   return el('nav', { class: 'views', 'aria-label': 'Sections' },
-    tab(false, 'memories-tab', 'Battery memories'),
-    tab(true, 'setup', 'Charger setup',
-      [...s.invalid.keys()].some((k) => k.startsWith('setup:')) ? el('b', { class: 'bad' }, 'needs fixing') : listSetupChanges(s) && el('b', { class: 'edited' }, 'edited')),
-    s.usb && connection && el('button', { type: 'button', id: 'live-tab', 'aria-current': s.live ? 'page' : undefined, onclick: () => { s.live = true; render(); byId('live-tab').focus(); } }, 'Live'));
+    s.usb && connection && el('button', { type: 'button', id: 'live-tab', 'aria-current': s.live ? 'page' : undefined, onclick: () => { s.live = true; render(); byId('live-tab').focus(); } }, 'Live'),
+    tab(false, 'memories-tab', 'Memories'),
+    tab(true, 'setup', 'Setup',
+      [...s.invalid.keys()].some((k) => k.startsWith('setup:')) ? el('b', { class: 'bad' }, 'needs fixing') : listSetupChanges(s) && el('b', { class: 'edited' }, 'edited')));
 }
 
 function setupRow(s: Session, d: SystemField, unused = false, label: Child | Child[] = d.label): HTMLElement {
