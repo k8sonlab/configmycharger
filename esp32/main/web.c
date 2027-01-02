@@ -300,7 +300,7 @@ static esp_err_t page(httpd_req_t *req) {
     "your server can then send them</span></label>");
   chunk(req, GROUP_END);
   group(req, "This page", !config.admin_password[0]);
-  input(req, "Password for this page (user: admin, 8 characters or more)", "admin", "password", "", config.admin_password[0] ? "unchanged" : "required");
+  input(req, "Password for this page (user: admin, 8 characters or more) and for the bridge's own Wi-Fi", "admin", "password", "", config.admin_password[0] ? "unchanged" : "required");
   chunk(req, GROUP_END);
   chunk(req, "<button class=primary>Save</button></form>");
   group(req, "Backup", false);

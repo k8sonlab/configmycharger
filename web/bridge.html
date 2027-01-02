@@ -90,7 +90,7 @@
   <section>
     <h2>Set it up</h2>
     <ol>
-      <li>Join the Wi-Fi network <code>icharger-bridge-xxxx</code> (password <code>icharger-setup</code>).</li>
+      <li>Join the Wi-Fi network <code>icharger-bridge-xxxx</code> (password <code>icharger-setup</code> on a new board).</li>
       <li>Open <code>http://192.168.4.1</code>.</li>
       <li>Enter your 2.4 GHz Wi-Fi, MQTT server, topic prefix and a password for the page, and save. <strong>Send to MQTT</strong> is on by default; with it off, no server is needed and the bridge only serves its page.</li>
     </ol>
@@ -149,7 +149,7 @@
     <div class="wide"><table>
       <thead><tr><th scope="col">What you see</th><th scope="col">What to try</th></tr></thead>
       <tbody>
-        <tr><th scope="row">The page is gone from your network</th><td>After a minute without your Wi-Fi the bridge opens <code>icharger-bridge-xxxx</code> again. Join it and open <code>http://192.168.4.1</code></td></tr>
+        <tr><th scope="row">The page is gone from your network</th><td>After 30 seconds without your Wi-Fi the bridge opens <code>icharger-bridge-xxxx</code> (before firmware 0.8: after a minute). Join it, with your setup page&rsquo;s password (before 0.8: <code>icharger-setup</code>), and open <code>http://192.168.4.1</code></td></tr>
         <tr><th scope="row">Charger: none</th><td>Check the USB cable or OTG adapter, and measure 5 V on the board&rsquo;s USB-C side</td></tr>
         <tr><th scope="row">Charger: not answering</th><td>Unplug the USB cable and plug it in again</td></tr>
         <tr><th scope="row">Time: not synced</th><td>Check the Wi-Fi and the time server&rsquo;s name. On the bridge&rsquo;s own network there is no internet, so this is expected</td></tr>

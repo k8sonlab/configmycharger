@@ -1,9 +1,10 @@
-// Joins the configured network. Without one, or when it cannot be joined, the bridge opens its own for the setup page.
+// Joins the configured network. Without one, or when it cannot be joined, the bridge opens its own, for the setup page
+// and for the web editor (website control).
 #pragma once
 #include <stdbool.h>
 #include <stddef.h>
 
-#define SETUP_PASSWORD "icharger-setup" // of the bridge's own network
+#define SETUP_PASSWORD "icharger-setup" // of the bridge's own network, until the page has a password
 
 void wifi_start(void);
 /** No power saving while website control is on. */
