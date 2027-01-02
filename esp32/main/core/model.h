@@ -22,6 +22,9 @@ typedef struct { const char *name; const chg_field_t *fields; uint8_t count; } c
 typedef struct {
   uint16_t id; // register 0
   const char *name;
+  uint8_t channels, cells; // cell registers past `cells` hold something else
+  uint16_t system_bytes;   // the size of the setup block
+  uint8_t memories;        // the most it holds, which is also the room in its list
   const chg_type_t *types; // by the battery type byte
   uint8_t type_count;
   const chg_field_t *system;

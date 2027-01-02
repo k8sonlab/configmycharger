@@ -6,7 +6,8 @@ import { fileURLToPath } from 'node:url';
 import { CHARGERS } from '../src/core/chargers.ts';
 import { FIELDS, appliesTo, fieldFor, type FieldOption } from '../src/core/fields.ts';
 import { QUESTION } from '../src/core/live.ts';
-import { SYSTEM_OFFSET } from '../src/core/usb.ts';
+import { SYSTEM_BYTES, SYSTEM_OFFSET } from '../src/core/usb.ts';
+import { maxMemories } from '../src/core/bak.ts';
 
 export const OUTPUT = fileURLToPath(new URL('../esp32/main/core/fields_gen.h', import.meta.url));
 
@@ -38,10 +39,10 @@ export function generate(): string {
   const field = (key: string, offset: number, size: number, bit: number, scale: number, decimals: number, zero: string | undefined, list: readonly FieldOption[] | undefined) =>
     `{ ${quote(key)}, ${offset}, ${size}, ${bit}, ${scale}, ${decimals}, ${zero === undefined ? 'NULL' : quote(zero)}, ${options(list)} }`;
   const SIZE = { u8: 1, u16: 2, u32: 4 };
+  const MAX_CELLS = 16; // IC_MAX_CELLS
 
   const models: string[] = [];
-  // Not a charger with one channel: the bridge reads two of everything.
-  for (const c of CHARGERS.filter((m) => m.usb && m.usb.channels !== 1)) {
+  for (const c of CHARGERS.filter((m) => m.usb)) {
     const types = c.types.map((type) => {
       const rows = FIELDS.filter((d) => d.key !== 'battery_type' && appliesTo(d, type, c))
         .map((d) => fieldFor(d, type, c)).filter((d) => !d.unmapped)
@@ -52,7 +53,7 @@ export function generate(): string {
     const typeList = shared('chg_type_t', 'TYPES', types);
     const system = shared('chg_field_t', 'SYSTEM', (c.system ?? []).map((d) =>
       field(d.key, d.offset - SYSTEM_OFFSET, d.kind === 'u32' ? 4 : 2, -1, d.scale, d.decimals, d.zeroMeans, d.options)));
-    models.push(`{ ${c.usb!.id}, ${quote(c.name)}, ${typeList.name}, ${typeList.count}, ${system.name}, ${system.count}, { ${c.usb!.stop.join(', ') || 0} } }`);
+    models.push(`{ ${c.usb!.id}, ${quote(c.name)}, ${c.usb!.channels ?? 2}, ${c.usb!.cells ?? MAX_CELLS}, ${c.usb!.systemBytes ?? SYSTEM_BYTES}, ${maxMemories(c)}, ${typeList.name}, ${typeList.count}, ${system.name}, ${system.count}, { ${c.usb!.stop.join(', ') || 0} } }`);
   }
   out.push('', `static const chg_model_t IC_MODELS[] = {\n${models.map((m) => `  ${m},`).join('\n')}\n};`);
   out.push('', `static const chg_option_t IC_QUESTIONS[] = {\n${Object.entries(QUESTION).map(([n, t]) => `  { ${n}, ${quote(t)} },`).join('\n')}\n};`, '');

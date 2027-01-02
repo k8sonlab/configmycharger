@@ -61,11 +61,14 @@ static void charger_topic(chg_bridge_t *b) {
     json_str(&j, "model", b->model ? b->model->name : "unknown");
     json_int(&j, "id", b->info.device_id);
     json_str(&j, "firmware", firmware);
-    json_bool(&j, "memoriesSupported", b->model && b->info.system_bytes == IC_SYSTEM_BYTES && b->info.memory_bytes == IC_MEMORY_BYTES);
+    json_bool(&j, "memoriesSupported", b->model && b->info.system_bytes == b->model->system_bytes && b->info.memory_bytes == IC_MEMORY_BYTES);
   }
   json_close(&j, '}');
   publish(b, "charger", &j, true);
 }
+
+// Two until a charger with one is recognised.
+static int channels(const chg_bridge_t *b) { return b->model ? b->model->channels : 2; }
 
 static void state_topic(chg_bridge_t *b, int n, int state) {
   char topic[24];
@@ -263,7 +266,7 @@ static void show_channel(chg_bridge_t *b, int n, const chg_status_t *s, bool liv
 
 /** The channels can no longer be read. One that was in use raises an alert, because silence looks like all is well. */
 static void lose_channels(chg_bridge_t *b) {
-  for (int n = 0; n < 2; n++) {
+  for (int n = 0; n < channels(b); n++) {
     chg_channel_track_t *t = &b->channel[n];
     if (t->busy) set_alert(b, n, ALERT_LOST, 0, NULL);
     else if (t->alert != NO_ALERT && t->alert != ALERT_LOST) set_alert(b, n, NO_ALERT, 0, NULL);
@@ -312,6 +315,13 @@ static bool identify(chg_bridge_t *b) {
   b->identified = b->responding = true;
   for (size_t i = 0; i < sizeof IC_MODELS / sizeof *IC_MODELS; i++) {
     if (IC_MODELS[i].id == b->info.device_id) b->model = &IC_MODELS[i];
+  }
+  if (b->model) b->charger.cells = b->model->cells;
+  if (channels(b) == 1) {
+    // There is no channel 2: what the server keeps of one, from another charger or from before this one was known, is removed.
+    b->channel[1] = (chg_channel_track_t){ .state = -1, .alert = -1 };
+    b->publish(b->publish_ctx, "ch/2/state", "", true);
+    b->publish(b->publish_ctx, "ch/2/alert", "", true);
   }
   charger_topic(b);
   return true;
@@ -363,7 +373,7 @@ bool chg_bridge_poll(chg_bridge_t *b) {
   if (!b->attached || held(b)) return true;
   if (b->charger.failed || !identify(b)) return trouble(b);
   chg_status_t s[2];
-  for (int n = 0; n < 2; n++) {
+  for (int n = 0; n < channels(b); n++) {
     if (!chg_channel(&b->charger, n + 1, &s[n])) return trouble(b);
   }
   b->missed = 0;
@@ -372,7 +382,7 @@ bool chg_bridge_poll(chg_bridge_t *b) {
     event(b, "answering_again", NULL);
     charger_topic(b);
   }
-  for (int n = 0; n < 2; n++) show_channel(b, n, &s[n], true);
+  for (int n = 0; n < channels(b); n++) show_channel(b, n, &s[n], true);
   return true;
 }
 
@@ -383,8 +393,11 @@ bool chg_bridge_running(const chg_bridge_t *b) {
 }
 
 bool chg_bridge_idle(const chg_bridge_t *b) {
-  return b->attached && b->identified && !b->channel[0].busy && !b->channel[1].busy
-    && b->channel[0].state == READY && b->channel[1].state == READY;
+  if (!b->attached || !b->identified) return false;
+  for (int n = 0; n < channels(b); n++) {
+    if (b->channel[n].busy || b->channel[n].state != READY) return false;
+  }
+  return true;
 }
 
 // ---------- memories and setup ----------
@@ -465,43 +478,45 @@ static void memory_topic(chg_bridge_t *b, int slot, int position, const uint8_t 
 
 /** Looks at both channels now: an older look is not enough to select a memory by. Returns why not, or NULL. */
 static const char *not_ready(chg_bridge_t *b) {
-  for (int n = 0; n < 2; n++) {
+  for (int n = 0; n < channels(b); n++) {
     chg_status_t s;
     if (!AGAIN(chg_channel(&b->charger, n + 1, &s))) return b->charger.error;
     // These looks come between the memories, much closer together than the polls, so most of them send no live values.
     show_channel(b, n, &s, now_ms(b) - b->channel[n].live_at >= b->live_ms);
   }
-  return chg_bridge_idle(b) ? NULL : "A channel is in use. Both must be ready";
+  return chg_bridge_idle(b) ? NULL
+    : channels(b) == 1 ? "The channel is in use. It must be ready" : "A channel is in use. Both must be ready";
 }
 
 static const char *read_all(chg_bridge_t *b) {
   if (!identify(b)) return b->charger.error;
   if (!b->model) return "This model has not been read before, so only its live values are read";
-  if (b->info.system_bytes != IC_SYSTEM_BYTES || b->info.memory_bytes != IC_MEMORY_BYTES) return "This firmware stores its memories in another layout";
+  if (b->info.system_bytes != b->model->system_bytes || b->info.memory_bytes != IC_MEMORY_BYTES) return "This firmware stores its memories in another layout";
   const char *busy = not_ready(b);
   if (busy) return busy;
 
   uint8_t setup[IC_SYSTEM_BYTES], order[IC_ORDER_BYTES], memory[IC_MEMORY_BYTES];
-  if (!AGAIN(chg_read_bytes(&b->charger, IC_SYSTEM_ADDRESS, IC_SYSTEM_BYTES, setup))) return b->charger.error;
+  if (!AGAIN(chg_read_bytes(&b->charger, IC_SYSTEM_ADDRESS, b->model->system_bytes, setup))) return b->charger.error;
   json_t j;
   begin(b, &j);
   values(&j, "settings", setup, b->model->system, b->model->system_count);
   json_close(&j, '}');
   if (!j.overflow) publish_changed(b, "setup", j.buf, &b->setup_sent);
 
-  if (!AGAIN(chg_read_bytes(&b->charger, IC_ORDER_ADDRESS, IC_ORDER_BYTES, order))) return b->charger.error;
+  int most = b->model->memories;
+  if (!AGAIN(chg_read_bytes(&b->charger, IC_ORDER_ADDRESS, 2 + most, order))) return b->charger.error;
   int count = order[0];
   uint64_t used = 0;
-  if (count < 1 || count > IC_MAX_MEMORIES) return "The memory list is damaged";
+  if (count < 1 || count > most) return "The memory list is damaged";
   for (int i = 0; i < count; i++) {
     int slot = order[2 + i];
-    if (slot >= IC_MAX_MEMORIES || (used & 1ULL << slot)) return "The memory list is damaged";
+    if (slot >= most || (used & 1ULL << slot)) return "The memory list is damaged";
     used |= 1ULL << slot;
   }
   uint16_t selected;
   if (!AGAIN(chg_read(&b->charger, IC_FN_HOLDING, IC_SELECT_MEMORY_ADDRESS, 1, &selected))) return b->charger.error;
   // It is selected again at the end, so a number that cannot be selected means nothing is.
-  if (selected >= IC_MAX_MEMORIES) return "The selected memory reads as a number that does not exist";
+  if (selected >= most) return "The selected memory reads as a number that does not exist";
 
   // The index is built as the memories come, in its own buffer: b->json is used for the other messages.
   static char index[8192];
@@ -606,10 +621,13 @@ static const char *can_stop(chg_bridge_t *b) {
   return "Stopping over USB is not supported for this charger or its firmware yet";
 }
 
+#define ONE_CHANNEL "This charger has one channel"
+
 /** Nothing is sent to a channel that is stopped already, because a second stop clears its results. */
 static const char *stop_channel(chg_bridge_t *b, int n) {
   const char *problem = can_stop(b);
   if (problem) return problem;
+  if (n >= channels(b)) return ONE_CHANNEL; // known only now, when a command came before the first poll
   bool starting = b->channel[n].state == STARTING;
   chg_status_t s;
   if ((problem = look(b, n, &s))) return problem;
@@ -626,6 +644,7 @@ static const char *stop_channel(chg_bridge_t *b, int n) {
 static const char *clear_channel(chg_bridge_t *b, int n) {
   const char *problem = can_stop(b);
   if (problem) return problem;
+  if (n >= channels(b)) return ONE_CHANNEL;
   if (b->channel[n].state == STARTING) return "The channel is starting, so nothing was cleared";
   chg_status_t s;
   if ((problem = look(b, n, &s))) return problem;

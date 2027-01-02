@@ -13,6 +13,7 @@ void chg_init(chg_charger_t *c, chg_link_t link, int timeout_ms) {
   memset(c, 0, sizeof *c);
   c->link = link;
   c->timeout_ms = timeout_ms;
+  c->cells = IC_MAX_CELLS;
 }
 
 /** Sends one request and waits for the answer to it. `matches` says whether a reply fits the request. */
@@ -193,7 +194,7 @@ bool chg_channel(chg_charger_t *c, int channel, chg_status_t *out) {
   out->capacity_mah = (int32_t)(((uint32_t)r[8] << 16) | r[7]);
   out->internal_c = s16(r[9]) / 10.0;
   out->external_c = s16(r[10]) / 10.0;
-  for (int i = 0; i < IC_MAX_CELLS; i++) {
+  for (int i = 0; i < c->cells; i++) {
     if (r[11 + i] == 0 || r[11 + i] >= 6000) continue;
     out->cells_mv[out->cell_count] = r[11 + i];
     out->cells_mohm[out->cell_count++] = mohm(r[35 + i]);
@@ -204,7 +205,8 @@ bool chg_channel(chg_charger_t *c, int channel, chg_status_t *out) {
   out->power_w = (int32_t)(((uint32_t)r[3] << 16) | r[2]) / 100.0;
   out->pack_mohm = mohm(r[51]);
   out->line_mohm = mohm(r[52]);
-  for (int i = 27; i < 35; i++) out->balancing |= r[i] != 0 && r[i] != NO_VALUE;
+  // A byte for each cell.
+  for (int i = 27; i < 27 + (c->cells + 1) / 2; i++) out->balancing |= r[i] != 0 && r[i] != NO_VALUE;
   out->cycles = r[53] == NO_VALUE ? 0 : r[53];
   return true;
 }

@@ -67,7 +67,7 @@ jobs:
           VERSION: ${{ steps.v.outputs.version }}
         run: |
           cat > notes.md <<NOTES
-          ESP32-S3 bridge $VERSION: it reads an iCharger DX8 or DX12 over USB and publishes to MQTT. **Experimental.**
+          ESP32-S3 bridge $VERSION: it reads an iCharger DX8, DX12, DX6 or S6 over USB and publishes to MQTT. **Experimental.**
 
           | File | For | How |
           |---|---|---|
