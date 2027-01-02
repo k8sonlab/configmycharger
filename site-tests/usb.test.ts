@@ -157,6 +157,119 @@ describe('USB in the browser', () => {
     await end(v);
   });
 
+  test('a run started from the page shows its memory, set current and target voltage; one from the charger does not', async () => {
+    const fake = new FakeCharger();
+    const bak = parseBak(fake.bak);
+    for (const [key, value] of [['cells', 1], ['channel_mode', 0], ['charge_current_A', 0.5], ['full_charge_mV', 4200]] as [string, number][]) setField(bak, 1, key, value);
+    fake.bak = bak.bytes;
+    fake.input.set(0x106, 3900);
+    const v = await connect(fake);
+    await v.page.click('#read-memories');
+    await v.page.click('#live-tab');
+    await v.page.click('#start-1');
+    await v.page.selectOption('#start-memory-1', '1');
+    await v.page.click('#start-next-1');
+    await v.page.check('#start-fits-1');
+    await v.page.click('#start-now-1');
+    await v.page.locator('#job-1', { hasText: 'LiPo_test Charge 1S, 4.20 V per cell' }).waitFor();
+    await v.page.locator('#values-1', { hasText: 'Set 0.50 A' }).waitFor();
+    await v.page.locator('#values-1', { hasText: 'Target 4.20 V' }).waitFor();
+    // An error, cleared on the charger, and the next reading already shows a new run.
+    await v.page.waitForTimeout(21_000); // the page watches a start for 20 seconds, and would stop an error in it
+    fake.input.set(0x104, 0);
+    fake.input.set(0x137, 41);
+    await v.page.locator('#state-1', { hasText: /error/i }).waitFor();
+    fake.input.set(0x104, 45);
+    fake.input.set(0x137, 7);
+    await v.page.locator('#job-1', { hasText: 'Memory and program unknown' }).waitFor();
+    // Back to a page start for the rest.
+    await v.page.click('#stop-1');
+    await v.page.locator('#state-1', { hasText: 'Stopped' }).waitFor();
+    await v.page.click('#clear-1');
+    await v.page.locator('#state-1', { hasText: 'Ready' }).waitFor();
+    await v.page.click('#start-1');
+    await v.page.selectOption('#start-memory-1', '1');
+    await v.page.click('#start-next-1');
+    await v.page.check('#start-fits-1');
+    await v.page.click('#start-now-1');
+    await v.page.locator('#values-1', { hasText: 'Set 0.50 A' }).waitFor();
+    if (process.env.SHOT_PAGE) await v.page.locator('.channels').screenshot({ path: process.env.SHOT_PAGE });
+    if (process.env.SHOT_PHONE) { await v.page.setViewportSize({ width: 390, height: 844 }); await v.page.emulateMedia({ colorScheme: 'dark' }); await v.page.locator('.channel').first().screenshot({ path: process.env.SHOT_PHONE }); }
+
+    // Stopped, and started again on the charger: nothing is known of that run.
+    await v.page.click('#stop-1');
+    await v.page.locator('#state-1', { hasText: 'Stopped' }).waitFor();
+    fake.input.set(0x104, 45);
+    fake.input.set(0x137, 7);
+    await v.page.locator('#job-1', { hasText: 'Memory and program unknown' }).waitFor();
+    assert.doesNotMatch(await v.page.textContent('#values-1') ?? '', /Set |Target /);
+    if (process.env.SHOT_CHARGER) await v.page.locator('.channels').screenshot({ path: process.env.SHOT_CHARGER });
+    await end(v);
+  });
+
+  test('a storage keeps its discharge setting at no current, and a run is forgotten also with the Live tab closed', async () => {
+    const fake = new FakeCharger();
+    const bak = parseBak(fake.bak);
+    for (const [key, value] of [['cells', 1], ['channel_mode', 0], ['charge_current_A', 0.5], ['discharge_current_A', 1], ['storage_mV', 3850]] as [string, number][]) setField(bak, 1, key, value);
+    fake.bak = bak.bytes;
+    fake.input.set(0x106, 4000);
+    fake.startCurrent = -45;
+    const v = await connect(fake);
+    await v.page.click('#read-memories');
+    await v.page.click('#live-tab');
+    await v.page.click('#start-1');
+    await v.page.selectOption('#start-memory-1', '1');
+    await v.page.selectOption('#start-program-1', 'storage');
+    await v.page.click('#start-next-1');
+    await v.page.check('#start-fits-1');
+    await v.page.click('#start-now-1');
+    await v.page.locator('#values-1', { hasText: 'Set 1.00 A' }).waitFor();
+    fake.input.set(0x104, 0);
+    fake.input.set(0x106, 3850);
+    await v.page.locator('#values-1', { hasText: '3.85 V' }).waitFor();
+    await v.page.locator('#values-1', { hasText: 'Set 1.00 A' }).waitFor();
+
+    // Away from the Live tab the channel gets ready, and a run is started on the charger.
+    await v.page.click('#memories-tab');
+    fake.input.set(0x137, 0);
+    await v.page.waitForTimeout(2500);
+    fake.input.set(0x104, 45);
+    fake.input.set(0x137, 7);
+    await v.page.click('#live-tab');
+    await v.page.locator('#job-1', { hasText: 'Memory and program unknown' }).waitFor();
+    await end(v);
+  });
+
+  test('a storage that ends while the Live tab is closed shows its discharge setting', async () => {
+    const fake = new FakeCharger();
+    const bak = parseBak(fake.bak);
+    for (const [key, value] of [['cells', 1], ['channel_mode', 0], ['charge_current_A', 0.5], ['discharge_current_A', 1], ['storage_mV', 3850]] as [string, number][]) setField(bak, 1, key, value);
+    fake.bak = bak.bytes;
+    fake.input.set(0x106, 4000);
+    fake.startCurrent = 0; // no current yet while the Live tab is open
+    const v = await connect(fake);
+    await v.page.click('#read-memories');
+    await v.page.click('#live-tab');
+    await v.page.click('#start-1');
+    await v.page.selectOption('#start-memory-1', '1');
+    await v.page.selectOption('#start-program-1', 'storage');
+    await v.page.click('#start-next-1');
+    await v.page.check('#start-fits-1');
+    await v.page.click('#start-now-1');
+    await v.page.locator('#state-1', { hasText: /charg/i }).waitFor();
+    await v.page.click('#memories-tab');
+    fake.input.set(0x104, -45 & 0xffff);
+    fake.input.set(0x137, 13);
+    await v.page.waitForTimeout(2500);
+    fake.input.set(0x104, 0);
+    fake.input.set(0x106, 3850);
+    fake.input.set(0x137, 40);
+    await v.page.waitForTimeout(2500);
+    await v.page.click('#live-tab');
+    await v.page.locator('#values-1', { hasText: 'Set 1.00 A' }).waitFor();
+    await end(v);
+  });
+
   test('a start that had to be undone is told by an alert', async () => {
     const fake = new FakeCharger();
     const bak = parseBak(fake.bak);

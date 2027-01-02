@@ -20,6 +20,7 @@ export interface StartPlan {
   notes: string[];
   cells: number; // as in the memory, or counted from the balance lead when the memory says Auto; 0: not known
   counted: boolean; // from the balance lead
+  targetMV: number; // of each cell: what the program charges, stores or discharges to
   limits: Limits;
 }
 
@@ -46,7 +47,7 @@ export function numberingPair(bak: Bak): { slot: number; other: number } | null 
 
 export function planStart(bak: Bak, slot: number, program: Program, now: ChannelStatus): StartPlan {
   const type = batteryType(bak, slot);
-  if (!canBeStarted(bak, slot)) return { rows: [], problems: [`A ${type} memory can only be started on the charger`], notes: [], cells: 0, counted: false, limits: { chargeA: 0, dischargeA: 0, maxV: 0 } };
+  if (!canBeStarted(bak, slot)) return { rows: [], problems: [`A ${type} memory can only be started on the charger`], notes: [], cells: 0, counted: false, targetMV: 0, limits: { chargeA: 0, dischargeA: 0, maxV: 0 } };
   const field = (key: string): FieldDef => fieldFor(FIELD_BY_KEY.get(key)!, type, bak.charger);
   const value = (key: string) => (appliesTo(FIELD_BY_KEY.get(key)!, type, bak.charger) ? getField(bak, slot, FIELD_BY_KEY.get(key)!) : 0);
   const text = (key: string) => formatChoice(bak, slot, FIELD_BY_KEY.get(key)!);
@@ -100,6 +101,7 @@ export function planStart(bak: Bak, slot: number, program: Program, now: Channel
 
   return {
     rows, problems, notes, cells, counted,
+    targetMV: value(program === 'charge' ? 'full_charge_mV' : program === 'storage' ? 'storage_mV' : 'discharge_cutoff_mV'),
     limits: { chargeA: charges ? value('charge_current_A') : 0, dischargeA: discharges ? value('discharge_current_A') : 0, maxV: (cells * (charge.max + 50)) / 1000 },
   };
 }
