@@ -99,6 +99,9 @@ describe('USB in the browser', () => {
       new MutationObserver((_, seen) => {
         if (!document.getElementById('read-status')?.textContent?.startsWith('Reading memory')) return;
         document.getElementById('live-tab')!.click(); // draws the page again in the middle of the read
+        history.replaceState(null, '', '#dx8/memories');
+        window.dispatchEvent(new HashChangeEvent('hashchange'));
+        (window as unknown as { stayedLive: boolean }).stayedLive = !document.querySelector('.memories') && location.hash === '#dx8/live';
         (window as unknown as { stopReady: boolean }).stopReady = !(document.getElementById('stop-1') as HTMLButtonElement).disabled;
         seen.disconnect();
       }).observe(document.getElementById('app')!, { subtree: true, childList: true, characterData: true });
@@ -106,6 +109,7 @@ describe('USB in the browser', () => {
     await v.page.click('#read-memories');
     await v.page.waitForFunction(() => (window as unknown as { stopReady?: boolean }).stopReady !== undefined);
     assert.equal(await v.page.evaluate(() => (window as unknown as { stopReady: boolean }).stopReady), true);
+    assert.equal(await v.page.evaluate(() => (window as unknown as { stayedLive: boolean }).stayedLive), true);
     await v.page.locator('#memories-tab:not([disabled])').waitFor();
     await v.page.click('#menu-button');
     assert.equal(await v.page.locator('#undo-write').isVisible(), true);

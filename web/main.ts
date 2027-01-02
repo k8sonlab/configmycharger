@@ -2166,6 +2166,8 @@ function showAddress(): void {
 
 /** An address typed or picked in the browser. One that cannot be shown now is put back by render(). */
 function openAddress(): void {
+  // While the memories are read the page stays on Live: an edit made elsewhere would be replaced by what is read.
+  if (connection?.reading) return showAddress();
   const s = session;
   // The view is the last part. A model in front that is not the open one is put right by render().
   const want = location.hash.slice(1).split('/').pop();
@@ -2242,7 +2244,7 @@ function updateReviewButton(s: Session): void {
   const button = byId('review') as HTMLButtonElement;
   // A USB snapshot is not a .bak: it is written to the charger, or saved in its own format.
   button.hidden = !!s.usb && s.readOnly;
-  byId('undo-write').hidden = !s.lastWrite?.length || !connection;
+  byId('undo-write').hidden = !s.lastWrite?.length || !connection || !!connection.reading;
   byId('convert').hidden = !!s.usb;
   byId('save-usb').hidden = !s.usb;
   button.disabled = !!connection?.reading || s.readOnly || s.fromDefaults === true || (n === 0 && s.invalid.size === 0 && !hasDraft());
