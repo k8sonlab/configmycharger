@@ -11,7 +11,4 @@ if (page === 'home' && (/^#(\w+\/)?(memories|setup|live)$/.test(location.hash) |
 else {
   setUpTheme(document.getElementById('theme')!);
   countView(`/${page}`);
-  // The Android app is not offered openly yet: its part of the Bridge page shows only at bridge.html?app.
-  const app = document.getElementById('android');
-  if (app && new URLSearchParams(location.search).has('app')) app.hidden = false;
 }
