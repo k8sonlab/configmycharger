@@ -12,6 +12,7 @@ import android.os.Environment;
 import android.os.Message;
 import android.provider.MediaStore;
 import android.view.View;
+import android.webkit.MimeTypeMap;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.ValueCallback;
 import android.webkit.WebBackForwardList;
@@ -38,6 +39,7 @@ public final class MainActivity extends Activity {
     private Ble ble;
     private ValueCallback<Uri[]> pickedFile;
     private Runnable afterPermissions;
+    private boolean serviceStarted;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -104,13 +106,36 @@ public final class MainActivity extends Activity {
     void watch(boolean on) {
         if (web.keepVisible == on) return;
         web.keep(on);
-        Intent service = new Intent(this, WatchService.class);
         if (on) {
             if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
                 ask(List.of(Manifest.permission.POST_NOTIFICATIONS), () -> {});
             }
-            startForegroundService(service);
-        } else stopService(service);
+            startWatching();
+        } else {
+            serviceStarted = false;
+            stopService(new Intent(this, WatchService.class));
+        }
+    }
+
+    /** Android refuses this while the app is in the background; it is then tried again when the app is back. */
+    private void startWatching() {
+        try {
+            startForegroundService(new Intent(this, WatchService.class));
+            serviceStarted = true;
+        } catch (IllegalStateException e) {
+            Toast.makeText(this, "Open the app once to keep watching with the screen off", Toast.LENGTH_LONG).show();
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (watching() && !serviceStarted) startWatching();
+    }
+
+    /** True while an update would cut something off. */
+    boolean busy() {
+        return watching() || ble.connected();
     }
 
     boolean watching() {
@@ -118,20 +143,28 @@ public final class MainActivity extends Activity {
     }
 
     /** Into the Downloads folder. Android gives a second file of the same name a new one, so nothing is written over. */
-    void save(String name, String type, byte[] data) {
+    boolean save(String name, String type, byte[] data) {
+        String why = null;
+        Uri uri = null;
         try {
             ContentValues values = new ContentValues();
             values.put(MediaStore.Downloads.DISPLAY_NAME, name);
-            values.put(MediaStore.Downloads.MIME_TYPE, "application/octet-stream");
+            // The type the page names, unless Android would then add another ending to the name.
+            String mime = type.split(";")[0];
+            String known = MimeTypeMap.getSingleton().getMimeTypeFromExtension(name.substring(name.lastIndexOf('.') + 1));
+            values.put(MediaStore.Downloads.MIME_TYPE, mime.equals(known) ? mime : "application/octet-stream");
             values.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
-            Uri uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+            uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
             try (OutputStream out = getContentResolver().openOutputStream(uri)) {
                 out.write(data);
             }
-            Toast.makeText(this, "Saved to Downloads: " + name, Toast.LENGTH_LONG).show();
         } catch (Exception e) {
-            Toast.makeText(this, "Not saved: " + e.getMessage(), Toast.LENGTH_LONG).show();
+            why = String.valueOf(e.getMessage());
+            if (uri != null) getContentResolver().delete(uri, null, null); // no half-written file is left
         }
+        String say = why == null ? "Saved to Downloads: " + name : "Not saved: " + why;
+        runOnUiThread(() -> Toast.makeText(this, say, Toast.LENGTH_LONG).show());
+        return why == null;
     }
 
     private void browse(Uri uri) {
@@ -172,6 +205,7 @@ public final class MainActivity extends Activity {
             ble.close();
             ((android.view.ViewGroup) view.getParent()).removeView(view);
             view.destroy();
+            serviceStarted = false;
             open();
             return true;
         }

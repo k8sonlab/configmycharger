@@ -38,7 +38,10 @@ test('in the app, Bluetooth, watching and saving go through the app', async () =
       },
       watch(on: boolean) { log.push(`watch ${on}`); },
       alert(kind: string) { log.push(`alert ${kind}`); },
-      save() {},
+      save(name: string) {
+        log.push(`save ${name.replace(/.*\./, '')}`);
+        return true;
+      },
     };
     Object.assign(window, { ChargerNative: native, appLog: log, unplugBridge: () => page().disconnected() });
   });
@@ -53,6 +56,10 @@ test('in the app, Bluetooth, watching and saving go through the app', async () =
   await v.page.uncheck('#alerts-on');
   assert.equal((await log()).filter((l) => l.startsWith('watch')).at(-1), 'watch false');
   await v.page.check('#alerts-on');
+  await v.page.getByRole('button', { name: 'Read the memories' }).click();
+  await v.page.locator('.memories').waitFor();
+  await v.page.dispatchEvent('#save-usb', 'click'); // in the menu
+  assert.ok((await log()).includes('save json'));
   await v.page.evaluate(() => (window as unknown as { unplugBridge(): void }).unplugBridge());
   await v.page.waitForFunction(() => (window as unknown as { appLog: string[] }).appLog.includes('alert lost'));
   await v.page.waitForFunction(() => (window as unknown as { appLog: string[] }).appLog.filter((l) => l.startsWith('watch')).at(-1) === 'watch false');

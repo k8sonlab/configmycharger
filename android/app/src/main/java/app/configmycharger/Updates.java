@@ -17,6 +17,7 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.security.MessageDigest;
+import java.util.concurrent.FutureTask;
 
 /**
  * A newer version of the app itself, named by the site in app/version.json:
@@ -42,10 +43,10 @@ final class Updates {
 
     private static void offer(MainActivity activity, String name, String apk, String sum) {
         // Installing ends the app, and with it the watching.
-        if (activity.isFinishing() || activity.watching()) return;
+        if (activity.isFinishing() || activity.busy()) return;
         new AlertDialog.Builder(activity)
                 .setTitle("Update the app")
-                .setMessage("Version " + name + " is ready.")
+                .setMessage("Version " + name + " is ready. Installing closes the app, and unsaved changes are lost.")
                 .setPositiveButton("Update", (d, w) -> {
                     if (!activity.getPackageManager().canRequestPackageInstalls()) {
                         Toast.makeText(activity, "Allow installs from this app, then open it again", Toast.LENGTH_LONG).show();
@@ -70,6 +71,14 @@ final class Updates {
                 try (OutputStream out = session.openWrite("app.apk", 0, data.length)) {
                     out.write(data);
                     session.fsync(out);
+                }
+                // A charger may have been connected while this downloaded.
+                FutureTask<Boolean> busy = new FutureTask<>(activity::busy);
+                activity.runOnUiThread(busy);
+                if (busy.get()) {
+                    session.abandon();
+                    activity.runOnUiThread(() -> Toast.makeText(activity, "Update put off while a charger is connected", Toast.LENGTH_LONG).show());
+                    return;
                 }
                 PendingIntent result = PendingIntent.getBroadcast(activity, id, new Intent(activity, InstallReceiver.class),
                         PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE);

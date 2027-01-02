@@ -8,7 +8,8 @@ export interface Native {
   /** True while there is something to watch: the app then keeps running with the screen off. */
   watch(on: boolean): void;
   alert(kind: string, title: string, body: string, tag: string): void;
-  save(name: string, type: string, base64: string): void;
+  /** Saves to Downloads. False if that failed; the app says why. */
+  save(name: string, type: string, base64: string): boolean;
 }
 
 export const native = (globalThis as unknown as { ChargerNative?: Native }).ChargerNative;

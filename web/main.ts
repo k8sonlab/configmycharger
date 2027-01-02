@@ -1827,7 +1827,7 @@ function reviewDialog(s: Session): void {
   const backup = backupOffer(s);
   const save = s.usb
     ? el('button', { type: 'button', class: 'primary', id: 'write', disabled: true, onclick: () => {
-      backup.take();
+      if (!backup.take()) return; // nothing is written without the backup that was asked for
       const writes = slots.map((slot): MemoryWrite => {
         const after = memoryBytes(s.bak, slot);
         const known = { slot, name: getDisplayName(s.bak, slot).name, after };
@@ -1865,18 +1865,18 @@ function reviewDialog(s: Session): void {
 const memoryBytes = (bak: Bak, slot: number) => bak.bytes.slice(recordOffset(slot), recordOffset(slot) + MEMORY_BYTES);
 const setupBytes = (bak: Bak, length: number) => bak.bytes.slice(SYSTEM_OFFSET, SYSTEM_OFFSET + length); // the models differ in size
 
-function saveUsbBackup(s: Session): void {
+function saveUsbBackup(s: Session): boolean {
   const now = new Date().toISOString();
-  saveFile(exportSnapshot(s.usb!, __APP_VERSION__, now), 'application/json', `${modelOf(s.usb!)}-usb-backup-${now.slice(0, 19).replace(/:/g, '-')}.json`);
+  return saveFile(exportSnapshot(s.usb!, __APP_VERSION__, now), 'application/json', `${modelOf(s.usb!)}-usb-backup-${now.slice(0, 19).replace(/:/g, '-')}.json`);
 }
 
-/** The offer of a backup, made once per connection. `take` runs when the person goes ahead. */
-function backupOffer(s: Session): { row: HTMLElement[]; take: () => void } {
-  if (!s.usb || s.backupOffered) return { row: [], take: () => {} };
+/** The offer of a backup, made once per connection. `take` runs when the person goes ahead, and is false if it failed. */
+function backupOffer(s: Session): { row: HTMLElement[]; take: () => boolean } {
+  if (!s.usb || s.backupOffered) return { row: [], take: () => true };
   const box = el('input', { type: 'checkbox', id: 'backup-first', checked: true });
   return {
     row: [el('label', { class: 'ack', for: 'backup-first' }, box, el('span', {}, 'Save a USB backup first. Without one, the old version is lost when this page closes.'))],
-    take: () => { s.backupOffered = true; if (box.checked) saveUsbBackup(s); },
+    take: () => (s.backupOffered = !box.checked || saveUsbBackup(s)),
   };
 }
 
@@ -1953,7 +1953,7 @@ function deleteDialog(s: Session, slot: number): void {
     ...backup.row,
     el('div', { class: 'buttons' }, el('button', { type: 'button', onclick: () => dialog.close() }, 'Cancel'),
       el('button', { type: 'button', class: 'primary', id: 'delete-now', onclick: () => {
-        backup.take();
+        if (!backup.take()) return;
         forgetInvalid(s, [slot]);
         void writeMemories(s, [{ kind: 'delete', slot, name, before: memory, after: memory }]);
       } }, 'Delete')));
@@ -2066,17 +2066,17 @@ function undoWriteDialog(s: Session): void {
 
 const baseName = (s: Session) => s.fileName.replace(/\.bak$/i, '');
 
-function saveFile(data: BlobPart, type: string, name: string): void {
-  if (native) { // the app's web view saves no downloads
-    void new Blob([data]).arrayBuffer().then((bytes) => native!.save(name, type, toBase64(new Uint8Array(bytes))));
-    return;
-  }
+/** False if the file was not saved. Only the app can tell: a browser says nothing about a download. */
+function saveFile(data: string | Uint8Array<ArrayBuffer>, type: string, name: string): boolean {
+  // The app's web view saves no downloads.
+  if (native) return native.save(name, type, toBase64(typeof data === 'string' ? new TextEncoder().encode(data) : data));
   const url = URL.createObjectURL(new Blob([data], { type }));
   const a = el('a', { href: url, download: name });
   document.body.append(a);
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  return true;
 }
 
 function download(s: Session): boolean {
@@ -2086,7 +2086,7 @@ function download(s: Session): boolean {
     byId('dialog').append(el('p', { class: 'hint bad', role: 'alert' }, 'The file was not saved: a safety check found a change outside the known settings. Please report this problem.'));
     return false;
   }
-  saveFile(Uint8Array.from(s.bak.bytes), 'application/octet-stream', `${baseName(s)}-edited.bak`);
+  if (!saveFile(Uint8Array.from(s.bak.bytes), 'application/octet-stream', `${baseName(s)}-edited.bak`)) return false;
   s.saved = Uint8Array.from(s.bak.bytes);
   render();
   return true;

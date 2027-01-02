@@ -84,7 +84,7 @@ final class Ble {
 
     // ---------- the list to pick from ----------
     private void choose(UUID service) {
-        close();
+        drop(); // not close(): the step under way is this one, and it still gets its answer
         BluetoothAdapter adapter = activity.getSystemService(BluetoothManager.class).getAdapter();
         if (adapter == null) {
             fail("This phone has no Bluetooth");
@@ -151,13 +151,21 @@ final class Ble {
         }
     }
 
-    void close() {
+    boolean connected() {
+        return gatt != null;
+    }
+
+    private void drop() {
         ready = false;
         if (gatt != null) {
             gatt.disconnect();
             gatt.close();
             gatt = null;
         }
+    }
+
+    void close() {
+        drop();
         main.removeCallbacks(tooLong);
         waiting = 0;
     }

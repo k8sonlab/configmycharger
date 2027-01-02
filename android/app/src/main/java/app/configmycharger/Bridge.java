@@ -40,8 +40,8 @@ final class Bridge {
     }
 
     @JavascriptInterface
-    public void save(String name, String type, String base64) {
-        byte[] data = Base64.decode(base64, Base64.DEFAULT);
-        web.post(() -> activity.save(name, type, data));
+    public boolean save(String name, String type, String base64) {
+        // Written on this thread, so that the page waits and learns whether it worked.
+        return activity.save(name, type, Base64.decode(base64, Base64.DEFAULT));
     }
 }
