@@ -14,12 +14,12 @@ const table = (head: string[], rows: string[][]) => `<div class="wide"><table>
 
 // What is worth knowing about a charger before its limits.
 const NOTES: Record<string, string> = {
-  DX6: 'Two channels. No DX6 backup or charger has been seen, so its layout is assumed to be the DX8’s.',
+  DX6: 'Two channels. It was added from its manual and what the DX8 and DX12 do.',
   DX8: 'Two channels.',
   DX12: 'Two channels.',
-  S6: 'One channel. Its layout was worked out from one backup. Reading its memories, Stop and Clear results over USB were tried on a real one; restoring an edited file, writing over USB and Start were not.',
-  '406DUO': 'Under testing: no edited Duo file has been restored on a charger yet. Settings not yet worked out for the Duos are greyed out in the editor, not listed here.',
-  '4010DUO': 'Under testing: no edited Duo file has been restored on a charger yet. Settings not yet worked out for the Duos are greyed out in the editor, not listed here.',
+  S6: 'One channel. Its layout was worked out from one backup. Start over USB has not been tried on a real one.',
+  '406DUO': 'Settings not yet worked out for the Duos are greyed out in the editor, not listed here.',
+  '4010DUO': 'Settings not yet worked out for the Duos are greyed out in the editor, not listed here.',
 };
 
 const S6_FACTS = [

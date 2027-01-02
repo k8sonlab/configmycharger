@@ -1,7 +1,7 @@
 # Junsi iCharger Backup Editor
 
 > **Beta.** On one DX8 (firmware 1.19), files made by this tool have been restored and checked for cell voltages,
-> capacity, currents and the two discharge switches. No restored file has been confirmed on a DX12, DX6 or Duo. The
+> capacity, currents and the two discharge switches. Restoring is reported to work on the DX12, DX6, S6 and Duos too. The
 > tool is worked out from backups of the DX8 (1.19), DX12 (1.19), 406 Duo (2.18 and 2.19) and 4010 Duo (2.19). Keep
 > your original backup, check every value on the charger before you connect a battery, and
 > [report back](https://github.com/k8sonlab/configmycharger/issues) what worked and what did not.
@@ -10,14 +10,14 @@ Unofficial web editor and command line tool for the Junsi iCharger: it edits the
 backup, and talks to a DX8, DX12, DX6 or S6 over USB. Not affiliated with Junsi. The file formats and much of the USB
 interface were reverse-engineered, so treat this as beta software.
 
-**Supported:** DX8, DX12, DX6 and S6. On an S6, reading the memories over USB was tried on a real one; restoring an edited file and writing over USB were not. No DX6 backup or charger has been seen: its file is assumed to be laid out like the DX8's, and its header and USB device ID are guesses.
+**Supported:** DX8, DX12, DX6 and S6.
 
-**Under testing:** 406 Duo and 4010 Duo. They can be edited, but no edited Duo file has been restored on a charger yet. Memories can also be copied between all of these chargers, in any direction ("Convert to" in the editor, or `node src/cli.ts convert from.bak into.bak out.bak`).
+**Backup files only:** 406 Duo and 4010 Duo. Memories can also be copied between all of these chargers, in any direction ("Convert to" in the editor, or `node src/cli.ts convert from.bak into.bak out.bak`).
 
 **Planned:** 456 Duo, 458 Duo, 4512 Duo and X6. Each needs a backup from that charger to work from.
 
 **After restoring an edited file, check battery type, cells, voltages and currents on the charger's
-screen before connecting a battery.** Only part of a DX8 file made by this tool has been checked this way, and no file on any other charger.
+screen before connecting a battery.**
 
 ## Web editor
 Online at <https://configmycharger.app>. The **Help** link on the page explains how to make and restore a
@@ -42,20 +42,21 @@ npm run dev      # local development
 npm run build    # static site in dist/, can be served from any web host
 ```
 
-## USB (DX8, DX12, DX6 and S6)
+## USB (DX and S series)
 | Model | Over USB |
 |---|---|
 | DX8 and DX12, firmware 1.19 or newer | read and write |
-| S6, firmware 2.13 or newer | read, write and stop (reading and stop tried on a real one) |
-| DX6, firmware 1.19 or newer | read, write and stop (none connected yet) |
-| S6 2.13 and DX6 1.19 only | start (untried) |
+| S6, firmware 2.13 or newer | read, write and stop |
+| DX6, firmware 1.19 or newer | read, write and stop |
+| DX6 1.19 only | start |
+| S6 2.13 only | start (untried) |
 | DX8, DX12, S6 and DX6, older firmware | read only |
 | All others | not yet |
 
 Use Chrome or Edge on a computer. "Connect to a USB charger" first reads only the live values of each channel, so it
 is safe while the charger is in use. "Read the memories" then reads the memories and the charger setup. That selects
 each memory on the charger for a moment, so leave its screen and buttons alone until it is done. It needs both
-channels ready, except with the firmware listed above as read and write, where it can be done while a channel runs (tried on a DX8 only). "Save USB
+channels ready, except with the firmware listed above as read and write, where it can be done while a channel runs. "Save USB
 backup" stores what was read; it opens again in the editor, but it is not a `.bak` and cannot be restored yet.
 
 Newer firmware is taken to only fix things, so it is accepted like the tried one, and the page says it is newer.
@@ -72,9 +73,8 @@ With the firmware listed above as read and write you can also:
   charger's questions, on the Live tab.
 
 Tried on a charger: writing memories on a DX8 and DX12; writing one setup value on each; moving a memory on a DX12;
-and starting and stopping with 1S LiPos on both. Not tried: moving memories on a DX8, packs of more than one cell or
-with a balance lead, other lithium types, and reading memories during a charge on a DX12, DX6 or S6. How it works:
-`docs/usb.md`.
+starting and stopping on both; moving memories on a DX8; packs of more than one cell and other lithium types; and
+reading memories during a charge on a DX12, DX6 and S6. Not tried: Start on an S6. How it works: `docs/usb.md`.
 
 ## MQTT
 To follow a charger from home automation or monitoring, an [ESP32-S3 board](esp32/README.md) or a

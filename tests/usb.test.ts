@@ -59,7 +59,7 @@ test('USB: a DX6 is read, and written only with firmware 1.19', async () => {
   assert.deepEqual(dx6.writes, [[0x8001, 0], [0x8001, 1], [0x8001, 2], [0x8001, 2]]);
   assert.equal(dx6.selected, 2);
   const id = { deviceId: 0xa5, firmware: 1109 };
-  assert.deepEqual([canWrite(id), canStop(id), canStart(id), startUntried(id.deviceId), startUntried(0xa6)], [true, true, true, true, false]);
+  assert.deepEqual([canWrite(id), canStop(id), canStart(id), startUntried(id.deviceId), startUntried(0xa6)], [true, true, true, false, false]);
   assert.equal(canWrite({ deviceId: 0xa5, firmware: 1108 }), false);
 });
 
@@ -1401,8 +1401,8 @@ test('USB: the numbering test is only for a model whose starting is untried', as
   assert.deepEqual(fake.writes, []);
 });
 
-test('USB: Stop was tried on an S6 and not on a DX6, and start on neither', () => {
-  assert.deepEqual([0xa2, 0xa5, 0xa6].map((id) => [stopTried(id), startUntried(id)]), [[true, true], [false, true], [true, false]]);
+test('USB: start is untried on an S6 only, and its stop was tried', () => {
+  assert.deepEqual([0xa2, 0xa5, 0xa6].map((id) => [stopTried(id), startUntried(id)]), [[true, true], [true, false], [true, false]]);
 });
 
 test('USB: the numbering test orders nothing for a changed memory or after Stop, and a full counter still counts', async () => {

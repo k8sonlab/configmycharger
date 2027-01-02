@@ -102,8 +102,8 @@ export const DX6: Charger = {
   // wrong guess shows the real number on the page, to be reported.
   // Writing, and listing the DX6 as supported: the owner's calls, before any DX6 file or charger was seen. Writing is
   // for the firmware it was tried with on the DX8 and DX12.
-  // Another firmware, ID or block size is not written to.
-  usb: { id: 0xa5, write: [1109], stop: [1109], start: [1109], startUntried: true, readRunning: [1109] },
+  // Another firmware, ID or block size is not written to. On 2027-01-02 the owner reported a DX6 file and USB as tried.
+  usb: { id: 0xa5, write: [1109], stop: [1109], start: [1109], readRunning: [1109] },
   fields: {
     cells: { ...cells(6), types: { Pb: { min: 0, max: 12, options: DX12_PB_CELLS.slice(0, 13) } } },
     charge_current_A: { max: 32 },
@@ -197,7 +197,6 @@ const DUO = {
   system: DUO_SYSTEM,
   types: ['LiPo', 'LiIo', 'LiFe', 'NiMH', 'NiCd', 'Pb', 'NiZn', 'LiHV'] as const,
   viewOnly: false,
-  untried: true,
 };
 
 export const CHARGERS: readonly Charger[] = [

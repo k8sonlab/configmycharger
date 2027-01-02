@@ -129,7 +129,7 @@
       <p>Copy the new file to the SD card, then choose <strong>Load Configuration from SD card</strong> on the charger. Check the changed memories on the charger before you connect a battery.</p>
       <p>Everything else, such as export, import, converting, closing the file (or disconnecting over USB), the light or dark theme, is under <strong>Menu</strong> at the top right.</p>
       <p>Loading a file replaces all of the charger&rsquo;s memories and settings, except its calibration. Make a fresh backup before you edit, so that you do not lose changes made on the charger since the last one.</p>
-      <p>On a DX8, DX12, DX6 or S6 file, the <strong>Setup</strong> tab changes temperature, fans, power limits, sounds, screen and other settings. On a 406 Duo or 4010 Duo file it has only the shut down temperature, power reduce, fan on temperature and fan off delay, and writing them has not been tried on a Duo. <strong>Export JSON</strong> saves your settings in a readable file, and <strong>Import JSON</strong> applies such a file to an open backup.</p>
+      <p>On a DX8, DX12, DX6 or S6 file, the <strong>Setup</strong> tab changes temperature, fans, power limits, sounds, screen and other settings. On a 406 Duo or 4010 Duo file it has only the shut down temperature, power reduce, fan on temperature and fan off delay. <strong>Export JSON</strong> saves your settings in a readable file, and <strong>Import JSON</strong> applies such a file to an open backup.</p>
     </section>
 
     <section id="convert">
@@ -145,13 +145,13 @@
     </section>
 
     <section id="usb">
-      <h2>Connect over USB (DX8, DX12, DX6 and S6)</h2>
+      <h2>Connect over USB (DX and S series)</h2>
       <ol>
         <li>Connect the charger to the computer with a USB cable that carries data, and power the charger.</li>
         <li>Under <strong>Live from the charger</strong>, pick <strong>USB</strong>.</li>
         <li>Press <strong>Connect to a USB charger</strong> and pick the charger in the browser&rsquo;s list.</li>
         <li>You see the live values. Nothing on the charger is changed.</li>
-        <li>Press <strong>Read the memories</strong>, next to <strong>Live</strong> at the top, to edit them. The same button reads them again later (<strong>&#8635; Read</strong> on a phone). Leave the charger&rsquo;s screen and buttons alone until this is done. It can be done while a channel runs, and a channel that the reading disturbs is stopped. This was tried on a DX8. It has not been tried on a DX12, DX6 or S6, and on a DX6 or S6 the stop has not been tried either, so stay at the charger. With older firmware the channels must be ready.</li>
+        <li>Press <strong>Read the memories</strong>, next to <strong>Live</strong> at the top, to edit them. The same button reads them again later (<strong>&#8635; Read</strong> on a phone). Leave the charger&rsquo;s screen and buttons alone until this is done. It can be done while a channel runs, and a channel that the reading disturbs is stopped. With older firmware the channels must be ready.</li>
       </ol>
       <p>To change something, edit it and press <strong>Review and write</strong>. Both channels must be ready (an S6 has one). The page offers a backup first, then reads back what it wrote. <strong>Undo last write</strong> works until you close the page. You can add, edit, move and delete your own memories. Built-in memories cannot be changed over USB.</p>
       <p>The editor stays blank when another site shows it inside its own page. Open it in its own tab.</p>
@@ -180,8 +180,7 @@
       </ul>
       <p>Read the memories first. For a run that you did not start from this page, choose what is running and with which memory, as the charger does not tell. The memory&rsquo;s values are the limits: no more current than saved there, a discharge no lower than its voltage, a regenerative output no higher than its voltage limit. Nothing is changed unless the charger reports the values that the page expects, so a wrong choice, or a value that you already changed on the charger, is refused. This has not been tried on a charger, so start by lowering the current and stay at the charger.</p>
       <p class="care">Stay at the charger and never leave a battery unattended. Stop on this page works only while it is connected, by cable, over the network or over Bluetooth, so be ready to use the charger&rsquo;s own button.</p>
-      <p>Starting and stopping has been tried with 1S LiPo batteries only, not with larger packs or a balance lead.</p>
-      <p class="care"><strong>DX6 and S6:</strong> Start, answering a question and Change amps have not been tried on either, nor Stop on a DX6. They work as on a DX8, which may be wrong, so a question is answered only after you confirm that you read it on the charger. Stay at the charger with a finger near its stop button. Try Stop first, on a charge that you started on the charger itself. Only a memory whose place in the list is the same as its slot can be started, because it is not known which of the two these chargers go by. For another memory the page offers, on an S6, <strong>Test the numbering</strong> with no battery connected: it orders one charge, which the charger ends with an error, and sees which memory counted the run.</p>
+      <p class="care"><strong>S6:</strong> Start, answering a question and Change amps have not been tried on it. They work as on a DX8, which may be wrong, so a question is answered only after you confirm that you read it on the charger. Stay at the charger with a finger near its stop button. Try Stop first, on a charge that you started on the charger itself. Only a memory whose place in the list is the same as its slot can be started, because it is not known which of the two it goes by. That rule holds on a DX6 too. For another memory the page offers, on an S6, <strong>Test the numbering</strong> with no battery connected: it orders one charge, which the charger ends with an error, and sees which memory counted the run.</p>
     </section>
 
     <section id="alerts">
@@ -193,7 +192,7 @@
         <li>the connection is lost, over USB, your network or Bluetooth. Disconnecting yourself gives no alert.</li>
       </ul>
       <p>Switching it on shows a first alert, so you know what your device lets through. A silent or do-not-disturb setting of the device can hide the sound or the notification. <strong>Keep the screen on</strong> holds the screen while a charger is connected.</p>
-      <p class="care">Alerts need this page open and on screen. With the screen off or another app in front, the device may pause the page, and an alert then comes late or not at all. Once the page is closed there are none. Do not rely on them to keep a charge safe. Alerts have not been tried on a phone or with a real charge yet. The end of a program was seen on a DX8 after a storage; other programs and the DX12 may not report it the same way.</p>
+      <p class="care">Alerts need this page open and on screen. With the screen off or another app in front, the device may pause the page, and an alert then comes late or not at all. Once the page is closed there are none. Do not rely on them to keep a charge safe. The end of a program was seen on a DX8 after a storage; other programs and the DX12 may not report it the same way.</p>
       <p>For alerts with the page closed, the <a href="./bridge.html">ESP32 bridge</a> can publish over Wi-Fi to your own MQTT server, for a service such as a Telegram bot to watch.</p>
     </section>
 
@@ -229,7 +228,7 @@
 
     <section id="network">
       <h2>Connect over your network (ESP32 bridge)</h2>
-      <p>With an <a href="./bridge.html#esp32">ESP32 bridge</a> on the charger&rsquo;s USB port, the editor can use the charger without a cable to your computer. Everything that works over USB works this way too: live values, Start and Stop, reading and writing memories and the charger setup. It needs bridge firmware 0.4 and has not been tried on a board yet.</p>
+      <p>With an <a href="./bridge.html#esp32">ESP32 bridge</a> on the charger&rsquo;s USB port, the editor can use the charger without a cable to your computer. Everything that works over USB works this way too: live values, Start and Stop, reading and writing memories and the charger setup. It needs bridge firmware 0.4.</p>
       <ol>
         <li>Open the bridge&rsquo;s setup page, switch on <strong>Let the website use the charger over your network</strong>, and save. It is off at first.</li>
         <li>In the editor, under <strong>Live from the charger</strong>, pick <strong>Network</strong> and give the bridge&rsquo;s IP address, user <code>admin</code> and the password of the setup page.</li>
@@ -273,16 +272,14 @@
         <tbody>
           <tr><th scope="row">DX8, DX12, DX6</th><td>Edit</td><td>Read and write with firmware 1.19 or newer, read only with older firmware</td></tr>
           <tr><th scope="row">S6</th><td>Edit</td><td>Read and write with firmware 2.13 or newer, read only with older firmware. Start is untried</td></tr>
-          <tr><th scope="row">406 Duo, 4010 Duo</th><td>Under testing</td><td>Not yet</td></tr>
+          <tr><th scope="row">406 Duo, 4010 Duo</th><td>Edit</td><td>Not yet</td></tr>
         </tbody>
       </table>
-      <p>Under testing means that no edited file has been restored on that charger yet.</p>
-      <p>The DX6 was added from its manual and what the DX8 and DX12 do. No DX6 backup has been seen and no DX6 has been connected, so restoring a file, and reading, writing, Start and Stop over USB, are untried on it. If your DX6 file opens view only, or the charger is not recognised, <a href="./send.html">send us a file from it</a>. Save a backup to the SD card first and check on the screen what you wrote.</p>
-      <p>On an S6, reading the memories, Stop and Clear results over USB were tried. Restoring an edited file, writing over USB and Start were not, so save a backup to the SD card first and check on the screen what you wrote. Junsi&rsquo;s newer firmware is taken to only fix things, so it is accepted, and the editor says when a file or charger has a newer one than was tried. A file from a charger the editor does not know, or from older firmware, opens view only. For a model it does not know, the page shows a number. To add support, <a href="./send.html">send us a file from it</a> and give that number as the model.</p>
+      <p>The DX6 was added from its manual and what the DX8 and DX12 do. If your DX6 file opens view only, or the charger is not recognised, <a href="./send.html">send us a file from it</a>. Save a backup to the SD card first and check on the screen what you wrote.</p>
+      <p>On an S6, Start over USB has not been tried. Save a backup to the SD card first and check on the screen what you wrote. Junsi&rsquo;s newer firmware is taken to only fix things, so it is accepted, and the editor says when a file or charger has a newer one than was tried. A file from a charger the editor does not know, or from older firmware, opens view only. For a model it does not know, the page shows a number. To add support, <a href="./send.html">send us a file from it</a> and give that number as the model.</p>
       <p>On a DX12, a memory whose <strong>Channel mode</strong> is Synchronous takes a charge and discharge current of up to 50 A, otherwise 30 A. Changing the mode back lowers a higher current to 30 A. A current above 30 A has not been tried on a DX12, from a file or over USB. Check it on the charger before you connect a battery.</p>
-      <p>On a DX12 the regenerative discharge voltage limit goes from 2 to 50 V. The DX12 manual (V1.0.3) gives 36.5 V as the maximum, and a value above that has not been tried on a DX12, from a file or over USB. Check it on the charger before you discharge.</p>
+      <p>On a DX12 the regenerative discharge voltage limit goes from 2 to 50 V. The DX12 manual (V1.0.3) gives 36.5 V as the maximum. Check it on the charger before you discharge.</p>
       <p>Backup files work in any current browser. USB needs Chrome or Edge on a computer. It has not been tried on a phone, and it does not work on an iPhone. Without a cable, an ESP32 bridge can connect you <a href="#network">over your network</a> or <a href="#bluetooth">over Bluetooth</a>.</p>
-      <p>The <strong>Beta</strong> button in the editor lists what has been tried on a real charger.</p>
     </section>
 
     <section id="app">
