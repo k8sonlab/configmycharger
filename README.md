@@ -42,7 +42,7 @@ npm run dev      # local development
 npm run build    # static site in dist/, can be served from any web host
 ```
 
-## USB (DX8, DX12, DX6 and S6)
+## USB (DX and S series)
 | Model | Over USB |
 |---|---|
 | DX8 and DX12, firmware 1.19 or newer | read and write |
