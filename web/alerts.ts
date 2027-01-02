@@ -151,8 +151,9 @@ export function alertSwitches(el: Make): HTMLElement {
     primeAlerts();
     if ('Notification' in window && Notification.permission === 'default') await Notification.requestPermission();
     say();
-    // Shows at once what an alert is like, and whether this device lets it through.
-    alertPerson('finished', 'Alerts are on', 'This is how an alert looks and sounds.', 'alerts-on');
+    // Shows at once what an alert is like, and whether this device lets it through. The app says on the page when its
+    // notifications are off, so it sends no such test.
+    if (!native) alertPerson('finished', 'Alerts are on', 'This is how an alert looks and sounds.', 'alerts-on');
   });
   const stay = el('input', { type: 'checkbox', id: 'awake-on', checked: awake });
   stay.addEventListener('change', () => { store(AWAKE, awake = stay.checked); void screen(); });
